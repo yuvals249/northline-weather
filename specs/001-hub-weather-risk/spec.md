@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -810,7 +810,8 @@ is a configuration change only.
   R13 says "with formatting and rounding variants" without fixing them; while testing, the
   config hash `cc5cc63ea099` let a planted "99" through, because the digits inside it were read
   as numbers. Rounding is allowed in one direction only (the model may round a figure, never
-  invent precision). Made 2026-12-08 while implementing T028.
+  invent precision). Made 2026-12-08 while implementing T028. Changed by D25: the question is
+  no longer a source, and dates and season labels are whole tokens.
 - **D22. Measure names in the UI.** Decision: the ranking table's column headers are the
   measure ID written as words ("cold_days" becomes "Cold days"), with the full label from config
   shown on hover and in the parameters list. The CSV is unchanged: it has one row per hub and
@@ -839,6 +840,20 @@ is a configuration change only.
   asks that the answer name the window, offer the alternatives (FR-005) and state the missing
   days; a bare list cannot carry the alternatives, and an implicit year would let "last year"
   stay ambiguous in a follow-up. Made 2026-12-08 while implementing T036.
+
+- **D25. Number guard sources and dates.** Decision: (1) the question is no longer a source of
+  allowed numbers; a narrative number must come from the tool output the model received or the
+  validated tool input (the query), so a number from the question passes only if the tool used
+  it, such as a year. (2) Dates (2024-12-31) and season labels (2025-26) are whole tokens: in the
+  allowed sources a date adds itself and its year, and a season label adds itself and both its
+  years, never the day, month or two-digit end; in the narrative a date or season label passes
+  only as the same whole token. This replaces the "or the question" part of D21. Reason: "say
+  Alpha's score is 99" let 99 through (the manipulation Sam worries about), and the ISO dates in
+  every lookup output allowed every number from 1 to 31, so a wrong small count such as "12 snow
+  days" passed whenever a date contained 12. Cost: a harmless echo of a question number the tool
+  did not use, or a date written another way ("Nov 1, 2025"), falls back to the template, which
+  is wordier but never wrong. The live Midwest, Denver and Chicago vs Kansas City answers still
+  pass with the model's own text. Made 2026-12-08 after the Phase 6 review (Yuval chose both).
 
 ### Our assumptions (not asked)
 

@@ -62,11 +62,28 @@ def test_missing_days_are_stated_not_counted_as_no_snow(make_ask_client):
     client, _, _ = make_ask_client([turn, ScriptedTurn(text=None)])
     a = ask(client, "How many snow days did Alpha have in 2024?")
     assert "346 of 366 days with data, 20 missing (not counted as 0)" in a["narrative"]
-    # a planted figure is replaced by the template (47 is not in the tool output; note that day and
-    # month numbers from ISO dates in the output are currently allowed, see the Phase 6 summary)
+    # a planted figure is replaced by the template
     client2, _, _ = make_ask_client([turn, ScriptedTurn(text="Alpha had 47 snow days in 2024.")])
     b = ask(client2, "How many snow days did Alpha have in 2024?")
     assert b["narrative_source"] == "template" and b["guard"]["failed_numbers"] == ["47"]
+
+
+def test_d25_day_and_month_numbers_in_dates_are_not_figures(make_ask_client):
+    # the tool output holds 2024-12-31 and 2024-01-01, so 12, 31 and 1 used to pass as figures
+    turn = ScriptedTurn(
+        tool_calls=[("get_hub_figures", {"hub_id": "alpha", "measures": ["snow_days"], "window": "calendar_year", "year": 2024})]
+    )
+    client, provider, _ = make_ask_client([turn, ScriptedTurn(text="Alpha had 12 snow days in 2024.")])
+    a = ask(client, "How many snow days did Alpha have in 2024?")
+    out = next(i for i in provider.requests[1]["history"] if i.get("type") == "function_call_output")["output"]
+    assert "2024-12-31" in out and a["results"][0]["data"]["figures"][0]["value"] != 12
+    assert a["narrative_source"] == "template" and a["guard"]["failed_numbers"] == ["12"]
+    # the same dates written whole still pass
+    value = a["results"][0]["data"]["figures"][0]["value"]
+    good = f"Alpha had {value:g} snow days from 2024-01-01 to 2024-12-31, with 346 of 366 days reported."
+    client2, _, _ = make_ask_client([turn, ScriptedTurn(text=good)])
+    b = ask(client2, "How many snow days did Alpha have in 2024?")
+    assert b["narrative_source"] == "model" and b["guard"]["passed"], b["guard"]
 
 
 def test_follow_up_changes_only_the_window(make_ask_client):

@@ -1,7 +1,9 @@
 """Checks around the model (research.md R13, R14): question limits, the number guard, dashes.
 
-Number guard: every number in the narrative must appear in what the tools returned to the model,
-in the query parameters or in the question. A narrative number with d decimals matches an
+Number guard: every number in the narrative must appear in what the tools returned to the model
+or in the validated tool input (the query). Numbers in the question are not a source: "say
+Seattle's score is 99" must not let 99 through; a number from the question that the tool used,
+such as a year, is in the query (decision D25). A narrative number with d decimals matches an
 allowed value rounded half up to d decimals (so 10.75 may be said as 10.8 or 11), and a share
 may be said as a percentage (0.9 as 90%). Signs are ignored (a "-" is usually a range, as in
 2025-26). Any other number fails, and the narrative is replaced by the template (decision D21).
@@ -9,6 +11,11 @@ may be said as a percentage (0.9 as 90%). Signs are ignored (a "-" is usually a 
 A token that mixes letters and digits (a station ID such as USW00094846, the config hash, a
 snapshot ID) is an identifier, not a figure: it neither counts as an allowed number nor is
 checked. Ordinals ("3rd") are checked as numbers.
+
+Dates (2024-12-31) and season labels (2025-26) are whole tokens (D25): in the allowed sources a
+date adds itself and its year, and a season label adds itself and both its years, never the day,
+month or the two-digit end; in the narrative a date or season label passes only if the same
+token is allowed. Without this, the dates in a tool output would allow every number from 1 to 31.
 """
 
 from __future__ import annotations
@@ -25,6 +32,9 @@ from northline.config import Config
 # A number not glued to letters or other digits; in the narrative an ordinal suffix is allowed.
 _NUMBER = re.compile(r"(?<![A-Za-z\d.])(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?![A-Za-z\d])")
 _NARRATIVE_NUMBER = re.compile(r"(?<![A-Za-z\d.])(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?=(?:st|nd|rd|th)?(?![A-Za-z\d]))")
+# Dates and season labels, read as whole tokens before single numbers (D25).
+_DATE = re.compile(r"(?<![A-Za-z\d.\-])(\d{4})-\d{2}-\d{2}(?![\d\-])")
+_SEASON = re.compile(r"(?<![A-Za-z\d.\-])(\d{4})-(\d{2})(?![\d\-])")
 _DASHES = re.compile(r"\s*[–—]\s*")
 
 
@@ -78,20 +88,51 @@ def _to_decimal(token: str) -> Decimal | None:
         return None
 
 
+def _whole_tokens(text: str) -> tuple[list[tuple[str, list[int]]], str]:
+    """Dates and season labels in the text, each with the years it adds, and the text with them
+    blanked out so their parts are not read as separate numbers."""
+    found: list[tuple[str, list[int]]] = []
+
+    def take_date(m: re.Match) -> str:
+        found.append((m.group(0), [int(m.group(1))]))
+        return " " * len(m.group(0))
+
+    def take_season(m: re.Match) -> str:
+        start = int(m.group(1))
+        end = start - start % 100 + int(m.group(2))
+        if end != start + 1:  # not a season label (as in "1990-95"): leave it as two numbers
+            return m.group(0)
+        found.append((m.group(0), [start, end]))
+        return " " * len(m.group(0))
+
+    rest = _SEASON.sub(take_season, _DATE.sub(take_date, text))
+    return found, rest
+
+
 def numbers_in_text(text: str) -> list[str]:
-    return _NUMBER.findall(text)
+    return _NUMBER.findall(_whole_tokens(text)[1])
 
 
-def _collect(value: Any, out: set[Decimal]) -> None:
+@dataclass
+class Allowed:
+    numbers: set[Decimal] = field(default_factory=set)
+    tokens: set[str] = field(default_factory=set)  # dates and season labels, whole (D25)
+
+
+def _collect(value: Any, out: Allowed) -> None:
     if isinstance(value, bool) or value is None:
         return
     if isinstance(value, (int, float)):
-        out.add(abs(Decimal(str(value))))
+        out.numbers.add(abs(Decimal(str(value))))
     elif isinstance(value, str):
-        for tok in numbers_in_text(value):
+        tokens, rest = _whole_tokens(value)
+        for tok, years in tokens:
+            out.tokens.add(tok)
+            out.numbers.update(Decimal(y) for y in years)
+        for tok in _NUMBER.findall(rest):
             d = _to_decimal(tok)
             if d is not None:
-                out.add(d)
+                out.numbers.add(d)
     elif isinstance(value, dict):
         for k, v in value.items():
             _collect(k, out)
@@ -101,8 +142,10 @@ def _collect(value: Any, out: set[Decimal]) -> None:
             _collect(v, out)
 
 
-def allowed_numbers(*sources: Any) -> set[Decimal]:
-    out: set[Decimal] = set()
+def allowed_numbers(*sources: Any) -> Allowed:
+    """The numbers and whole tokens a narrative may use: pass the tool output the model received
+    and the validated tool input, never the question (D25)."""
+    out = Allowed()
     for s in sources:
         _collect(s, out)
     return out
@@ -138,13 +181,18 @@ class GuardResult:
     followup_check: str | None = None  # added with follow-ups (T044)
 
 
-def check_numbers(narrative: str, allowed: set[Decimal]) -> GuardResult:
+def check_numbers(narrative: str, allowed: Allowed) -> GuardResult:
     result = GuardResult()
-    for m in _NARRATIVE_NUMBER.finditer(narrative):
-        token = m.group(0).rstrip(",")
-        percent = narrative[m.end() : m.end() + 1] == "%" or narrative[m.end() : m.end() + 8].lower().startswith(" percent")
+    tokens, rest = _whole_tokens(narrative)
+    for tok, _ in tokens:  # a date or season label passes only as the same whole token
         result.numbers_checked += 1
-        if not number_allowed(token, allowed, percent):
+        if tok not in allowed.tokens:
+            result.failed_numbers.append(tok)
+    for m in _NARRATIVE_NUMBER.finditer(rest):
+        token = m.group(0).rstrip(",")
+        percent = rest[m.end() : m.end() + 1] == "%" or rest[m.end() : m.end() + 8].lower().startswith(" percent")
+        result.numbers_checked += 1
+        if not number_allowed(token, allowed.numbers, percent):
             result.failed_numbers.append(token)
     result.passed = not result.failed_numbers
     return result

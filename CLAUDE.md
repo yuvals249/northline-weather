@@ -71,9 +71,10 @@ cold about 30 minutes. There is no linter configured.
     fixed rules (also on provider errors and declines). Conversations live in memory, are pinned
     to one snapshot and belong to the user who started them.
   - `guard.py`: question length, the per-user daily limit, dash normalisation and the number
-    guard (decision D21: a narrative number must equal, after rounding half up to its written
-    decimals or as a percent of a share, a number in the tool output, the query or the
-    question; tokens mixing letters and digits are identifiers and are ignored).
+    guard (D21 and D25: a narrative number must equal, after rounding half up to its written
+    decimals or as a percent of a share, a number in the tool output or the query, never one
+    only in the question; dates and season labels are whole tokens, so their day and month
+    parts are not figures; tokens mixing letters and digits are identifiers and are ignored).
   - `prompt.py` (system instructions from config) and `template.py` (fixed answers and refusals).
 - **Audit** (`src/northline/audit.py`): one JSON line per question in `var/audit/YYYY-MM-DD.jsonl`
   (`NORTHLINE_AUDIT_DIR` overrides the folder); no tokens or keys.
@@ -121,7 +122,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D22 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D25 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

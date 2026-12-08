@@ -169,7 +169,7 @@ def ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -
         narrative, source = template.answer_text(results), "template"
     else:
         candidate = guard_mod.normalise_dashes(text)
-        allowed = guard_mod.allowed_numbers(model_views, query or {}, question)
+        allowed = guard_mod.allowed_numbers(model_views, query or {})  # not the question (D25)
         guard = guard_mod.check_numbers(candidate, allowed)
         if guard.passed:
             narrative, source = candidate, "model"

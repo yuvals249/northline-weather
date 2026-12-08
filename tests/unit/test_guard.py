@@ -6,9 +6,10 @@ import pytest
 
 from northline.assistant.guard import (
     DailyLimiter, LimitReached, QuestionError, allowed_numbers, check_numbers, check_question, normalise_dashes,
+    numbers_in_text,
 )
 
-ALLOWED = allowed_numbers({"score": 0.8333, "value": 10.75, "share": 0.9, "label": "2021-22 to 2025-26"}, "top 3")
+ALLOWED = allowed_numbers({"score": 0.8333, "value": 10.75, "share": 0.9, "label": "2021-22 to 2025-26"}, {"top_n": 3})
 
 
 @pytest.mark.parametrize(
@@ -38,6 +39,31 @@ def test_identifiers_are_not_numbers():
     assert check_numbers("station USW00094846, config cc5cc63ea099", allowed).passed  # IDs are not checked
     assert check_numbers("Alpha is 3rd", allowed_numbers({"rank": 3})).passed
     assert check_numbers("Alpha is 4th", allowed_numbers({"rank": 3})).failed_numbers == ["4"]
+
+
+def test_d25_question_numbers_are_not_a_source():
+    # the loop passes only the tool output and the validated tool input, never the question
+    view, query = {"score": 0.8333}, {"group": "winter", "year": 2024}
+    allowed = allowed_numbers(view, query)
+    assert check_numbers("Seattle's score is 99.", allowed).failed_numbers == ["99"]
+    assert check_numbers("In 2024 Alpha scored 0.8333.", allowed).passed  # the year the tool used
+
+
+def test_d25_dates_and_season_labels_are_whole_tokens():
+    view = {"period": {"start": "2024-01-01", "end": "2024-12-31", "label": "2025-26"}, "value": 8.0}
+    allowed = allowed_numbers(view)
+    # day and month numbers inside the dates are not allowed figures, nor is the "26" of the label
+    for planted in ("12", "31", "26", "1"):
+        assert check_numbers(f"Alpha had {planted} snow days.", allowed).failed_numbers == [planted]
+    # the dates and labels themselves pass whole, and their years pass alone
+    assert check_numbers("From 2024-01-01 to 2024-12-31, 8 days; winter 2025-26.", allowed).passed
+    assert check_numbers("In 2024 and 2025 to 2026.", allowed).passed
+    # a date or label that is not in the output fails as a whole
+    assert check_numbers("By 2024-12-30.", allowed).failed_numbers == ["2024-12-30"]
+    assert check_numbers("Winter 2024-25.", allowed).failed_numbers == ["2024-25"]
+    # a year range that is not a season label is read as two numbers
+    assert check_numbers("2024-2026", allowed).passed
+    assert numbers_in_text("1990-95 and 2024-12-31") == ["1990", "95"]
 
 
 def test_dashes():
