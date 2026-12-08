@@ -72,7 +72,8 @@ uv run --env-file .env northline serve        # API and demo page on http://127.
 ```
 
 - **Demo page:** open http://127.0.0.1:8000 and enter a token (for example `demo-token-1`) in
-  the sign-in bar at the top; it is kept for the browser session. A wrong token is cleared with
+  the sign-in bar at the top. The page checks it with the server before showing "Signed in.",
+  and again when the page reloads; it is kept for the browser session. A wrong token gets
   "Invalid sign-in token. Please enter it again.", and "Change token" switches to another (D52).
 - **API documentation:** the OpenAPI pages are at http://127.0.0.1:8000/docs.
 - **Without a key:** `serve` starts with a warning that the assistant is disabled. The question
@@ -111,7 +112,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 565 tests and runs in about 8 seconds. A fixture blocks every network
+The offline suite has 569 tests and runs in about 8 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;

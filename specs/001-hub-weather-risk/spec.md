@@ -1293,28 +1293,43 @@ is a configuration change only.
   - The page has a sign-in bar (a password field and "Sign in", then "Change token" once signed
     in) instead of `window.prompt`. With no token stored, the bar is shown and focused when the
     page loads, and Ask waits for a token.
+  - The bar says "Signed in." only for a token the server accepted in this page view. Sign-in
+    checks the token with `GET /v1/meta` (authenticated, read-only, not audited, not counted in
+    the daily limit) and stores it only on a 200; a 401 shows the invalid-token message in the
+    bar, and a network failure shows "The server could not be reached. Try signing in again."
+    without storing the token. On page load a stored token is checked the same way, with
+    "Checking..." until the answer: a 401 clears it and opens the bar with the invalid-token
+    message; a network failure keeps it but shows "Not signed in." with that message and a
+    Retry button, never "Signed in."
   - A token may contain only visible ASCII characters (no spaces; commas separate the pairs).
     The page checks this before sending anything, and `NORTHLINE_TOKENS` is checked at startup
     (extends D49), so every configured token can be typed into the page.
-  - On a 401 from `/v1/ask` or the CSV download, the stored token is cleared, the page shows
-    "Invalid sign-in token. Please enter it again.", reopens the bar and puts the question back
-    in the box. There is no automatic retry.
+  - On a 401 from `/v1/ask` or the CSV download, the stored token is cleared and the bar reopens
+    with "Invalid sign-in token. Please enter it again."; on Ask the unanswered question leaves
+    the conversation log and goes back in the box. There is no automatic retry. Each message
+    appears exactly once: sign-in problems in the bar, every other error under the question
+    (`messagePlace` in `app.js`).
   - Only a failed connection shows "The server could not be reached." Other errors show the
     server's `error` message, or "The server returned an error (HTTP n)." when the body is not
     JSON.
   - The logic is in `app.js` (`createSession`) and is tested in Node against real server
-    responses; `index.html` only wires the page. The page still calls only `/v1/ask` and the
-    CSV export.
+    responses; `index.html` only wires the page. The page calls `/v1/meta` (to check a token),
+    `/v1/ask` and the CSV export.
 
   Reason: checked against a running server on 2026-12-09. A wrong ASCII token already got the
   401 message and was cleared. But a token with a character above U+00FF (a Hebrew keyboard
   layout, a curly quote, a non-breaking hyphen) made `fetch` throw before sending anything, and
   an accented Latin-1 letter made the server answer with a plain-text 500 (a token comparison
   bug, fixed in T063). Both showed the network message and left the bad token stored, with no
-  way to enter another short of opening a new tab. Alternatives: a prompt on load (cancelling it
-  leaves you stuck, and the token can be neither seen nor changed); re-prompting and retrying
-  the question at once (needs a loop limit and is still a modal); checking the token at sign-in
-  with `/v1/meta` (changes the page's contract). Made 2026-12-09 (Yuval) in T063 and T064.
+  way to enter another short of opening a new tab. Changed after Yuval's browser review on
+  2026-12-09: the first version stored any well-formed token and said "Signed in." until the
+  first question got a 401, and that 401 showed its message twice (bar and log); a reload also
+  showed "Signed in." for a token the server had never accepted. Alternatives: a prompt on load
+  (cancelling it leaves you stuck, and the token can be neither seen nor changed); re-prompting
+  and retrying the question at once (needs a loop limit and is still a modal); a new
+  `GET /v1/whoami` for the check (a new endpoint and server code for a demo page; `/v1/meta`
+  already answers the question); not checking again on load (a stale token would show as signed
+  in). Made 2026-12-09 (Yuval) in T063 and T064.
 
 ### Our assumptions (not asked)
 

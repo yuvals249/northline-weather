@@ -124,10 +124,12 @@ cold about 30 minutes. There is no linter configured.
 - **Audit** (`src/northline/audit.py`): one JSON line per question in `var/audit/YYYY-MM-DD.jsonl`
   (`NORTHLINE_AUDIT_DIR` overrides the folder); no tokens or keys.
 - **UI and CSV**: `src/northline/web/` (`index.html` and `app.js`, pure render functions tested in
-  Node by `tests/contract/test_ui.py`; it calls only `/v1/ask` and the CSV endpoint; sign-in and
-  both requests go through `createSession` in `app.js`, D52: a sign-in bar instead of a prompt,
-  visible-ASCII tokens only, a 401 clears the token, and only a failed connection says the
-  server could not be reached; `index.html` only wires the page) and
+  Node by `tests/contract/test_ui.py`; it calls `/v1/meta` to check the token, `/v1/ask` and the CSV endpoint; sign-in and
+  every request goes through `createSession` in `app.js`, D52: a sign-in bar instead of a prompt;
+  a token is checked with `GET /v1/meta` at sign-in and on load, and "Signed in." only after a
+  200; visible-ASCII tokens only; a 401 clears the token; each message appears once, sign-in
+  problems in the bar (`messagePlace`); only a failed connection says the server could not be
+  reached; `index.html` only wires the page) and
   `src/northline/api/csv_export.py` (`GET /v1/rankings/{group}.csv`, one row per hub and measure).
 - **Meta** (`src/northline/engine/meta.py`): `build_meta()` serves both `/v1/meta` and the
   `list_hubs_and_regions` tool, so the two cannot drift apart.

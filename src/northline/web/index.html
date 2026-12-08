@@ -38,6 +38,7 @@ computed by the system; the text above them is written by a language model and c
   <span id="signin-status" class="meta"></span>
   <input id="token" type="password" placeholder="Sign-in token" aria-label="Sign-in token" autocomplete="off">
   <button type="submit" id="signin-button">Sign in</button>
+  <button type="button" id="retry">Retry</button>
   <button type="button" id="change-token">Change token</button>
   <span id="signin-message" class="error" role="alert"></span>
 </form>
@@ -51,26 +52,39 @@ computed by the system; the text above them is written by a language model and c
 <script>
 (function () {
   "use strict";
-  // Page wiring only; sign-in and requests are Northline.createSession in app.js (D52).
+  // Page wiring only; sign-in, requests and where each message goes are in app.js (D52).
   var session = Northline.createSession({ fetch: window.fetch.bind(window), storage: window.sessionStorage });
   var conversationId = null;
+  var checking = false;
   var log = document.getElementById("log");
   var question = document.getElementById("question");
   var tokenInput = document.getElementById("token");
-  var signinMessage = document.getElementById("signin-message");
 
-  // Signed out: the field and "Sign in" are shown; signed in: only "Change token".
-  function showSignIn(message) {
-    var signedIn = !session.needsSignIn();
-    document.getElementById("signin-status").textContent = signedIn ? "Signed in." : "Not signed in.";
-    tokenInput.hidden = signedIn;
-    document.getElementById("signin-button").hidden = signedIn;
-    document.getElementById("change-token").hidden = !signedIn;
-    signinMessage.textContent = message || "";
-    if (!signedIn) {
-      tokenInput.value = "";
-      tokenInput.focus();
-    }
+  // Draw the sign-in bar from the session state; "Signed in." only for an accepted token.
+  function showBar(message) {
+    var v = Northline.barView(session.state(), checking);
+    document.getElementById("signin-status").textContent = v.status;
+    tokenInput.hidden = !v.field;
+    document.getElementById("signin-button").hidden = !v.signIn;
+    document.getElementById("retry").hidden = !v.retry;
+    document.getElementById("change-token").hidden = !v.change;
+    document.getElementById("signin-message").textContent = message || "";
+    if (v.field) tokenInput.focus();
+  }
+
+  // Run a token check (sign-in or the stored token), showing "Checking..." until it answers.
+  function runCheck(promise) {
+    checking = true;
+    showBar();
+    return promise.then(function (r) {
+      checking = false;
+      if (r.kind === "unauthorized") tokenInput.value = "";
+      showBar(r.kind === "ok" ? "" : r.message);
+      if (r.kind === "ok") {
+        tokenInput.value = "";
+        question.focus();
+      }
+    });
   }
 
   function add(html) {
@@ -78,20 +92,21 @@ computed by the system; the text above them is written by a language model and c
     div.innerHTML = html;
     log.appendChild(div);
     div.scrollIntoView({ behavior: "smooth", block: "start" });
+    return div;
   }
-
-  function addError(message) { add('<p class="error">' + Northline.esc(message) + "</p>"); }
 
   document.getElementById("signin").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var problem = session.signIn(tokenInput.value);
-    showSignIn(problem);
-    if (!problem) question.focus();
+    if (!checking) runCheck(session.signIn(tokenInput.value));
+  });
+
+  document.getElementById("retry").addEventListener("click", function () {
+    if (!checking) runCheck(session.check());
   });
 
   document.getElementById("change-token").addEventListener("click", function () {
     session.signOut();
-    showSignIn();
+    showBar();
   });
 
   document.getElementById("new").addEventListener("click", function () {
@@ -103,22 +118,22 @@ computed by the system; the text above them is written by a language model and c
     ev.preventDefault();
     var q = question.value.trim();
     if (!q) return;
-    if (session.needsSignIn()) {  // nothing is sent; the question stays in the box
-      showSignIn(Northline.MESSAGES.signin);
+    if (session.state() !== "signed-in") {  // nothing is sent; the question stays in the box
+      showBar(Northline.MESSAGES.signin);
       return;
     }
-    add('<p class="question">' + Northline.esc(q) + "</p>");
+    var entry = add('<p class="question">' + Northline.esc(q) + "</p>");
     question.value = "";
     session.ask(q, conversationId).then(function (r) {
       if (r.kind === "ok") {
         conversationId = r.body.conversation_id;
         add(Northline.renderAnswer(r.body));
-        return;
-      }
-      addError(r.message);
-      if (r.kind === "unauthorized" || r.kind === "signin") {
-        question.value = q;  // ask again after signing in
-        showSignIn(r.message);
+      } else if (Northline.messagePlace(r.kind) === "bar") {
+        entry.remove();  // unanswered: the question goes back in the box, the message to the bar
+        question.value = q;
+        showBar(r.message);
+      } else {
+        add('<p class="error">' + Northline.esc(r.message) + "</p>");
       }
     });
   });
@@ -129,8 +144,8 @@ computed by the system; the text above them is written by a language model and c
     if (!btn) return;
     session.csv(btn.getAttribute("data-csv")).then(function (r) {
       if (r.kind !== "ok") {
-        addError(r.message);
-        if (r.kind === "unauthorized" || r.kind === "signin") showSignIn(r.message);
+        if (Northline.messagePlace(r.kind) === "bar") showBar(r.message);
+        else add('<p class="error">' + Northline.esc(r.message) + "</p>");
         return;
       }
       var a = document.createElement("a");
@@ -141,7 +156,9 @@ computed by the system; the text above them is written by a language model and c
     });
   });
 
-  showSignIn();  // on load: with no token stored, the field is shown and focused
+  // On load: a stored token is checked with the server before "Signed in." is shown; with none
+  // (or one that breaks the token rule, which is dropped) the bar opens at once.
+  runCheck(session.check());
 })();
 </script>
 </body>
