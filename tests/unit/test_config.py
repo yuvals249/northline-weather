@@ -123,17 +123,11 @@ def test_thirteenth_hub_needs_no_code_change(config_copy: Path):
     assert cfg.hub("detroit").name == "Detroit"
 
 
-def test_d17_alternative_stations_are_used(config_copy: Path):
+def test_d17_stations(config_copy: Path):
     cfg = load_config(config_copy)
-    assert {h.id: h.active_station_id for h in cfg.hubs if h.use_alternative_station} == {
+    assert {h: cfg.hub(h).station_id for h in ("denver", "memphis", "los_angeles")} == {
         "denver": "USW00023062", "memphis": "USC00405956", "los_angeles": "USC00049152",
     }
-    assert cfg.hub("denver").active_station_county_name == "Denver County, CO"
-    outside = {h.id for h in cfg.hubs if h.active_station_county_fips != h.county_fips}
+    assert cfg.hub("denver").station_county_name == "Denver County, CO"
+    outside = {h.id for h in cfg.hubs if h.station_county_fips != h.county_fips}
     assert outside == {"chicago", "kansas_city", "atlanta"}  # D16: shown in every answer
-
-
-def test_alternative_station_needs_its_county(config_copy: Path):
-    _replace(config_copy / "hubs.toml", 'alternative_station_county_name = "Denver County, CO"\n', "")
-    with pytest.raises(ValidationError, match="alternative station needs"):
-        load_config(config_copy)

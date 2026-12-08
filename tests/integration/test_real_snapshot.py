@@ -42,7 +42,7 @@ def test_d18_hubs_without_enough_snowfall_are_not_ranked(real):
     for nr in r.not_ranked:
         assert nr.reason.startswith("insufficient snowfall data:") and "(24 needed)" in nr.reason
         assert [m.measure_id for m in nr.missing] == ["snow_days"]
-    # D17: the hubs now on an alternative station are ranked
+    # D17: the hubs moved to a nearby station are ranked
     assert {"denver", "memphis", "los_angeles"} <= {row.hub_id for row in r.rows}
 
 

@@ -136,30 +136,30 @@ def build_snapshot(
             raise
         except Exception as exc:  # pragma: no cover - network specific
             raise SourceFailed("ghcn_stations", str(exc)) from exc
-        wanted = {h.active_station_id for h in cfg.hubs}
+        wanted = {h.station_id for h in cfg.hubs}
         meta = ghcn.parse_stations_txt(stations_dl.data.decode("utf-8", errors="replace"), wanted)
         station_files = {}
         for hub in cfg.hubs:
             try:
-                m = ghcn.check_station(meta, hub.active_station_id, hub.active_station_name)
+                m = ghcn.check_station(meta, hub.station_id, hub.station_name)
             except ghcn.StationMismatch as exc:
                 raise SourceFailed("ghcn_stations", str(exc)) from exc
-            url = ghcn.station_csv_url(src.ghcn_daily_base_url, hub.active_station_id)
-            log(f"  {hub.id}: {hub.active_station_id} {m.name}")
+            url = ghcn.station_csv_url(src.ghcn_daily_base_url, hub.station_id)
+            log(f"  {hub.id}: {hub.station_id} {m.name}")
             try:
                 dl = fetch(url)
-                parsed = ghcn.parse_daily_csv(dl.data.decode("utf-8", errors="replace"), hub.active_station_id, station_start)
+                parsed = ghcn.parse_daily_csv(dl.data.decode("utf-8", errors="replace"), hub.station_id, station_start)
             except SourceFailed:
                 raise
             except Exception as exc:
-                raise SourceFailed(f"ghcn_daily {hub.active_station_id}", str(exc)) from exc
+                raise SourceFailed(f"ghcn_daily {hub.station_id}", str(exc)) from exc
             conn.execute(
                 "INSERT OR REPLACE INTO stations VALUES (?, ?, ?, ?, ?, ?)",
                 (m.station_id, m.name, m.lat, m.lon, parsed.first_date.isoformat(), parsed.last_date.isoformat()),
             )
             conn.executemany("INSERT OR REPLACE INTO daily_obs VALUES (?, ?, ?, ?, ?, ?, ?)", parsed.rows)
             report.station_last_date[hub.id] = parsed.last_date.isoformat()
-            station_files[hub.active_station_id] = {
+            station_files[hub.station_id] = {
                 "url": url,
                 "sha256": dl.sha256,
                 "downloaded_utc": dl.downloaded_utc,
@@ -233,7 +233,7 @@ def build_snapshot(
         # --- coverage report ----------------------------------------------------------
         winter_months = cfg.settings.windows.winter_months
         for hub in cfg.hubs:
-            sid = hub.active_station_id
+            sid = hub.station_id
             for measure in cfg.measures:
                 if measure.kind != "station":
                     continue

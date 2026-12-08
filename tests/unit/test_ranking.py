@@ -124,3 +124,13 @@ def test_parameters_and_method_are_shown(config, snapshot):
     assert all(m["source"] for m in p["measures"])
     assert "highest figure" in r.method
     assert r.snapshot_id == snapshot.snapshot_id and r.config_version == config.version
+
+
+def test_d18_view_without_snowfall_is_not_blocked(config, snapshot):
+    """Dana's Miami vs Houston (hurricanes and flooding): a snowfall gap does not block it.
+
+    Hurricane hits come with T040, so the fixture check uses floods and severe storms only.
+    """
+    r = rank(config, snapshot, "all", exclude_hazards=["snow", "extreme_cold", "ice", "heat", "hurricane"])
+    assert r.query.measures == ["floods", "severe_storms"]
+    assert r.not_ranked == [] and "echo" in {row.hub_id for row in r.rows}

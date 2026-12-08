@@ -1,5 +1,5 @@
 {
-  "config_version": "af5eab3393af",
+  "config_version": "901a9d1904ad",
   "coverage_summary": {
     "atlanta": {
       "SNOW": 0.7557,
@@ -62,7 +62,7 @@
       "TMIN": 0.9999
     }
   },
-  "created_utc": "2026-12-08T17:23:54Z",
+  "created_utc": "2026-12-08T17:35:16Z",
   "data_as_of": "2026-08-31",
   "event_years": {
     "1996": true,
@@ -97,7 +97,7 @@
     "2025": true,
     "2026": true
   },
-  "snapshot_id": "20261208T172323Z",
+  "snapshot_id": "20261208T173504Z",
   "sources": {
     "ghcn_daily": {
       "first_date": "1996-01-01",

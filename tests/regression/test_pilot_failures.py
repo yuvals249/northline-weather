@@ -31,7 +31,7 @@ def test_a_blank_snowfall_never_drives_the_ranking(config, snapshot):
 def test_a_zero_snowfall_is_backed_by_recorded_zeros(config, snapshot):
     f = figure(config, snapshot, "golf", "snow_days")
     assert f.status == "ok" and f.value == 0
-    station = config.hub("golf").active_station_id
+    station = config.hub("golf").station_id
     for season in f.seasons:
         assert season.counted
         assert season.valid_days / season.expected_days >= config.settings.completeness.min_day_share_per_season

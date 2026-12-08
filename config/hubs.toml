@@ -1,9 +1,9 @@
 # Northline hubs (12, confirmed by Northline on 2026-12-08: the 11 from the brief plus Atlanta).
 #
-# Station: the city's main airport GHCN-Daily station (research.md R8); lat/lon are that
-# station's coordinates from NCEI ghcnd-stations.txt, and station_name must match NCEI exactly.
-# Denver, Memphis and Los Angeles use their alternative station instead (decision D17); the
-# snapshot's stations table holds the coordinates of the station actually used.
+# Station: the city's main airport GHCN-Daily station (research.md R8), except Denver, Memphis
+# and Los Angeles, which use a nearby station that passes the completeness rule (decision D17;
+# the replaced airport station is noted in a comment). lat/lon are the station's coordinates
+# from NCEI ghcnd-stations.txt, and station_name must match NCEI exactly.
 # station_county_*: the county the station lies in (Census geocoder, 2026-12-08). It differs
 # from the event county for Chicago, Kansas City and Atlanta; answers show both (D16).
 # Event area (decision D16): the county containing the city center (county_fips, state + county
@@ -90,17 +90,11 @@ hazards_not_applicable = ["hurricane"]
 id = "denver"
 name = "Denver"
 state = "CO"
-lat = 39.8467
-lon = -104.6561
-station_id = "USW00003017"
-station_name = "DENVER INTL AP"
-# Alternative station (checked 2026-12-08): 20 km, in Denver; 30 of 30 winters pass the completeness rule (Denver Intl: 19 of 30, no snowfall 1996-2005).
-# On (decision D17): this station is used for every station measure (snow, cold, heat).
-alternative_station_id = "USW00023062"
-alternative_station_name = "DENVER-STAPLETON"
-alternative_station_county_fips = "08031"
-alternative_station_county_name = "Denver County, CO"
-use_alternative_station = true
+lat = 39.7633
+lon = -104.8694
+# Station chosen by decision D17 (2026-12-08): Denver Intl USW00003017 (DENVER INTL AP) had snowfall for only 19 of 30 winters (none 1996-2005); Denver-Stapleton passes for 30 of 30, is in Denver, and passes for cold and heat too.
+station_id = "USW00023062"
+station_name = "DENVER-STAPLETON"
 station_county_fips = "08031"
 station_county_name = "Denver County, CO"
 county_fips = "08031"
@@ -178,17 +172,11 @@ hazards_not_applicable = []
 id = "memphis"
 name = "Memphis"
 state = "TN"
-lat = 35.0564
-lon = -89.9864
-station_id = "USW00013893"
-station_name = "MEMPHIS INTL AP"
-# Alternative station (checked 2026-12-08): 19 km; 28 of 30 winters pass (Memphis Intl: 22 of 30, no snowfall 1999-2006).
-# On (decision D17): this station is used for every station measure (snow, cold, heat).
-alternative_station_id = "USC00405956"
-alternative_station_name = "MEMPHIS WFO"
-alternative_station_county_fips = "47157"
-alternative_station_county_name = "Shelby County, TN"
-use_alternative_station = true
+lat = 35.1297
+lon = -89.8039
+# Station chosen by decision D17 (2026-12-08): Memphis Intl USW00013893 (MEMPHIS INTL AP) had snowfall for only 22 of 30 winters (none 1999-2006); Memphis WFO passes for 28 of 30, is in Memphis, and passes for cold and heat too.
+station_id = "USC00405956"
+station_name = "MEMPHIS WFO"
 station_county_fips = "47157"
 station_county_name = "Shelby County, TN"
 county_fips = "47157"
@@ -200,17 +188,11 @@ hazards_not_applicable = ["hurricane"]
 id = "los_angeles"
 name = "Los Angeles"
 state = "CA"
-lat = 33.9381
-lon = -118.3867
-station_id = "USW00023174"
-station_name = "LOS ANGELES INTL AP"
-# Alternative station (checked 2026-12-08): 16 km, in Los Angeles; 30 of 30 winters pass (LAX: 0 of 30, snowfall not reported).
-# On (decision D17): this station is used for every station measure (snow, cold, heat).
-alternative_station_id = "USC00049152"
-alternative_station_name = "U C L A"
-alternative_station_county_fips = "06037"
-alternative_station_county_name = "Los Angeles County, CA"
-use_alternative_station = true
+lat = 34.0697
+lon = -118.4428
+# Station chosen by decision D17 (2026-12-08): Los Angeles Intl USW00023174 (LOS ANGELES INTL AP) reported snowfall for 0 of 30 winters; UCLA passes for 30 of 30, is in Los Angeles, and passes for cold and heat too.
+station_id = "USC00049152"
+station_name = "U C L A"
 station_county_fips = "06037"
 station_county_name = "Los Angeles County, CA"
 county_fips = "06037"

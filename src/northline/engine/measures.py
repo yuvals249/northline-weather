@@ -78,17 +78,17 @@ class Location(BaseModel):
 
 
 def location(hub: Hub) -> Location:
-    outside = hub.active_station_county_fips != hub.county_fips
+    outside = hub.station_county_fips != hub.county_fips
     return Location(
-        station_id=hub.active_station_id,
-        station_name=hub.active_station_name,
-        station_county=hub.active_station_county_name,
-        station_county_fips=hub.active_station_county_fips,
+        station_id=hub.station_id,
+        station_name=hub.station_name,
+        station_county=hub.station_county_name,
+        station_county_fips=hub.station_county_fips,
         event_county=hub.county_name,
         event_county_fips=hub.county_fips,
         event_zone_names=len(hub.zones),
         note=(
-            f"The station is in {hub.active_station_county_name}; storm event records are for "
+            f"The station is in {hub.station_county_name}; storm event records are for "
             f"{hub.county_name}, the county containing the city center (decision D16)."
             if outside
             else None
@@ -198,7 +198,7 @@ def _status_and_value(cfg: Config, counted_values: list[int], total: int) -> tup
 
 
 def station_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods: list[Season]) -> Figure:
-    series = _station_series(snapshot, hub.active_station_id, measure.element)
+    series = _station_series(snapshot, hub.station_id, measure.element)
     test = _OPS[measure.op]
     min_share = cfg.settings.completeness.min_day_share_per_season
     seasons: list[SeasonValue] = []
@@ -222,7 +222,7 @@ def station_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, 
             SeasonValue(season=s.label, value=hits if counted else None, counted=counted, valid_days=valid, expected_days=expected)
         )
     status, value = _status_and_value(cfg, counted_values, len(periods))
-    station_meta = snapshot.manifest.get("sources", {}).get("ghcn_daily", {}).get("stations", {}).get(hub.active_station_id, {})
+    station_meta = snapshot.manifest.get("sources", {}).get("ghcn_daily", {}).get("stations", {}).get(hub.station_id, {})
     return Figure(
         **_common(cfg, snapshot, hub, measure, periods),
         value=value,
@@ -237,8 +237,8 @@ def station_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, 
         ),
         source=Source(
             dataset="NOAA GHCN-Daily",
-            station_id=hub.active_station_id,
-            station_name=hub.active_station_name,
+            station_id=hub.station_id,
+            station_name=hub.station_name,
             element=measure.element,
             url=station_meta.get("url"),
         ),
