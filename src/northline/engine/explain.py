@@ -18,7 +18,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from northline.config import Config
-from northline.engine.measures import Figure, Location
+from northline.engine.measures import Figure, Location, UnknownHub
 from northline.engine.ranking import (
     METHOD,
     NOT_APPLICABLE,
@@ -36,10 +36,6 @@ EXPLAIN_METHOD = (
     "contributions (the sum can differ from the score in the last decimal because of rounding). "
     "The difference column is the first hub's contribution minus the second hub's. "
 )
-
-
-class UnknownHub(KeyError):
-    pass
 
 
 class HubNotInView(KeyError):

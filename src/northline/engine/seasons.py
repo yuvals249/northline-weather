@@ -123,3 +123,36 @@ def describe_window(periods: list[Season], window: str) -> dict:
         "label": periods[0].label if len(periods) == 1 else f"{periods[0].label} to {periods[-1].label}",
         "periods": len(periods),
     }
+
+
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+           "November", "December")
+
+
+def describe_periods(periods: list[Season]) -> str:
+    """The window in words, with exact dates, so an answer never leaves "last year" ambiguous (FR-005)."""
+    first, last = periods[0], periods[-1]
+    if len(periods) == 1:
+        name = {"calendar_year": "calendar year", "winter": "winter", "snow_season": "snow season"}[first.kind]
+        return f"{name} {first.label} ({first.start.isoformat()} to {first.end.isoformat()})"
+    if first.kind == "winter":
+        months = f"{_MONTHS[first.start.month - 1]} to {_MONTHS[first.end.month - 1]}"
+        return f"{len(periods)} winters, {first.label} to {last.label} ({months}), averaged per winter"
+    return f"{len(periods)} calendar years, {first.label} to {last.label}, averaged per year"
+
+
+def window_alternatives(cfg: Config, measure: Measure, window: str, year: int | None) -> list[dict]:
+    """The other windows a figure can be asked for, each with its default year and description."""
+    w = cfg.settings.windows
+    options = [
+        ("history", None),
+        ("last_winter", None),
+        ("calendar_year", w.last_calendar_year),
+        ("snow_season", w.last_winter_start_year),
+    ]
+    out = []
+    for win, y in options:
+        if win == window and (y is None or year in (None, y)):
+            continue
+        out.append({"window": win, "year": y, "description": describe_periods(periods_for(cfg, measure, win, y))})
+    return out

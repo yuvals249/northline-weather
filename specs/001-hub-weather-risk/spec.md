@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -828,6 +828,17 @@ is a configuration change only.
   so the shown numbers must be the ones a reader multiplies, even if this leaves a rounding
   difference against the score, which is computed from unrounded values. Made 2026-12-08 while
   implementing T034.
+- **D24. Lookup results.** Decision: `GET /v1/hubs/{hub_id}/figures` and `get_hub_figures`
+  return one object (the query, the hub and its location, the figures, and the other windows
+  that can be asked for) rather than a bare list of figures. Every figure's period carries the
+  window in words with exact dates ("calendar year 2025 (2025-01-01 to 2025-12-31)"), and
+  station coverage carries `missing_days` next to the days with data. With no year,
+  `calendar_year` means the last complete calendar year and `snow_season` the one starting in
+  the last complete winter, and the query records that year. With no measure, the endpoint
+  returns every measure built so far; hurricane hits are not offered until T040. Reason: US3
+  asks that the answer name the window, offer the alternatives (FR-005) and state the missing
+  days; a bare list cannot carry the alternatives, and an implicit year would let "last year"
+  stay ambiguous in a follow-up. Made 2026-12-08 while implementing T036.
 
 ### Our assumptions (not asked)
 

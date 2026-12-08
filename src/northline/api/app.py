@@ -27,7 +27,8 @@ from northline.assistant.providers.base import LLMProvider, get_provider
 from northline.audit import AuditLog
 from northline.config import Config, load_config
 from northline.engine import seasons as seasons_mod
-from northline.engine.explain import Explanation, HubNotInView, UnknownHub, explain
+from northline.engine.explain import Explanation, HubNotInView, explain
+from northline.engine.measures import FigureLookup, UnknownHub, UnknownMeasure, available_measures, lookup
 from northline.engine.meta import Meta, build_meta
 from northline.engine.ranking import AVAILABLE_GROUPS, RankingResult, UnknownGroup, UnknownHazard, UnknownRegion, rank
 from northline.snapshot import Snapshot, current_snapshot, open_snapshot
@@ -106,14 +107,16 @@ def create_app(
         return build_meta(cfg, snap)
 
     @contextmanager
-    def _engine_errors(cfg: Config, group: str, region: str | None = None) -> Iterator[None]:
+    def _engine_errors(cfg: Config, group: str | None = None, region: str | None = None) -> Iterator[None]:
         """Unknown names give 404 with the valid values; a bad window or year gives 400."""
-        if group not in AVAILABLE_GROUPS:
+        if group is not None and group not in AVAILABLE_GROUPS:
             raise _not_found(f"unknown ranking group {group!r}", list(AVAILABLE_GROUPS))
         try:
             yield
         except UnknownHub as exc:
             raise _not_found(exc.args[0], [h.id for h in cfg.hubs]) from exc
+        except UnknownMeasure as exc:
+            raise _not_found(exc.args[0], available_measures(cfg)) from exc
         except HubNotInView as exc:
             raise _not_found(exc.args[0], list(cfg.region(region).hubs) if region else [h.id for h in cfg.hubs]) from exc
         except UnknownRegion as exc:
@@ -161,6 +164,19 @@ def create_app(
         user: str = Depends(current_user),
     ) -> RankingResult:
         return _ranking(cfg, snap, group, region, exclude, window, year)
+
+    @app.get("/v1/hubs/{hub_id}/figures", response_model=FigureLookup)
+    def hub_figures(
+        hub_id: str,
+        measure: list[str] = Query(default=[]),
+        window: str = "history",
+        year: int | None = None,
+        cfg: Config = Depends(get_cfg),
+        snap: Snapshot = Depends(get_snap),
+        user: str = Depends(current_user),
+    ) -> FigureLookup:
+        with _engine_errors(cfg):
+            return lookup(cfg, snap, hub_id, measure, window, year)
 
     @app.get("/v1/explain", response_model=Explanation)
     def explain_route(

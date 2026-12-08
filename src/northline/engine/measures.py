@@ -19,7 +19,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from northline.config import Config, Hub, Measure
-from northline.engine.seasons import Season, periods_for
+from northline.engine.seasons import Season, WindowError, describe_periods, periods_for, window_alternatives
 from northline.snapshot import Snapshot
 
 Status = Literal["ok", "insufficient_data", "not_applicable", "no_events_recorded"]
@@ -31,6 +31,9 @@ class Period(BaseModel):
     start: str
     end: str
     label: str
+    kind: Literal["winter", "calendar_year", "snow_season"]
+    seasons: int  # how many seasons or years the figure averages over
+    description: str  # the window in words with exact dates (FR-005)
 
 
 class SeasonValue(BaseModel):
@@ -48,6 +51,7 @@ class Coverage(BaseModel):
     seasons_total: int
     valid_days: int | None = None
     expected_days: int | None = None
+    missing_days: int | None = None  # station measures: days with no valid value, never read as 0
     years_loaded: int | None = None
     years_expected: int | None = None
     note: str | None = None
@@ -175,6 +179,9 @@ def _common(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods
             start=periods[0].start.isoformat(),
             end=periods[-1].end.isoformat(),
             label=periods[0].label if len(periods) == 1 else f"{periods[0].label} to {periods[-1].label}",
+            kind=periods[0].kind,
+            seasons=len(periods),
+            description=describe_periods(periods),
         ),
         "definition": Definition(
             label=measure.label,
@@ -234,6 +241,7 @@ def station_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, 
             seasons_total=len(periods),
             valid_days=valid_total,
             expected_days=expected_total,
+            missing_days=expected_total - valid_total,
         ),
         source=Source(
             dataset="NOAA GHCN-Daily",
@@ -334,3 +342,90 @@ def figures_by_hub(cfg: Config, snapshot: Snapshot, measure_ids: list[str], wind
         for mid in measure_ids:
             out[hub.id][mid] = figure(cfg, snapshot, hub.id, mid, window, year)
     return dict(out)
+
+
+# -------------------------------------------------------------------------------- lookups
+
+# Measure kinds whose figures are built so far; hurricane hits come with the other hazards (T040).
+AVAILABLE_KINDS: tuple[str, ...] = ("station", "events")
+
+
+class UnknownHub(KeyError):
+    pass
+
+
+class UnknownMeasure(KeyError):
+    pass
+
+
+class LookupQuery(BaseModel):
+    kind: Literal["lookup"] = "lookup"
+    hub: str
+    measures: list[str]
+    window: str
+    year: int | None
+
+
+class WindowOption(BaseModel):
+    window: str
+    year: int | None
+    description: str
+
+
+class FigureLookup(BaseModel):
+    """One hub's figures for one window (US3), with the window in words and the other windows."""
+
+    query: LookupQuery
+    hub_id: str
+    hub_name: str
+    location: Location
+    window: str
+    figures: list[Figure]
+    alternatives: list[WindowOption]  # the other windows that can be asked for (FR-005)
+    snapshot_id: str
+    data_as_of: str
+    config_version: str
+
+
+def available_measures(cfg: Config) -> list[str]:
+    return [m.id for m in cfg.measures if m.kind in AVAILABLE_KINDS]
+
+
+def lookup(
+    cfg: Config,
+    snapshot: Snapshot,
+    hub_id: str,
+    measure_ids: list[str] | tuple[str, ...] = (),
+    window: str = "history",
+    year: int | None = None,
+) -> FigureLookup:
+    """Figures for one hub over one window; with no measures, every available measure."""
+    hub_ids = [h.id for h in cfg.hubs]
+    if hub_id not in hub_ids:
+        raise UnknownHub(f"unknown hub {hub_id!r}; valid: {', '.join(hub_ids)}")
+    valid = available_measures(cfg)
+    measure_ids = list(dict.fromkeys(measure_ids)) or valid
+    unknown = [m for m in measure_ids if m not in valid]
+    if unknown:
+        raise UnknownMeasure(f"unknown or not yet available measures {unknown}; valid: {', '.join(valid)}")
+    if year is not None and window not in ("calendar_year", "snow_season"):
+        raise WindowError("year applies only to the calendar_year and snow_season windows")
+    if year is None and window == "calendar_year":  # state the year used, so "last year" is explicit
+        year = cfg.settings.windows.last_calendar_year
+    elif year is None and window == "snow_season":
+        year = cfg.settings.windows.last_winter_start_year
+    hub = cfg.hub(hub_id)
+    figs = [figure(cfg, snapshot, hub_id, m, window, year) for m in measure_ids]
+    first = cfg.measure(measure_ids[0])
+    return FigureLookup(
+        query=LookupQuery(hub=hub_id, measures=measure_ids, window=window, year=year),
+        hub_id=hub_id,
+        hub_name=hub.name,
+        location=location(hub),
+        window=window,
+        figures=figs,
+        alternatives=[WindowOption(**o) for o in window_alternatives(cfg, first, window, year)],
+        snapshot_id=snapshot.snapshot_id,
+        data_as_of=snapshot.data_as_of,
+        config_version=cfg.version,
+    )
