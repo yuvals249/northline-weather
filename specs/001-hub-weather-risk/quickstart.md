@@ -29,7 +29,7 @@ uv run northline rank winter --region midwest   # committee list without the LLM
 | Check | Command or action | Expected |
 |-------|-------------------|----------|
 | Offline suite (engine, API, determinism, provenance, guardrails, FR-037 regressions) | `uv run pytest` | all pass, no network calls |
-| Works with NOAA unreachable (SC-003) | run the suite or the server with networking off | same results |
+| Works with NOAA unreachable (SC-003) | `uv run pytest` (a fixture blocks all non-localhost network access); optionally run the server with networking off | all pass; the server answers structured requests |
 | Winter ranking is identical (SC-001) | call `GET /v1/rankings/winter` 20 times with two tokens | identical JSON |
 | Midwest example (US1) | ask "Which Midwest hubs get hit worst in winter?" in the UI | Chicago, Minneapolis, Kansas City, Columbus ranked, with figures, coverage, sources, data as of |
 | Explain (US2) | follow up "why is Chicago above Kansas City?" | measure-by-measure comparison with weights |

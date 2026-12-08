@@ -20,6 +20,8 @@ station_name = "CHICAGO OHARE INTL AP"   # refresh fails if NCEI name differs
 county_fips = "17031"               # state + county FIPS, county-based events
 zones = ["COOK", "NORTHERN COOK", "CENTRAL COOK"]   # NWS zone names, zone-based events
 hazards_not_applicable = ["hurricane"]
+# alternative_station_id = "..."   # optional, only if the main station fails completeness
+# use_alternative_station = false  # switched on only with explicit approval
 
 [[regions]]
 id = "midwest"
@@ -43,6 +45,7 @@ last_calendar_year = 2025
 [completeness]
 min_day_share_per_season = 0.90     # assumption, not WMO
 min_season_share = 0.80             # assumption, not WMO
+event_lag_months = 6                # periods ending this close to the snapshot date are flagged
 
 [[measures]]
 id = "snow_days"
@@ -105,7 +108,8 @@ zero; thresholds have units; each measure has a `source`.
 |-------|---------|-------|
 | `stations` | `station_id` PK, `name`, `lat`, `lon`, `first_date`, `last_date` | From NCEI metadata |
 | `daily_obs` | `station_id`, `date`, `element` (`SNOW`/`TMIN`/`TMAX`), `value` (US units, NULL if missing or QC-failed), `raw_value`, `qflag`, `mflag` | PK (`station_id`, `date`, `element`). One row per calendar day in the window, including days with no report (value NULL), so coverage is a simple count |
-| `events` | `event_id` PK (Storm Events ID), `event_type`, `begin_date`, `end_date`, `state`, `cz_type` (C/Z), `cz_fips`, `cz_name`, `hub_id`, `source_file` | Narrative columns are not stored |
+| `events` | `event_id` PK (Storm Events ID), `event_type`, `begin_date`, `end_date`, `state`, `cz_type` (C/Z), `cz_fips`, `cz_name`, `hub_id`, `source_file` | Matched by each record's own `cz_type` (C on county FIPS, Z on state and zone name). Narrative columns and all damage and loss columns are not stored (FR-011) |
+| `event_years` | `year`, `source_file`, `loaded` (bool), `rows_matched` | One row per year in the window; the basis of event coverage |
 | `hurricane_hits` | `storm_id`, `storm_name`, `year`, `hub_id`, `closest_nmi`, `max_wind_kt_within_radius`, `hit_time` | Derived at refresh from HURDAT2; PK (`storm_id`, `hub_id`) |
 | `coverage_report` | `hub_id`, `measure_id`, `season`, `valid_days`, `expected_days`, `share` | Written at refresh for the manifest and the change report |
 
@@ -121,8 +125,10 @@ never replaces a ready snapshot. Snapshots are never edited.
 ### Figure
 
 `hub_id`, `measure_id`, `value` (number or null), `status` (`ok` | `insufficient_data` |
-`not_applicable` | `no_events_recorded`), `unit`, `period` (`start`, `end`, label), `coverage`
-(`valid_days`, `expected_days`, `share`, `seasons_used`, `seasons_total`), `source` (`dataset`,
+`not_applicable` | `no_events_recorded`), `flags` (may include `recent_period_incomplete`),
+`unit`, `period` (`start`, `end`, label), `coverage` (station measures: `valid_days`,
+`expected_days`, `share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
+`years_expected`, `share`, plus the note that missing reports cannot be detected), `source` (`dataset`,
 `station_id` or area, `record_ids` for events), `snapshot_id`, `data_as_of`, `config_version`.
 
 ### Query
@@ -150,7 +156,8 @@ the score difference; `ranking_query` it explains.
 ### Answer (API `/v1/ask`)
 
 `conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `results` (list of
-the above), `query`, `changed`, `refused` (bool) with `refusal_reason`, `guard`
+the above), `query`, `changed`, `refused` (bool) with `refusal_reason` (`off_topic` |
+`investment` | `forecast` | `manipulation`, from the `decline` tool), `guard`
 (`numbers_checked`, `passed`, `replaced`, `followup_check`), `provider`, `model`,
 `snapshot_id`, `config_version`.
 
@@ -170,3 +177,8 @@ the above), `query`, `changed`, `refused` (bool) with `refusal_reason`, `guard`
 - `not_applicable` comes only from `hazards_not_applicable` (FR-020).
 - The in-progress season is never in `seasons_used` (FR-035).
 - Every Figure has a non-empty `source` and `snapshot_id` (FR-012).
+- Event coverage = loaded years / expected years from `event_years`; a figure whose period ends
+  within `event_lag_months` of the snapshot date carries `recent_period_incomplete` (FR-018).
+- An event record matches a hub by its own `cz_type`: `C` on `county_fips`, `Z` on state and zone
+  name (R10).
+- No damage or loss value is ever stored or returned (FR-011).

@@ -34,7 +34,7 @@ Assumptions > Open with Northline until answered.
 - Q: What heat level counts as a heat day? -> A: Asked of Northline. Default: daily high of 100°F
   or more.
 - Q: What area are flood events counted for? -> A: The hub's county or NWS forecast zone,
-  following how NOAA's Storm Events database records each event type.
+  following the area type that each NOAA Storm Events record states for itself.
 - Q: When does a hurricane count for a hub? -> A: Center within 50 nautical miles at 64 kt or
   more, from HURDAT2.
 - Q: How are winter measures combined into one score? -> A: Each measure scaled by the highest
@@ -275,8 +275,9 @@ reports pass or fail per case.
   below the completeness rule.
 - The current winter (2026-27) is in progress: it is excluded from rankings and averages, and if
   asked about directly the answer says it is partial and shows coverage to date.
-- Recent months whose event records are not yet complete at the source: the answer says the
-  period may be incomplete.
+- Recent months whose event records are not yet complete at the source: figures for a period
+  that ends within the configured event lag (default 6 months) before the snapshot date are
+  flagged "recent period may be incomplete", and the answer says so.
 - A question names a city that is not a configured hub, or a region that is not defined: the
   system says so and lists the configured hubs or regions, without guessing.
 - Two hubs have the same score: they are ordered by a documented tie-break rule and shown as tied.
@@ -352,8 +353,10 @@ reports pass or fail per case.
 - **FR-016**: A failed or partial refresh MUST leave the current snapshot in use and report the
   failure.
 - **FR-017**: Missing observations MUST be treated as unknown, never as zero (Principle IV).
-- **FR-018**: The system MUST compute and show coverage (share of days with valid data) for every
-  hub, measure and period used.
+- **FR-018**: The system MUST compute and show coverage for every hub, measure and period used:
+  for station measures, the share of days with valid data; for event measures (ice storms,
+  floods, severe storms), the share of years whose source records were loaded, together with the
+  stated limitation that a missing event report cannot be detected.
 - **FR-019**: A hub, measure or season below the configured completeness rule MUST be flagged as
   insufficient data and MUST NOT be presented as low risk.
 - **FR-020**: Hazards that cannot affect a hub MUST be shown as "not applicable", not zero, and
@@ -406,10 +409,12 @@ reports pass or fail per case.
     yields "insufficient data" for that period, never zero snow, and is not ranked as the safest
     hub on that basis; every zero snowfall figure reported for Los Angeles is backed by recorded
     zero values, not by missing ones.
-  - **Two different top threes on the same afternoon**: two separate users in separate
-    conversations, asking for the winter ranking in different words, get the same parameters and
-    the same top three; if their wording leads to different parameters, both answers show the
-    parameters so the difference is visible.
+  - **Two different top threes on the same afternoon**, in two parts: (offline) two separate
+    users in separate conversations whose questions resolve to the same parameters get the same
+    top three, and every answer shows the parameters used, so any difference is visible; (live
+    evaluation) five different wordings of the winter question all resolve to the same
+    parameters. The wording part needs the real language model, so it runs in the live
+    evaluation, not in the offline suite.
   - **A flood figure nobody could trace**: every flood figure in an answer lists the stored event
     records it was counted from, and an answer containing a number that no lookup returned is
     caught and fails the provenance check.
@@ -468,9 +473,11 @@ reports pass or fail per case.
   the evaluation suite passes afterwards.
 - **SC-009**: A follow-up that changes one parameter returns the same result as a fresh question
   with that parameter changed, in 100% of evaluation-suite follow-up cases.
-- **SC-010**: All three regression tests in FR-037 (blanks counted as zero, different top threes,
-  untraceable flood figure) pass on every change, so the new tool demonstrably does not repeat the
-  problems Northline described.
+- **SC-010**: The offline parts of all three regression tests in FR-037 (blanks counted as zero,
+  different top threes, untraceable flood figure) pass on every change, and the live part of the
+  "different top threes" test (five wordings resolve to the same parameters) passes whenever the
+  live evaluation runs, which is before every demo and after any change to the model, prompt or
+  tools. Together they show the new tool does not repeat the problems Northline described.
 
 ## Assumptions
 
@@ -524,7 +531,10 @@ answers them, and a different answer would not change what we build.
 - **Kansas City**: uses the main airport station; either side of the state line is in the US
   Census Midwest and uses the same station, so the state does not change the result.
 - **Station data gaps**: flag insufficient data and never count missing days as zero; show
-  coverage for each hub; no substitution from nearby stations by default.
+  coverage for each hub; no substitution from nearby stations by default. If a hub's main station
+  fails the completeness rule, a nearby alternative station may be recorded in configuration as a
+  documented option, switched off by default and switched on only with explicit approval; any
+  answer using it names that station.
 - **Changes**: "tell me when something changes" means changes between data refreshes; live
   weather warnings are out of scope.
 - **Planning portal**: a standalone demo built only on a documented programmatic interface the
@@ -552,9 +562,12 @@ answers them, and a different answer would not change what we build.
 - **Extreme cold**: counted from daily minimum temperatures. NOAA's published monthly count of
   0°F days is not cited, because its documentation is inconsistent about whether it uses the
   daily high or low.
-- **Event record areas**: NOAA's Storm Events database records flash floods, hail, tornadoes and
-  thunderstorm winds by county, and floods, ice storms, cold, heat, winter and tropical events by
-  NWS forecast zone. Each hub's county and zone are set in configuration.
+- **Event record areas**: NOAA's Storm Events database records smaller events (flash floods,
+  hail, tornadoes, thunderstorm winds) by county and larger ones (ice storms, cold, heat, winter
+  and tropical events) by NWS forecast zone; NOAA sources disagree for "Flood". Every record states
+  its own area type, so each record is matched by that type (county records on the hub's county,
+  zone records on its forecast zones), never by a fixed list per event type. Each hub's county and
+  zones are set in configuration.
 - **History window**: 30 complete winters (Nov 1996-Mar 2026) for winter measures and calendar
   years 1996-2025 for other hazards, a rolling window rather than NOAA's fixed 1991-2020 normals,
   so recent years are included.
@@ -569,6 +582,10 @@ answers them, and a different answer would not change what we build.
   80% of the seasons in the history window count. No external standard is cited for these values.
 - **Averaging**: frequencies are averaged over the seasons that meet the completeness rule, so a
   missing season lowers coverage, not the figure.
+- **Event record lag**: NOAA Storm Events records for recent months may still be incomplete;
+  periods ending within 6 months (configurable) of the snapshot date are flagged.
+- **No cost data**: damage and loss columns in NOAA event records are not stored, so the system
+  holds no cost figures at all and cannot present any as Northline's (FR-011).
 - **Data sources**: only free, public data. The FEMA National Risk Index, if used, describes losses
   to the surrounding community, not to Northline. NOAA's billion-dollar disasters archive covers
   1980-2024 only and is not updated.

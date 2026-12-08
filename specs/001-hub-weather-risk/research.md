@@ -75,9 +75,11 @@ for each main technology choice is written to be copied into the design document
     within the configured history). An invalid input returns an error result that lists the
     valid values; it is never "fixed up" silently.
   - `tool_choice` supports `auto`, `required`, `none` and a named function. The first request of
-    a turn uses `auto` (so off-topic questions can be declined without tools). If an in-scope
-    question or a follow-up produces no tool call, the loop re-asks once with
-    `tool_choice = "required"`.
+    a turn uses `auto`. If a turn produces no tool call, the loop re-asks once with
+    `tool_choice = "required"`. A `decline` tool (reasons `off_topic`, `investment`, `forecast`,
+    `manipulation`; no side effects) is always available, so the forced re-ask has a valid choice
+    for questions that must be refused, and refusals are recorded by code (`refused`,
+    `refusal_reason`) instead of being inferred from the wording.
   - At most 4 model requests per question; parallel tool calls are allowed and all results are
     returned together.
   - No sampling or seed controls are documented, so wording may vary; figures and orders do not,
@@ -105,7 +107,8 @@ for each main technology choice is written to be copied into the design document
   - **NOAA Storm Events** yearly "details" CSV files (bulk download), filtered at refresh to
     the configured counties and zones and to event types Ice Storm, Flood, Flash Flood, Coastal
     Flood, Storm Surge/Tide, Tornado, Hail and Thunderstorm Wind. Free-text narrative columns
-    are dropped.
+    and all damage and loss columns (property and crop damage) are dropped, so no cost figure
+    is ever stored (FR-011).
   - **HURDAT2** Atlantic best-track file from NHC.
   - Exact URLs and file names are stored in `config/settings.toml` and recorded in the snapshot
     manifest. They are checked when the refresh task is implemented.
@@ -134,6 +137,10 @@ for each main technology choice is written to be copied into the design document
 - **Rationale**: airport stations have the longest, most complete records. IDs are from memory
   and MUST be checked against the NCEI station list during the refresh task; the refresh fails
   if a station name does not match the configured name.
+- **If a main station fails the completeness rule** (some airports do not measure snowfall):
+  the hub stays flagged, Yuval is told which hubs fail, and a nearby alternative station may be
+  added to `hubs.toml` as `alternative_station_id` with `use_alternative_station = false`. It is
+  switched on only with explicit approval, and answers using it name it.
 - **Alternatives**: NOAA ThreadEx city records (stitch moved stations, but not in GHCN-Daily
   format); several stations per hub (better coverage, more complexity; possible later via config).
 
@@ -152,16 +159,21 @@ for each main technology choice is written to be copied into the design document
 ## R10. Event areas (counties and NWS forecast zones)
 
 - **Decision**: each hub lists in `hubs.toml` the county (state FIPS + county FIPS) and the NWS
-  forecast zone names it matches. County-based types (Flash Flood, Tornado, Hail, Thunderstorm
-  Wind) match on FIPS; zone-based types (Ice Storm, Flood, Coastal Flood, Storm Surge/Tide) match
-  on state and zone name. The refresh report lists matched records per hub, type and year, so a
-  year with no matches is visible.
+  forecast zone names it matches. Every Storm Events record states its own area type
+  (`CZ_TYPE`): a county record (`C`) matches on FIPS and a zone record (`Z`) matches on state and
+  zone name, whatever the event type. We do not hard-code which event types are county-based,
+  because NOAA sources disagree for "Flood" (the Storm Data directive lists it as county-based,
+  the database search lists it as zone-based). The refresh report lists matched records per hub,
+  type and year, so a year with no matches is visible.
 - **Rationale**: Storm Events files events by county or by forecast zone depending on type, and
   zone numbers have changed over 30 years, so names are the more stable key. Matching is in
   config, so it can be corrected without code.
+- **Coverage for event measures**: the share of years in the window whose Storm Events file was
+  loaded, plus the per-year match counts in the refresh report.
 - **Limitation (stated in the design doc)**: for event records we cannot detect a missing report;
-  an empty year means "no event recorded", which is shown as such, not as a measured zero. The
-  most recent months may be incomplete at the source, and answers covering them say so.
+  an empty year means "no event recorded", which is shown as such, not as a measured zero.
+  Periods ending within `event_lag_months` (default 6) of the snapshot date are flagged
+  `recent_period_incomplete`, and answers covering them say so.
 
 ## R11. Hurricane hits
 
@@ -203,9 +215,11 @@ for each main technology choice is written to be copied into the design document
     for the token once.
   - **Limits**: question length and questions per user per day from config, enforced in the API
     before any LLM call.
-  - **Scope and refusals**: system prompt rules for off-topic, investment and forecast questions;
-    an in-scope question that produces no tool call is re-asked once, then answered with "I can
-    only answer from the hub data".
+  - **Scope and refusals**: system prompt rules for off-topic, investment, forecast and
+    manipulation prompts; the model refuses by calling the `decline` tool (R6), which sets
+    `refused` and `refusal_reason` and selects a fixed refusal text; a turn with no tool call is
+    re-asked once with `tool_choice = "required"`, and if it still calls none, the template
+    answer "I can only answer from the hub data" is used.
   - **Injection**: tools are read-only by construction; source narratives are not stored; user
     text never changes tools, config or figures.
   - **Narrative checks**: the number guard (R13); the follow-up check (R19); en and em dashes in
@@ -232,10 +246,14 @@ for each main technology choice is written to be copied into the design document
     two users, identical output); provenance (every figure has a source; number guard catches a
     planted figure); guardrails (off-topic, investment, forecast, injection) using a scripted fake
     LLM; follow-up equivalence (SC-009); config-only change (add a 12th hub in the fixture
-    config); the three FR-037 regression tests.
+    config); the offline parts of the three FR-037 regression tests. A test fixture blocks every
+    network connection except to localhost, so any code that tries to reach NOAA or the LLM
+    during tests fails loudly (SC-003).
   - **Live (optional, needs credentials)**: `northline eval --live` runs fixed questions,
-    including Dana's five examples and paraphrases of the winter question, against the configured model and
-    checks the tool parameters chosen, refusals and the number guard.
+    including Dana's five examples, five wordings of the winter question (the live part of
+    FR-037 case b: all must resolve to the same parameters), follow-ups and guardrail prompts,
+    against the configured model, and checks the tool parameters chosen, refusals and the number
+    guard.
 - **Rationale**: the offline suite proves the deterministic core and guards on every change
   without cost or network; the live eval checks the model's tool choices.
 - **Alternatives**: LLM-as-judge grading (non-deterministic; not needed when answers are checked
