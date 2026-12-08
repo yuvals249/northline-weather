@@ -28,7 +28,7 @@ day; see the next session, which takes precedence where the two differ.
 
 - Q: Which winter measures make up the headline winter ranking? -> A: Asked of Northline (ice
   and extreme cold). Default: snow days, extreme cold days and recorded ice storms, equally
-  weighted.
+  weighted. (Superseded: ice storms are now counted as ice storm days, not records; see D14.)
 - Q: Should severe storms (tornado, hail, thunderstorm wind) be a hazard? -> A: Asked of
   Northline. Default: a separate hazard, ranked on its own, not in the winter list.
 - Q: What heat level counts as a heat day? -> A: Asked of Northline. Default: daily high of 100°F
