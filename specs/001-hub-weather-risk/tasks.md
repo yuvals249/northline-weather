@@ -34,7 +34,7 @@ commits and at every checkpoint; `uv run pytest` must pass before each commit.
 
 **Purpose**: project skeleton that installs and runs an empty test suite.
 
-- [ ] T001 Create `pyproject.toml` (uv project `northline-weather`, `requires-python = ">=3.12"`, package in `src/northline/`, console script `northline = "northline.cli:main"`, dependencies `fastapi`, `uvicorn`, `pydantic>=2`, `openai`, `httpx`; dev dependency `pytest`; pytest config `testpaths = ["tests"]`), `src/northline/__init__.py`, `tests/__init__.py`, add `var/` to `.gitignore`, run `uv sync` and commit `uv.lock`
+- [X] T001 Create `pyproject.toml` (uv project `northline-weather`, `requires-python = ">=3.12"`, package in `src/northline/`, console script `northline = "northline.cli:main"`, dependencies `fastapi`, `uvicorn`, `pydantic>=2`, `openai`, `httpx`; dev dependency `pytest`; pytest config `testpaths = ["tests"]`), `src/northline/__init__.py`, `tests/__init__.py`, add `var/` to `.gitignore`, run `uv sync` and commit `uv.lock`
 
 ---
 

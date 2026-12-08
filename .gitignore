@@ -43,3 +43,6 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+
+# Local runtime data (audit log)
+var/
