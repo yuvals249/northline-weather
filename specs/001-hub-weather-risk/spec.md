@@ -1202,7 +1202,11 @@ is a configuration change only.
   `NORTHLINE_SNAPSHOTS`, `NORTHLINE_SNAPSHOT`, `NORTHLINE_AUDIT_DIR`, `NORTHLINE_CACHE_DIR`, and
   four overrides with the TOML value as their default: `NORTHLINE_LLM_MODEL`,
   `NORTHLINE_LLM_BASE_URL`, `NORTHLINE_LLM_TIMEOUT_SECONDS` (for `[llm]`) and
-  `NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY` (for `[limits]`). Everything else stays only in
+  `NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY` (for `[limits]`). In `.env.example` only
+  `NORTHLINE_TOKENS` is an active line; `XAI_API_KEY` and the 11 optional variables are commented
+  out, each with its placeholder, so a copy needs only the tokens filled in, and the no-key path
+  needs no other edit (changed after review 2026-12-09: at first every line was active, so with
+  D49's placeholder rule a copy failed until 11 or 12 lines were deleted by hand). Everything else stays only in
   `config/settings.toml` and `config/hubs.toml`: hubs, measures, thresholds, weights, windows,
   the completeness rule, damage matching, source URLs, and `reasoning_effort`,
   `max_requests_per_question`, `max_question_chars`, the provider name and `api_key_env`. Both
@@ -1210,7 +1214,9 @@ is a configuration change only.
   command-line flag, then variable, then the TOML or code default. `config.version` describes the
   TOML files only and an override never changes it; the model actually used is in every audit
   line and every live eval results file. Offline tests check that `.env.example` lists exactly the
-  code's variables, with placeholders only, and that no other module reads the environment.
+  code's variables, with placeholders only and only the tokens active, that a copy with only the
+  tokens filled in is accepted, and that no other module reads the environment; the Docker smoke
+  test starts from such a copy.
   Reason: running a cheaper model or a different daily limit in one environment should not need a
   config edit, which changes `config.version` and forces a 33 MB snapshot rebuild; the method
   values were evaluated together and are stamped on every result, so they stay in versioned

@@ -25,9 +25,10 @@ in [evals/README.md](evals/README.md).
 You need Docker with Compose v2.
 
 1. Copy the template: `cp .env.example .env`.
-2. Fill in the values in `.env` ([Environment variables](#environment-variables)).
-   `NORTHLINE_TOKENS` is required. Delete any line you do not need, `XAI_API_KEY` included if you
-   have no key: a placeholder left in place stops the server with an error naming the variable.
+2. In `.env`, replace the `NORTHLINE_TOKENS` placeholder with your sign-in tokens, for example
+   `NORTHLINE_TOKENS=analyst1:demo-token-1`. It is the only active line. To use the assistant,
+   uncomment `XAI_API_KEY` and add your key; every other line is optional and commented out
+   ([Environment variables](#environment-variables)).
 3. Run `docker compose up --build`, open http://127.0.0.1:8000 (or the port you set in
    `NORTHLINE_PORT`) and sign in with one of your tokens.
 
@@ -57,7 +58,7 @@ uv sync
 No NOAA access is needed: the data snapshot is in `data/snapshots/`.
 
 Settings come from environment variables (D48). Copy `.env.example` to `.env` at the
-repository root and fill in the values; `.env` is gitignored. Only plain-English questions
+repository root and replace the `NORTHLINE_TOKENS` placeholder; `.env` is gitignored. Only plain-English questions
 (`POST /v1/ask` and the demo page's question box) need a language model, so `XAI_API_KEY` is
 optional: everything else works without a key, every test included.
 
@@ -109,7 +110,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 550 tests and runs in about 8 seconds. A fixture blocks every network
+The offline suite has 554 tests and runs in about 8 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -169,7 +170,8 @@ answer shows the configuration version (a hash of both files).
 ### Environment variables
 
 Whatever changes from one environment to the next is an environment variable (D48), listed with
-a comment in [.env.example](.env.example). A command-line flag beats its variable, and a variable
+a comment in [.env.example](.env.example). Only `NORTHLINE_TOKENS` is active there; uncomment a
+line and replace its placeholder to set another. A command-line flag beats its variable, and a variable
 beats the default. The four `LLM` and limit variables override the TOML for one environment
 without editing it, so the configuration version does not change; the model actually used is in
 every audit line.

@@ -37,7 +37,7 @@ defend.
   (17 of 30 winters have snowfall data, and 24 are needed).
 - **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
   to 7th without it.
-- **Offline tests:** 550 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
+- **Offline tests:** 554 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
 - **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
@@ -102,13 +102,13 @@ In the table below, quotes are from the assignment brief.
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
 | Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 550 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 554 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
 layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
-an audit log, a demo page, a CSV export, a command line, the evaluation (550 offline tests
+an audit log, a demo page, a CSV export, a command line, the evaluation (554 offline tests
 and three live sets), and Docker Compose packaging with settings from environment variables
 (D48-D51). Section 4 shows how they fit.
 
@@ -293,7 +293,7 @@ src/northline/
   api/                  app.py, auth.py, models.py, csv_export.py
   web/                  index.html, app.js (demo page)
   cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (395), eval/ (109), contract/ (20), integration/ (16),
+tests/                  unit/ (399), eval/ (109), contract/ (20), integration/ (16),
                         regression/ (8), top level (2: fixture and network block),
                         docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
@@ -336,7 +336,7 @@ detailed in
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 8 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 550 tests pass |
+| Offline suite, every change, about 8 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 554 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |

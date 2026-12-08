@@ -8,38 +8,85 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from northline.env import VARIABLES
+import pytest
+
+from northline.env import VARIABLES, EnvError, RuntimeEnv, api_key, read_env
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT / ".env.example"
-ASSIGNMENT = re.compile(r"^([A-Z][A-Z0-9_]*)=(.*)$")
+ACTIVE = re.compile(r"^([A-Z][A-Z0-9_]*)=(.*)$")
+COMMENTED = re.compile(r"^# ([A-Z][A-Z0-9_]*)=(.*)$")
+TOKENS_LINE = "NORTHLINE_TOKENS=<user:token,user:token>"
 
 
-def example_assignments() -> list[tuple[int, str, str]]:
-    lines = EXAMPLE.read_text().splitlines()
-    return [(i, m[1], m[2]) for i, line in enumerate(lines) if (m := ASSIGNMENT.match(line))]
+def example_assignments() -> list[tuple[int, str, str, bool]]:
+    """(line index, name, value, active) for every assignment, active or commented out."""
+    out = []
+    for i, line in enumerate(EXAMPLE.read_text().splitlines()):
+        if m := ACTIVE.match(line):
+            out.append((i, m[1], m[2], True))
+        elif m := COMMENTED.match(line):
+            out.append((i, m[1], m[2], False))
+    return out
 
 
-def test_env_example_lists_exactly_the_codes_variables_in_order():
-    assert [name for _, name, _ in example_assignments()] == [v.name for v in VARIABLES]
+def dotenv(text: str) -> dict[str, str]:
+    """What Compose and `uv run --env-file` load: active lines only; comments are ignored."""
+    return {m[1]: m[2] for line in text.splitlines() if (m := ACTIVE.match(line))}
+
+
+def test_env_example_lists_every_variable_exactly_once():
+    names = [name for _, name, _, _ in example_assignments()]
+    assert sorted(names) == sorted(v.name for v in VARIABLES) and len(names) == len(set(names))
+
+
+def test_only_the_tokens_line_is_active_in_env_example():
+    """D48 (changed after review 2026-12-09): a copy needs only the tokens filled in."""
+    assert [name for _, name, _, active in example_assignments() if active] == ["NORTHLINE_TOKENS"]
 
 
 def test_env_example_has_placeholders_only_never_values():
     by_name = {v.name: v for v in VARIABLES}
-    for _, name, value in example_assignments():
+    for _, name, value, _ in example_assignments():
         assert value == by_name[name].placeholder
         assert re.fullmatch(r"<[a-z:,-]+>", value), f"{name}: placeholder may hold no value, number or default"
 
 
 def test_every_variable_in_env_example_has_a_comment_above_it():
     lines = EXAMPLE.read_text().splitlines()
-    for i, name, _ in example_assignments():
-        assert lines[i - 1].startswith("# "), f"{name} has no comment"
+    for i, name, _, _ in example_assignments():
+        above = lines[i - 1]
+        assert above.startswith("# ") and not COMMENTED.match(above), f"{name} has no comment"
 
 
 def test_env_example_holds_only_comments_assignments_and_blank_lines():
     for line in EXAMPLE.read_text().splitlines():
-        assert not line or line.startswith("# ") or ASSIGNMENT.match(line), line
+        assert not line or line.startswith("# ") or ACTIVE.match(line), line
+
+
+def test_the_readme_path_works_with_only_the_tokens_filled_in():
+    text = EXAMPLE.read_text()
+    assert text.count(TOKENS_LINE) == 1
+    environ = dotenv(text.replace(TOKENS_LINE, "NORTHLINE_TOKENS=reviewer:some-token"))
+    env = read_env(environ)
+    assert env.tokens == {"some-token": "reviewer"}
+    assert env == RuntimeEnv(tokens=env.tokens)  # every other setting takes its default
+    assert api_key("XAI_API_KEY", environ) is None  # no key: the assistant is disabled, serve starts
+
+
+def test_an_untouched_copy_stops_naming_only_the_tokens():
+    with pytest.raises(EnvError) as exc:
+        read_env(dotenv(EXAMPLE.read_text()))
+    assert str(exc.value).startswith("NORTHLINE_TOKENS still holds the placeholder")
+
+
+def test_uncommenting_the_key_line_with_a_key_enables_the_assistant():
+    text = EXAMPLE.read_text().replace(TOKENS_LINE, "NORTHLINE_TOKENS=reviewer:some-token")
+    key_line = "# XAI_API_KEY=<your-xai-api-key>"
+    assert text.count(key_line) == 1
+    assert api_key("XAI_API_KEY", dotenv(text.replace(key_line, "XAI_API_KEY=test-key-not-real"))) == "test-key-not-real"
+    with pytest.raises(EnvError):  # uncommented but not filled in: stops, never falls back silently
+        read_env(dotenv(text.replace(key_line, "XAI_API_KEY=<your-xai-api-key>")))
 
 
 def test_env_example_is_committed_and_env_stays_ignored():

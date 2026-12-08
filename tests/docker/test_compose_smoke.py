@@ -1,7 +1,8 @@
 """Docker Compose smoke test (D50, D51): build the image, start the stack and check it answers.
 
 Skipped by default (it needs a running Docker daemon and network access to build); run it with
-`uv run pytest -m docker`. It never reads `.env`: compose gets a throwaway env file through
+`uv run pytest -m docker`. It never reads `.env`: compose gets a throwaway copy of `.env.example`
+with only the tokens (and a free port) filled in, the README's three-step path, through
 `--env-file` (interpolation) and `NORTHLINE_ENV_FILE` (the service's `env_file`), and the
 subprocess gets a minimal environment, so no key from the caller's shell reaches compose. It has
 no xAI key, so it also checks the reviewer path without one: the assistant is disabled and
@@ -67,9 +68,19 @@ class Stack:
 def stack(tmp_path_factory):
     if shutil.which("docker") is None or subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
         pytest.skip("Docker is not installed or its daemon is not running")
-    env_file = tmp_path_factory.mktemp("compose") / "smoke.env"
+    # The README path on a copy of the real template: fill in the tokens, nothing else. The port
+    # line is uncommented only so the test cannot clash with a server already on 8000.
+    template = (ROOT / ".env.example").read_text()
     port = _free_port()
-    env_file.write_text(f"NORTHLINE_TOKENS=smoke:{TOKEN}\nNORTHLINE_PORT={port}\n")
+    edits = {
+        "NORTHLINE_TOKENS=<user:token,user:token>": f"NORTHLINE_TOKENS=smoke:{TOKEN}",
+        "# NORTHLINE_PORT=<port>": f"NORTHLINE_PORT={port}",
+    }
+    for old, new in edits.items():
+        assert template.count(old) == 1, f".env.example no longer has the line {old!r}"
+        template = template.replace(old, new)
+    env_file = tmp_path_factory.mktemp("compose") / "smoke.env"
+    env_file.write_text(template)
     s = Stack(env_file, port)
     up = s.compose("up", "--build", "--detach", "--wait", "--wait-timeout", "180")
     try:
