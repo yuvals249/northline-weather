@@ -152,3 +152,19 @@ def test_rendered_comparison_shows_figures_storms_records_and_not_applicable(mak
     assert flood.endswith("<td>Golf</td>")  # highest
     for hub in answer["results"][0]["data"]["hubs"]:
         assert hub["location"]["station_id"] in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rendered_damage_is_a_separate_labelled_panel(make_ask_client, config):
+    args = {"hub_ids": ["alpha", "echo"], "measures": ["ice_storms", "snow_days"]}
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("get_reported_damage", args)]), ScriptedTurn(text=None)])
+    answer = client.post("/v1/ask", json={"question": "What has winter weather cost Alpha and Echo?"}, headers=T1).json()
+    html = render(answer)
+    panel = html.split('<section class="damage">', 1)[1]
+    assert panel.startswith("<h3>Reported damage</h3>") and config.settings.damage.label in panel
+    ice = re.search(r'data-hub="alpha" data-measure="ice_storms">(.*?)</div>', panel, re.S).group(1)
+    assert '<tr data-event="1002">' in ice and '<span class="status">not reported</span>' in ice  # blank, never $0
+    assert "<td>$25,000</td>" in ice and "<td>$0</td>" in ice  # 1003 reported 0.00K
+    echo = re.search(r'data-hub="echo" data-measure="snow_days">(.*?)</div>', panel, re.S).group(1)
+    assert "insufficient data" in echo and "$" not in echo
+    assert "Records not included: 1 (station days unknown 1)" in echo

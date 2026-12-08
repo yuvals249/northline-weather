@@ -86,3 +86,15 @@ def test_daily_limit_resets_each_utc_day():
         lim.take("u", day1)
     lim.take("v", day1)
     lim.take("u", day2)
+
+
+def test_d28_dollar_amounts_come_only_from_damage_amounts():
+    view = {"reports": [{"property": {"reported_total_usd": 1234000.0}, "largest_events": [{"property_usd": 80000.0}]}],
+            "events_matched": 2}
+    allowed = allowed_numbers(view)
+    for ok in ("$1,234,000", "$1.2 million", "$1.23M", "$80,000", "$80K in 2 records"):
+        assert check_numbers(ok, allowed).passed, ok
+    for bad in ("$1.3 million", "$99", "$2"):
+        assert check_numbers(f"It cost {bad}.", allowed).failed_numbers == [bad], bad
+    # a number that is only a count or score elsewhere is not a dollar amount
+    assert check_numbers("$80,000", allowed_numbers({"value": 80000})).failed_numbers == ["$80,000"]

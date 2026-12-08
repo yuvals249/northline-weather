@@ -163,3 +163,17 @@ def test_dallas_is_explained_against_the_all_hazards_ranking(real):
     e = explain(cfg, snap, "dallas", group="all")
     assert e.hub_a.rank == 2 and e.drivers[:2] == ["heat_days", "severe_storms"]
     assert explain(cfg, snap, "dallas").hub_a.rank == 6
+
+
+def test_hurricane_damage_follows_the_counted_storms(real):
+    """D12: Houston's hurricane damage is only from records matched to its HURDAT2 hits; Beryl
+    (2024) has no NWS Houston records in the current Storm Events file and shows 0 records."""
+    from northline.engine.damage import damage
+
+    cfg, snap = real
+    (houston,) = damage(cfg, snap, ["houston"], ["hurricanes"]).reports
+    assert [(s.name, s.events_matched) for s in houston.storms] == [("IKE", 1), ("BERYL", 0)]
+    assert all(e.storm_name == "IKE" for e in houston.events)
+    assert houston.records_not_included.reasons.get("outside_window", 0) > 0
+    (chicago,) = damage(cfg, snap, ["chicago"], ["hurricanes"]).reports
+    assert chicago.status == "not_applicable"
