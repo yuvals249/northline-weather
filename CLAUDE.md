@@ -30,6 +30,8 @@ uv run northline refresh                        # rebuild the snapshot from NOAA
 uv run northline eval                           # offline eval: the pytest suite
 uv run --env-file .env northline eval --live --repeat 3   # live eval on xAI; saves evals/results/ (D40)
 # evals/live/holdout.toml is a held-out set (D42): never tune to it; run it with --questions
+uv run pytest -m docker                         # Docker Compose smoke test (skipped by default; throwaway env file)
+docker compose up --build                       # the service in a container; reads .env (D50, D51)
 ```
 
 `refresh` caches downloads in `var/cache/` (gitignored); with a warm cache it takes about 12 s,
@@ -70,9 +72,21 @@ cold about 30 minutes. There is no linter configured.
   from the hub's office (`office_gaps`, D31, with the usual count per month as context, D35),
   without changing any count; the ranking CSV repeats these notes in extra columns (D33); a test checks this, and that every
   ranking, explanation and comparison is identical whatever the damage values are (D15).
-- **API** (`src/northline/api/app.py`, `create_app(config_dir, snapshots_root)`): FastAPI with
-  bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses contain no
-  timestamps, so the same request returns byte-identical JSON.
+- **Environment** (`src/northline/env.py`, D48, D49): the only module that reads `os.environ`
+  (a test checks this). `VARIABLES` lists the 13 variables; `.env.example`, the README table and
+  `tests/unit/test_packaging.py` must match it. Precedence: flag, then variable, then TOML or code
+  default. `apply_overrides()` applies the `[llm]`/`[limits]` overrides without changing
+  `config.version`; never edit `config/*.toml` for a per-environment value. Errors name the
+  variable, never its value. `serve` stops without `NORTHLINE_TOKENS` but only warns without the
+  xAI key. `tests/conftest.py` clears every variable for each test.
+- **API** (`src/northline/api/app.py`, `create_app(config_dir, snapshots_root, env=...)`):
+  FastAPI with bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses
+  contain no timestamps, so the same request returns byte-identical JSON.
+- **Docker** (`Dockerfile`, `compose.yaml`, `.dockerignore`, D50, D51): one non-root uvicorn
+  process (state is in memory); snapshots and config mounted read-only, audit log on the named
+  volume `audit`, port on 127.0.0.1. Secrets only through `env_file`; never name one in
+  `compose.yaml`, and never run `docker compose config` against the real `.env` (it prints the
+  values); the smoke test sets `NORTHLINE_ENV_FILE` to a throwaway file.
 - **CLI** (`src/northline/cli.py`): `refresh`, `rank`, `serve`, `eval` (offline: pytest; `--live`:
   `src/northline/live_eval.py` runs `evals/live/questions.toml` against the model and saves the
   full results to `evals/results/`, D40).
@@ -138,12 +152,15 @@ Ranking rules that span several files (spec D14, D16-D20):
   questions through `/v1/ask` with scripted model turns (`make_ask_client` fixture).
 - A live check against xAI (not part of the tests) needs the key from `.env`:
   `NORTHLINE_TOKENS="analyst1:demo-token" uv run --env-file .env northline serve`.
+- `tests/docker/` (marker `docker`, deselected by `addopts`) builds and starts the Compose stack.
 
 ## Working rules for this repo
 
 - Use regular hyphens only, never en or em dashes, in code, comments, docs and commit messages.
 - `.env` holds `XAI_API_KEY`; do not read or print it.
-- Work on branch `001-hub-weather-risk`; one commit per task or logical step, with the task ID
+- Work on branch `001-hub-weather-risk`; each improvement after the mandatory work goes on its own
+  branch from it (for example `002-config-docker`) and is merged back after review. One commit
+  per task or logical step, with the task ID
   (or decision number) in the message; push every few commits. The final PR to main is merged
   with a merge commit, not squashed, and only after approval.
 - Any new decision made during implementation goes into `spec.md` Assumptions as the next D
@@ -154,7 +171,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D47 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D51 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

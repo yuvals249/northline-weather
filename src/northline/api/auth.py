@@ -1,4 +1,5 @@
-"""Demo sign-in: bearer tokens mapped to user IDs, from NORTHLINE_TOKENS (FR-028).
+"""Demo sign-in: bearer tokens mapped to user IDs, from NORTHLINE_TOKENS (FR-028, read by
+`northline.env`).
 
 Format: "user1:token1,user2:token2". Tokens are never logged.
 """
@@ -6,7 +7,6 @@ Format: "user1:token1,user2:token2". Tokens are never logged.
 from __future__ import annotations
 
 import hmac
-import os
 
 from fastapi import Header, HTTPException, Request, status
 
@@ -23,10 +23,6 @@ def parse_tokens(value: str | None) -> dict[str, str]:
             raise ValueError("NORTHLINE_TOKENS must look like 'user1:token1,user2:token2'")
         tokens[token.strip()] = user.strip()
     return tokens
-
-
-def load_tokens() -> dict[str, str]:
-    return parse_tokens(os.environ.get("NORTHLINE_TOKENS"))
 
 
 def current_user(request: Request, authorization: str | None = Header(default=None)) -> str:

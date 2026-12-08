@@ -8,7 +8,6 @@ from the environment variable named in `[llm].api_key_env` and is never logged.
 from __future__ import annotations
 
 import json
-import os
 from typing import Any
 
 from northline.assistant.providers.base import ProviderError, ProviderTurn, ToolCall, Usage
@@ -38,7 +37,12 @@ class XAIResponsesProvider:
 
     def _get_client(self):
         if self._client is None:
-            key = os.environ.get(self.settings.api_key_env)
+            from northline.env import EnvError, api_key
+
+            try:
+                key = api_key(self.settings.api_key_env)
+            except EnvError:  # a placeholder; `northline serve` refuses to start with one
+                key = None
             if not key:
                 raise ProviderError("not_configured", f"environment variable {self.settings.api_key_env} is not set")
             import openai

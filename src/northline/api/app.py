@@ -9,7 +9,6 @@ audit log.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,7 +17,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
 
-from northline.api.auth import current_user, load_tokens
+from northline.api.auth import current_user
 from northline.api.csv_export import ranking_csv
 from northline.api.models import Health
 from northline.assistant.guard import DailyLimiter, LimitReached, QuestionError, check_question
@@ -26,6 +25,7 @@ from northline.assistant.loop import Answer, ConversationStore, UnknownConversat
 from northline.assistant.providers.base import LLMProvider, get_provider
 from northline.audit import AuditLog
 from northline.config import Config, load_config
+from northline.env import RuntimeEnv, apply_overrides, read_env
 from northline.engine import seasons as seasons_mod
 from northline.engine.changes import ChangeReport, NoEarlierSnapshot, UnknownSnapshot, changes
 from northline.engine.compare import Comparison, compare
@@ -37,6 +37,9 @@ from northline.engine.ranking import RankingResult, groups, UnknownGroup, Unknow
 from northline.snapshot import Snapshot, current_snapshot, open_snapshot
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+DEFAULT_CONFIG_DIR = Path("config")
+DEFAULT_SNAPSHOTS_DIR = Path("data/snapshots")
+DEFAULT_AUDIT_DIR = Path("var/audit")
 
 
 class AskRequest(BaseModel):
@@ -55,10 +58,14 @@ def create_app(
     snapshot_id: str | None = None,
     provider: LLMProvider | None = None,
     audit_dir: str | Path | None = None,
+    env: RuntimeEnv | None = None,
 ) -> FastAPI:
-    cfg = load_config(config_dir)
-    pinned = bool(snapshot_id or os.environ.get("NORTHLINE_SNAPSHOT"))
-    snapshot_id = snapshot_id or os.environ.get("NORTHLINE_SNAPSHOT") or current_snapshot(snapshots_root)
+    """`env` (default: read from the environment) supplies the tokens, a pinned snapshot, the
+    audit folder and the [llm] and [limits] overrides (D48)."""
+    env = read_env() if env is None else env
+    cfg = apply_overrides(load_config(config_dir), env)
+    pinned = bool(snapshot_id or env.snapshot)
+    snapshot_id = snapshot_id or env.snapshot or current_snapshot(snapshots_root)
     if snapshot_id is None:
         raise RuntimeError(f"no data snapshot found in {snapshots_root}; run 'northline refresh' first")
     snap = open_snapshot(Path(snapshots_root) / snapshot_id)
@@ -72,11 +79,11 @@ def create_app(
     app.state.snapshot = snap
     app.state.snapshots_root = Path(snapshots_root)
     app.state.snapshot_pinned = pinned  # NORTHLINE_SNAPSHOT or an explicit ID: never switch
-    app.state.tokens = load_tokens()
+    app.state.tokens = env.tokens
     app.state.provider = provider  # created from config on first use when not given (tests pass one)
     app.state.conversations = ConversationStore()
     app.state.limiter = DailyLimiter(cfg.settings.limits.max_questions_per_user_per_day)
-    app.state.audit = AuditLog(audit_dir or os.environ.get("NORTHLINE_AUDIT_DIR", "var/audit"))
+    app.state.audit = AuditLog(audit_dir or env.audit_dir or DEFAULT_AUDIT_DIR)
 
     def get_cfg(request: Request) -> Config:
         return request.app.state.config
@@ -307,8 +314,8 @@ def create_app(
 
 
 def app_from_env() -> FastAPI:
-    """Factory for `uvicorn --factory` and `northline serve`."""
+    """Factory for `uvicorn --factory`; `northline serve` adds the startup checks (D49)."""
+    env = read_env()
     return create_app(
-        config_dir=os.environ.get("NORTHLINE_CONFIG", "config"),
-        snapshots_root=os.environ.get("NORTHLINE_SNAPSHOTS", "data/snapshots"),
+        config_dir=env.config or DEFAULT_CONFIG_DIR, snapshots_root=env.snapshots or DEFAULT_SNAPSHOTS_DIR, env=env
     )

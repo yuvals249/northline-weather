@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1161,8 +1161,9 @@ is a configuration change only.
   detail live next to it.** Decision: `docs/design.md` keeps the summary for reviewers, the
   stakeholder table, scope, Northline's answers, the key decisions, the other assumptions and open
   questions, the architecture, storage, losses, the headline eval results and every limitation, at
-  about 4,600 words by `wc -w` (about 4,100 without the diagram, the repository tree and table
-  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5). The
+  about 4,800 words by `wc -w` (about 4,250 without the diagram, the repository tree and table
+  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5, and
+  about 4,600 and 4,100 before T062 added the environment and Docker notes, D48-D51). The
   floor comes from three parts that carry the evidence: the summary (about 600 words), the
   stakeholder table with a key result per row (about 850) and the limitations T052 requires (about
   730), about 2,200 together; the first estimate of 3,500 would have meant dropping the table's
@@ -1178,7 +1179,7 @@ is a configuration change only.
   drift, which the test prevents. Alternatives: keeping one long file; appendices in the same file
   (still looks long); linking straight to spec.md (its entries run to several thousand words, so
   the readable index would be lost). This changes T052, whose text put the full decision list in
-  the design document. Made 2026-12-08 after the T052 review; length updated after T053.
+  the design document. Made 2026-12-08 after the T052 review; length updated after T053 and T062.
 - <a id="d47"></a>**D47. The held-out set may be rerun on the same commit for a model comparison;
   every run is kept.** Decision: for T053, `holdout.toml` was run on grok-4.7 and grok-4.3 at the
   same time on the same commit (`e8e41e6`) and snapshot, although D42 says the set is run once per
@@ -1194,6 +1195,99 @@ is a configuration change only.
   rule: same commit for every model compared, all runs kept, no tuning to the set. Alternatives:
   comparing grok-4.3's run with the old grok-4.7 run (different code); comparing on the main set
   only (biased towards grok-4.7). Made 2026-12-08 during T053.
+- <a id="d48"></a>**D48. Whatever changes from one environment to the next is an environment
+  variable; the TOML keeps the method and is unchanged.** Decision: 13 variables, read only by
+  `src/northline/env.py` and listed with a comment and a placeholder in `.env.example`:
+  `XAI_API_KEY`, `NORTHLINE_TOKENS`, `NORTHLINE_HOST`, `NORTHLINE_PORT`, `NORTHLINE_CONFIG`,
+  `NORTHLINE_SNAPSHOTS`, `NORTHLINE_SNAPSHOT`, `NORTHLINE_AUDIT_DIR`, `NORTHLINE_CACHE_DIR`, and
+  four overrides with the TOML value as their default: `NORTHLINE_LLM_MODEL`,
+  `NORTHLINE_LLM_BASE_URL`, `NORTHLINE_LLM_TIMEOUT_SECONDS` (for `[llm]`) and
+  `NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY` (for `[limits]`). In `.env.example` only
+  `NORTHLINE_TOKENS` is an active line; `XAI_API_KEY` and the 11 optional variables are commented
+  out, each with its placeholder, so a copy needs only the tokens filled in, and the no-key path
+  needs no other edit (changed after review 2026-12-09: at first every line was active, so with
+  D49's placeholder rule a copy failed until 11 or 12 lines were deleted by hand). Everything else stays only in
+  `config/settings.toml` and `config/hubs.toml`: hubs, measures, thresholds, weights, windows,
+  the completeness rule, damage matching, source URLs, and `reasoning_effort`,
+  `max_requests_per_question`, `max_question_chars`, the provider name and `api_key_env`. Both
+  files are unchanged byte for byte, so `config.version` stays `09dc0e226fa7`. Precedence:
+  command-line flag, then variable, then the TOML or code default. `config.version` describes the
+  TOML files only and an override never changes it; the model actually used is in every audit
+  line and every live eval results file. Offline tests check that `.env.example` lists exactly the
+  code's variables, with placeholders only and only the tokens active, that a copy with only the
+  tokens filled in is accepted, and that no other module reads the environment; the Docker smoke
+  test starts from such a copy.
+  Reason: running a cheaper model or a different daily limit in one environment should not need a
+  config edit, which changes `config.version` and forces a 33 MB snapshot rebuild; the method
+  values were evaluated together and are stamped on every result, so they stay in versioned
+  files. Alternatives: moving `[llm]` and `[limits]` out of the TOML (a snapshot rebuild, and a
+  new config version under every existing results file); variables for everything, thresholds
+  included (results would no longer be traceable to a config version). Made 2026-12-09 (Yuval)
+  for the first improvement after the mandatory work, branch `002-config-docker`.
+- <a id="d49"></a>**D49. A missing or invalid variable: invalid values and missing tokens stop the
+  server; a missing xAI key only disables the assistant.** Decision: an invalid value (for
+  example a port that is not a number, a timeout of 0, a malformed token list or snapshot ID) or a
+  placeholder left over from `.env.example` stops every command with `configuration error:`,
+  naming the variable and never showing its value. `serve` stops without `NORTHLINE_TOKENS`
+  (with none, every request would get 401). `serve` does not stop without `XAI_API_KEY`: it
+  prints a warning that the assistant is disabled, `POST /v1/ask` answers from the template that
+  it is unavailable, and the structured endpoints, rankings, explanations, comparisons, damage,
+  changes and the CSV export all work, as quickstart.md validates. `eval --live` stops without
+  the key. Any other unset variable takes the TOML or code default. At startup `serve` prints the
+  settings in effect without secrets (the number of users who can sign in, never the tokens), and
+  every command warns about an unknown `NORTHLINE_*` name, which is usually a typo. Reason:
+  reviewers may not have an xAI key, and everything except the assistant works without one
+  (Yuval); a server without tokens is a misconfiguration that is cheaper to catch at startup;
+  a typo or a forgotten placeholder should fail loudly, not fall back silently. Alternatives:
+  every variable required (every test and local command would need a full environment, and the
+  defaults would be repeated in `.env`); stopping `serve` without the key (reviewers without a
+  key could not run the service). Made 2026-12-09 (Yuval).
+- <a id="d50"></a>**D50. The container image holds the code and its locked dependencies only, runs
+  as a non-root user, and runs one server process.** Decision: a two-stage `Dockerfile`. The
+  build stage is `python:3.13-slim-bookworm` (Python 3.13, as `.python-version` pins) with the uv
+  0.13.2 binary copied from `ghcr.io/astral-sh/uv:0.13.2`, and runs `uv sync --frozen --no-dev
+  --no-editable` from `uv.lock`. The run stage is the same base with only the virtual environment
+  copied in, user `northline` (uid 10001), and `northline serve` in exec form, so it receives
+  the stop signal. A healthcheck calls `/healthz` with Python's `urllib`, so no curl is installed.
+  `.dockerignore` keeps `.env`, `.env.*`, `.git`, `data/`, `var/`, `config/`, the docs, specs,
+  evals and tests out of the build, so no snapshot, config or secret is in the image (about
+  270 MB as Docker reports it; the virtual environment is 54 MB, 30 MB of it the OpenAI SDK).
+  Exactly one uvicorn process. Reason: conversations and the daily question limits are kept in
+  memory, so several processes would split them; a slim glibc base takes the prebuilt wheels;
+  the lock file makes the build repeatable; non-root limits what a fault in the service can do.
+  Alternatives: distroless (smaller, but no shell, which makes the healthcheck and debugging
+  harder); Alpine (musl, so wheels may need building); several workers (split
+  conversations and limits); baking the snapshot in (a new image for every data change; may be
+  revisited for the hosted deployment). Debian 12 (bookworm), the base agreed for this step, left
+  regular Debian security support in June 2026 and is now on Debian LTS; moving to Debian 13
+  (trixie) is a one-line change, proposed to Yuval and not applied. Made 2026-12-09 (Yuval) in
+  T059.
+- <a id="d51"></a>**D51. Docker Compose runs the image with secrets from an env file, the data and
+  config mounted read-only, the audit log on a named volume, and the port on this machine only.**
+  Decision: `compose.yaml` has one service, `app`, built from the `Dockerfile` (D50).
+  - Secrets and settings come from `env_file` (`.env`, or the file named by
+    `NORTHLINE_ENV_FILE`, which the smoke test uses for a throwaway file). The compose file
+    names no secret, so nothing secret is interpolated or printed by it.
+  - Its `environment:` block fixes the listening address (`0.0.0.0`), port 8000 and the
+    container paths. It takes precedence over `env_file`, so the path and host values in `.env`
+    apply only to local `uv run`.
+  - The port is published as `127.0.0.1:${NORTHLINE_PORT:-8000}:8000`, so the service is not
+    exposed to the network by default.
+  - `./config` and `./data/snapshots` are bind-mounted read-only. A snapshot published by a
+    `refresh` on the host is picked up without a restart, as before (FR-036). The audit log is
+    the named volume `audit`, which survives `docker compose down` and belongs to the image's
+    non-root user.
+  - The root filesystem is read-only (with `/tmp` in memory), `no-new-privileges` is set and
+    every Linux capability is dropped. `refresh` stays a host command.
+
+  Reason: data, config and secrets change independently of the code, so none is in the image;
+  a host bind mount for the audit log fails on Linux when the host folder's owner differs from
+  uid 10001, which a named volume avoids; localhost-only publishing is the safe default for a
+  demo with token sign-in. Known limitations: `env_file` values are visible to anyone who can run
+  `docker inspect` on the machine (Compose `secrets:` files avoid that, but would need the app to
+  read `*_FILE` variables); bind mounts need the repository checked out, which the hosted
+  deployment will revisit. Alternatives: the snapshot baked into the image; a bind-mounted audit
+  folder; publishing on every interface. Made 2026-12-09 (Yuval) in T060.
 
 ### Our assumptions (not asked)
 
