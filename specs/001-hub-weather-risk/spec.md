@@ -1,6 +1,6 @@
 # Feature Specification: Hub Weather Risk Assistant
 
-**Feature Branch**: `main` (no feature branch created; the Spec Kit git extension is not installed)
+**Feature Branch**: `001-hub-weather-risk`
 
 **Created**: 2026-12-08
 
