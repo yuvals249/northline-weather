@@ -57,6 +57,31 @@ cold about 30 minutes. There is no linter configured.
   bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses contain no
   timestamps, so the same request returns byte-identical JSON.
 - **CLI** (`src/northline/cli.py`): `refresh`, `rank`, `serve`.
+- **Assistant** (`src/northline/assistant/`), behind `POST /v1/ask`:
+  - `providers/`: the `LLMProvider` protocol (`base.py`), the xAI Responses adapter
+    (`xai_responses.py`: `store=false`, the full history is resent each turn, the key comes only
+    from the env var named in config) and `ScriptedProvider` (`scripted.py`), which every test
+    uses instead of a real model.
+  - `tools.py`: tool schemas built from config (enums for hubs, regions, hazards, windows),
+    Pydantic input checks, `dispatch()` and `ranking_view()`, the compact result the model sees.
+    A bad input returns an error with the valid values, never a guess.
+  - `loop.py`: `ask()` runs one question: tool choice "auto", one re-ask with "required" if no
+    tool ran, at most `max_requests_per_question` requests. The model's text is the answer only
+    if a tool ran and the number guard passed; otherwise `template.py` renders the results by
+    fixed rules (also on provider errors and declines). Conversations live in memory, are pinned
+    to one snapshot and belong to the user who started them.
+  - `guard.py`: question length, the per-user daily limit, dash normalisation and the number
+    guard (decision D21: a narrative number must equal, after rounding half up to its written
+    decimals or as a percent of a share, a number in the tool output, the query or the
+    question; tokens mixing letters and digits are identifiers and are ignored).
+  - `prompt.py` (system instructions from config) and `template.py` (fixed answers and refusals).
+- **Audit** (`src/northline/audit.py`): one JSON line per question in `var/audit/YYYY-MM-DD.jsonl`
+  (`NORTHLINE_AUDIT_DIR` overrides the folder); no tokens or keys.
+- **UI and CSV**: `src/northline/web/` (`index.html` and `app.js`, pure render functions tested in
+  Node by `tests/contract/test_ui.py`; it calls only `/v1/ask` and the CSV endpoint) and
+  `src/northline/api/csv_export.py` (`GET /v1/rankings/{group}.csv`, one row per hub and measure).
+- **Meta** (`src/northline/engine/meta.py`): `build_meta()` serves both `/v1/meta` and the
+  `list_hubs_and_regions` tool, so the two cannot drift apart.
 
 Ranking rules that span several files (spec D14, D16-D20):
 - Scaling divides each figure by the highest figure among all hubs with data, so a region view
@@ -78,7 +103,10 @@ Ranking rules that span several files (spec D14, D16-D20):
 - `tests/conftest.py` blocks every non-local network connection (autouse) and provides the
   `config`, `snapshot`, `snapshots_root` and `api_client` fixtures.
 - `tests/integration/` runs on the committed real snapshot; `tests/regression/` covers the
-  pilot's failures; `tests/contract/` covers the API.
+  pilot's failures; `tests/contract/` covers the API and the UI; `tests/eval/` runs whole
+  questions through `/v1/ask` with scripted model turns (`make_ask_client` fixture).
+- A live check against xAI (not part of the tests) needs the key from `.env`:
+  `NORTHLINE_TOKENS="analyst1:demo-token" uv run --env-file .env northline serve`.
 
 ## Working rules for this repo
 
@@ -93,7 +121,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D20 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D22 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.
