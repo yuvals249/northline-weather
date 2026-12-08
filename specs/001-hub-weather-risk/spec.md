@@ -19,6 +19,44 @@ usable later from Northline's planning portal, resist misuse, refuse investment 
 forecasts, and come with a way to show it still works after a change. Open customer questions
 use the defaults in the questions email until answered."
 
+## Clarifications
+
+### Session 2026-12-08
+
+Decided by Yuval (project owner). Questions that only Northline can answer stay under
+Assumptions > Open with Northline until answered.
+
+- Q: Which winter measures make up the headline winter ranking? -> A: Asked of Northline (ice
+  and extreme cold). Default: snow days, extreme cold days and recorded ice storms, equally
+  weighted.
+- Q: Should severe storms (tornado, hail, thunderstorm wind) be a hazard? -> A: Asked of
+  Northline. Default: a separate hazard, ranked on its own, not in the winter list.
+- Q: What heat level counts as a heat day? -> A: Asked of Northline. Default: daily high of 100°F
+  or more.
+- Q: What area are flood events counted for? -> A: The hub's county or NWS forecast zone,
+  following how NOAA's Storm Events database records each event type.
+- Q: When does a hurricane count for a hub? -> A: Center within 50 nautical miles at 64 kt or
+  more, from HURDAT2.
+- Q: How are winter measures combined into one score? -> A: Each measure scaled by the highest
+  hub's figure, weighted average (equal weights), ties by snow-day average then hub name.
+- Q: How is extreme cold counted? -> A: Daily low of 0°F or below, from daily minimum
+  temperatures.
+- Q: What history window is used? -> A: 30 complete winters (Nov 1996-Mar 2026) and calendar
+  years 1996-2025.
+- Q: Is the in-progress winter included? -> A: No, excluded from rankings and averages.
+- Q: Which snapshot do follow-ups use? -> A: The snapshot of the conversation's first answer.
+- Q: What limits prevent misuse as a free chatbot? -> A: 100 questions per user per day and 500
+  characters per question, configurable.
+- Q: What completeness rule applies? -> A: 90% of days per season; flag a hub below 80% of
+  seasons. Our own assumption until WMO-No. 1203 is read.
+- Q: Where are hurricanes applicable? -> A: Miami and Houston only, checked against HURDAT2.
+- Q: Does the committee need a file? -> A: Not asked. On-screen list plus CSV download with
+  sources and versions.
+- Q: How is a hub located? -> A: Not asked. Main airport station and its county and forecast
+  zone, unless Northline supplies addresses.
+- Q: Should recent winters weigh more? -> A: Not asked. All seasons count equally; last winter
+  shown alongside.
+
 ## User Scenarios & Testing *(mandatory)*
 
 Stakeholders referred to below are named by the role they described, with no assumed order of
@@ -122,7 +160,7 @@ confirm "not applicable" is shown instead of zero.
 
 1. **Given** stored hurricane and flood records, **When** an analyst asks "Miami vs Houston for
    hurricanes and flooding", **Then** the system shows, for each hub, hurricane counts and flood
-   event counts over the stated window, with the definition and source of each.
+   event counts (for the hub's county or NWS forecast zone) over the stated window, with the definition and source of each.
 2. **Given** a hazard configured as not applicable to a hub, **When** that hub is included,
    **Then** the system shows "not applicable" for that hazard and excludes it from that hub's
    score.
@@ -277,9 +315,15 @@ reports pass or fail per case.
   logic over the stored snapshot; the language model MUST NOT produce, alter or reorder figures
   (Principle I).
 - **FR-007**: The same parameters against the same snapshot and configuration MUST return the
-  same ranking and figures every time, for every user, with a documented tie-break rule.
-- **FR-008**: The headline ranking MUST be winter only, ranked by how often days cross the
-  configured winter thresholds, averaged over complete seasons in the history window.
+  same ranking and figures every time, for every user. Ties MUST be broken by the higher
+  snow-day average, then alphabetically by hub name, and shown as tied.
+- **FR-008**: The headline ranking MUST be winter only, combining the configured winter
+  measures (by default snow days, extreme cold days and recorded ice storms), each counted as
+  how often its threshold is crossed and averaged over the seasons that meet the completeness
+  rule in the history window.
+- **FR-008a**: Each hub's score MUST be the weighted average of its measures, each scaled by
+  dividing by the highest hub's figure for that measure; the scaled values and weights MUST be
+  shown with the result.
 - **FR-009**: The system MUST offer per-hazard rankings for non-winter hazards and MAY offer a
   combined all-hazards view; any combined view MUST use the configured weights (equal by
   default) and show them with the result.
@@ -335,6 +379,8 @@ reports pass or fail per case.
 - **FR-029**: The system MUST record, for each question, the user identifier, question, answer,
   lookups called, snapshot version and configuration version, and MUST NOT store other personal
   data.
+- **FR-033**: The system MUST enforce configurable per-user limits on questions per day and on
+  question length, and say so politely when a limit is reached.
 
 **Integration and evaluation**
 
@@ -346,17 +392,23 @@ reports pass or fail per case.
 - **FR-032**: The system MUST include an evaluation suite, runnable without network access to data
   sources, covering fixed questions with known answers, determinism, provenance and guardrails
   (Principle VII).
+- **FR-034**: Users MUST be able to download any ranking as a spreadsheet (CSV) that includes
+  every figure, its source, the snapshot and the configuration version.
+- **FR-035**: Rankings and averages MUST exclude the in-progress season.
+- **FR-036**: Follow-up questions MUST use the same snapshot as the first answer in the
+  conversation, and say so if a newer snapshot exists.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Hub**: a Northline distribution hub. Name, city, state, location, assigned weather station(s),
-  assigned area for event records, regions it belongs to, applicable hazards.
+  assigned county and NWS forecast zone for event records, regions it belongs to, applicable
+  hazards.
 - **Region**: a named set of hubs or states (for example "Midwest"), with the source of its
   definition.
 - **Weather Station**: a public observing station assigned to a hub. Identifier, name, location,
   period of record, which measures it reports.
 - **Hazard**: a weather type that can disrupt a hub (snow, ice, extreme cold, heat, hurricane,
-  flood). Grouped into winter and non-winter.
+  flood, severe storms). Grouped into winter and non-winter.
 - **Measure / Threshold**: a countable definition of a hazard occurrence (for example a day with
   1.0" or more of snowfall), with its value, unit and source or assumption label.
 - **Daily Observation**: one station's value for one measure on one date, or an explicit missing
@@ -403,44 +455,82 @@ reports pass or fail per case.
 
 ## Assumptions
 
-Defaults below come from the clarifying questions sent to Northline (numbers refer to that
-email). They hold until Northline answers, and are settings, not code.
+### Open with Northline (default applies until answered)
 
-- **Ranking basis (Q1)**: the headline list is winter only, ranked by how often days cross
-  published thresholds. Other hazards are ranked separately. Any combined view uses equal
-  weights shown on screen. No cost figures.
-- **Hazard thresholds (Q2)**: snow day = 1.0" or more of snowfall, with 0.1" or more (NOAA
-  measurable snowfall) also reported. Hurricane = sustained winds of 64 kt or more (NHC).
-  Floods = recorded flood events in the hub's county. Heat is included in all-hazard views and
-  can be switched off. There is no official "snow day" definition, so 1.0" is labelled an
-  assumption.
-- **Users and success (Q3)**: the analysts are the primary users. Success means a winter ranking
+These defaults match the clarifying questions sent to Northline. They are settings, not code,
+so a late answer changes configuration only.
+
+- **Ranking basis**: the headline list is winter only, ranked by how often days cross published
+  thresholds. Other hazards are ranked separately. Any combined view uses equal weights shown
+  on screen. No cost figures.
+- **Winter weather**: the winter list combines three equally weighted measures, each also shown
+  separately: snow days (1.0" or more of snowfall, with 0.1" or more, NOAA measurable snowfall,
+  also reported), extreme cold days (daily low of 0°F or below) and recorded ice storms. There
+  is no official "snow day" definition, so 1.0" is labelled an assumption.
+- **Other hazards**: hurricanes only (sustained winds of 64 kt or more, NHC), not tropical
+  storms. Floods = recorded flood and flash flood events for the hub's county or NWS forecast
+  zone. Heat is included in all-hazard views and can be switched off; a heat day is a daily high
+  of 100°F or more (our assumption: NWS heat criteria vary by region). Severe storms (tornado,
+  hail, thunderstorm wind) are a separate hazard from recorded events for the hub's county,
+  ranked on their own and kept out of the winter list.
+- **Users and success**: the analysts are the primary users. Success means a winter ranking
   where every hub's position is explained and sourced, and the same list comes back every time.
-- **Security (Q4)**: a commercial language model service that does not train on submitted data;
-  a simple sign-in for the demo; read-only lookups only; questions, answers and data version
+- **Security**: a commercial language model service that does not train on submitted data; a
+  simple sign-in for the demo; read-only lookups only; questions, answers and data version
   logged for audit with no personal data beyond a user identifier.
-- **Data freshness (Q5)**: a versioned snapshot refreshed manually; every answer shows its "data
-  as of" date.
-- **Hubs (Q6)**: 11 hubs, each using its city's main airport weather station; Columbus is in Ohio
-  and Kansas City in Missouri. A 12th hub can be added through configuration.
-- **Time windows (Q7)**: "last year" = calendar year 2025; "last winter" = Nov 2025-Mar 2026;
+- **Data freshness**: a versioned snapshot refreshed manually; every answer shows its "data as
+  of" date.
+- **Hubs**: 11 hubs, each using its city's main airport weather station; Columbus is in Ohio and
+  Kansas City in Missouri. A 12th hub can be added through configuration.
+- **Time windows**: "last year" = calendar year 2025; "last winter" = Nov 2025-Mar 2026;
   history = the last 30 complete years.
-- **Midwest (Q8)**: the US Census Bureau Midwest region (IL, IN, IA, KS, MI, MN, MO, NE, ND, OH,
-  SD, WI), which includes Chicago, Minneapolis, Kansas City and Columbus. Denver (West) and
-  Memphis (South) are not Midwest under this definition.
-- **Station data gaps (Q9)**: flag insufficient data and never count missing days as zero; show
-  coverage for each hub. No substitution from nearby stations by default.
-- **Changes (Q10)**: "tell me when something changes" means changes between data refreshes, not
-  live weather warnings.
-- **Planning portal (Q11)**: a standalone demo built on a programmatic interface the portal can
-  use later.
-- **Out of scope (Q12)**: investment recommendations, forecasting and voice input are out of
-  scope. The tool presents evidence; the investment decision stays with Northline.
-- **Existing material (Q13)**: proceed without last year's spreadsheet or the pilot output, and
-  explain Dallas's position from the data.
+- **Midwest**: the US Census Bureau Midwest region (IL, IN, IA, KS, MI, MN, MO, NE, ND, OH, SD,
+  WI), which includes Chicago, Minneapolis, Kansas City and Columbus. Denver (West) and Memphis
+  (South) are not Midwest under this definition.
+- **Station data gaps**: flag insufficient data and never count missing days as zero; show
+  coverage for each hub.
+- **Changes**: "tell me when something changes" means changes between data refreshes, not live
+  weather warnings.
+- **Planning portal**: a standalone demo built on a programmatic interface the portal can use
+  later.
+- **Out of scope**: investment recommendations, forecasting and voice input. The tool presents
+  evidence; the investment decision stays with Northline.
+- **Existing material**: proceed without last year's spreadsheet or the pilot output, and explain
+  Dallas's position from the data.
 
-Other assumptions:
+### Our assumptions (not asked)
 
+- **Hub locations**: each hub is represented by its city's main airport weather station and the
+  county and NWS forecast zone containing that station, unless Northline supplies hub addresses
+  or coordinates.
+- **Committee output**: the ranking is shown on screen and can be downloaded as a spreadsheet
+  (CSV) that includes sources, snapshot and configuration version.
+- **Recency**: every season in the history window counts equally; last winter is shown
+  alongside the long-term figures.
+- **Hurricane hit**: a hurricane counts for a hub when its center passes within 50 nautical miles
+  of the hub at 64 kt or more, counted from the NHC HURDAT2 track record. 50 nautical miles is
+  the standard radius NHC uses for hurricane return periods; NHC's published return periods use
+  data only through 2010, so counts are computed directly from HURDAT2.
+- **Hurricane applicability**: hurricanes apply to Miami and Houston only, as configuration;
+  this is checked against HURDAT2 when data is loaded.
+- **Scoring method**: each measure is scaled by dividing every hub's figure by the highest hub's
+  figure for that measure (0 to 1); the score is the weighted average of the scaled measures
+  (equal weights by default). Ties go to the hub with the higher snow-day average, then
+  alphabetically by hub name. This is our own method, not an official one, and is labelled so.
+- **Extreme cold**: counted from daily minimum temperatures. NOAA's published monthly count of
+  0°F days is not cited, because its documentation is inconsistent about whether it uses the
+  daily high or low.
+- **Event record areas**: NOAA's Storm Events database records flash floods, hail, tornadoes and
+  thunderstorm winds by county, and floods, ice storms, cold, heat, winter and tropical events by
+  NWS forecast zone. Each hub's county and zone are set in configuration.
+- **History window**: 30 complete winters (Nov 1996-Mar 2026) for winter measures and calendar
+  years 1996-2025 for other hazards, a rolling window rather than NOAA's fixed 1991-2020 normals,
+  so recent years are included.
+- **Current season**: the in-progress winter (2026-27) is excluded from rankings and averages.
+- **Snapshot within a conversation**: follow-ups use the snapshot of the conversation's first
+  answer.
+- **Misuse limits**: at most 100 questions per user per day and 500 characters per question,
+  both configurable.
 - **Completeness rule**: our own assumption, configurable, until the WMO guidance (WMO-No. 1203)
   has been read: a season counts toward a hub's average only if at least 90% of its days have a
   valid value for the measure, and a hub's figure is flagged as insufficient data if fewer than
