@@ -58,7 +58,8 @@ cold about 30 minutes. There is no linter configured.
   status `ok | insufficient_data | not_applicable | no_events_recorded`, source and `location`),
   `ranking.py` (`rank()` returning `RankingResult` with `rows` and `not_ranked`; groups are
   `winter`, `all` and one per hazard, D26), `explain.py` (`Explanation`, D23), `compare.py`
-  (`Comparison`: figures side by side, not a ranking, D26). Hurricane figures count HURDAT2 hits
+  (`Comparison`: figures side by side, not a ranking, D26). `changes.py` (`ChangeReport`, D39) compares
+  two snapshots' history figures and winter and all-hazards positions. Hurricane figures count HURDAT2 hits
   from `hurricane_hits` and name their storms (D27). `damage.py` (`DamageResult`, D11-D13, D28)
   is the only engine module that reads the damage columns;
   station measures read `hub_series()`, which fills a hub's blank days from its `backup_station`
@@ -143,7 +144,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D38 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D39 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

@@ -18,6 +18,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from northline.config import Config
+from northline.engine.changes import ChangeReport, NoEarlierSnapshot, changes
 from northline.engine.compare import Comparison, compare
 from northline.engine.damage import DamageResult, damage
 from northline.engine.explain import Explanation, HubNotInView, explain
@@ -85,6 +86,10 @@ class DamageInput(_Input):
     year: int | None = None
 
 
+class ChangesInput(_Input):
+    hub_id: str | None = None
+
+
 class DeclineInput(_Input):
     reason: Literal["off_topic", "investment", "forecast", "manipulation"]
     offer_evidence: list[str] = []
@@ -96,7 +101,7 @@ class ToolResult:
     name: str
     ok: bool
     output: dict[str, Any]  # what the model sees
-    kind: str = "error"  # ranking | explanation | figures | comparison | damage | meta | decline | error
+    kind: str = "error"  # ranking | explanation | figures | comparison | damage | changes | meta | info | decline | error
     result: dict[str, Any] | None = None  # full structured result for the answer
     query: dict[str, Any] | None = None  # the validated input, for results
     refusal_reason: str | None = None
@@ -221,6 +226,19 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
                     "year": ranking_params["year"],
                 },
                 "required": ["hub_ids"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "type": "function",
+            "name": "get_changes",
+            "description": "What changed since the previous data refresh: per hub, each history figure whose "
+            "value or status changed (old and new, with both snapshots' data-as-of dates) and changed "
+            "positions in the winter and all-hazards rankings. Optionally for one hub. If there is no "
+            "earlier snapshot, it says so.",
+            "parameters": {
+                "type": "object",
+                "properties": {"hub_id": {"type": "string", "enum": hubs}},
                 "additionalProperties": False,
             },
         },
@@ -581,6 +599,40 @@ def damage_view(d: DamageResult) -> dict[str, Any]:
     }
 
 
+def changes_view(c: ChangeReport) -> dict[str, Any]:
+    """The change report as the model sees it: both snapshots and only what differs."""
+
+    def val(v) -> Any:
+        return STATUS_WORDS.get(v.status, v.status) if v.value is None else v.value
+
+    return {
+        "from_snapshot": c.from_snapshot.model_dump(),
+        "to_snapshot": c.to_snapshot.model_dump(),
+        "hubs_changed": [
+            {
+                "hub_id": h.hub_id,
+                "hub": h.hub_name,
+                "figures": [
+                    {"measure": f.label, "unit": f.unit, "window": f.window, "old": val(f.old), "new": val(f.new)}
+                    for f in h.figures
+                ],
+                "rank_changes": [
+                    {
+                        "ranking": r.ranking,
+                        "old_rank": "not ranked" if r.old_rank is None else r.old_rank,
+                        "new_rank": "not ranked" if r.new_rank is None else r.new_rank,
+                    }
+                    for r in h.ranks
+                ],
+            }
+            for h in c.hubs
+        ],
+        "unchanged_hubs": c.unchanged_hubs,
+        "rankings_compared": c.rankings_compared,
+        "note": c.note,
+    }
+
+
 def _side_view(side) -> dict[str, Any]:
     out = {"figure": _figure_view(side.figure)}
     if side.scaled is not None:
@@ -710,6 +762,25 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 result=comp.model_dump(mode="json"),
                 query=inp.model_dump(),
                 summary=f"{', '.join(comp.query.hubs)} on {', '.join(comp.query.measures)}",
+            )
+        if name == "get_changes":
+            inp = _parse(ChangesInput, arguments)
+            assert isinstance(inp, ChangesInput)
+            try:
+                rep = changes(cfg, snapshot.path.parent, snapshot.snapshot_id, None, inp.hub_id)
+            except UnknownHub as exc:
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+            except NoEarlierSnapshot as exc:
+                msg = exc.args[0]
+                return ToolResult(name, True, {"no_earlier_snapshot": True, "message": msg}, kind="info", summary=msg)
+            return ToolResult(
+                name,
+                True,
+                changes_view(rep),
+                kind="changes",
+                result=rep.model_dump(mode="json"),
+                query=inp.model_dump(),
+                summary=f"changes {rep.from_snapshot.snapshot_id} to {rep.to_snapshot.snapshot_id}: {len(rep.hubs)} hubs changed",
             )
         if name == "get_reported_damage":
             inp = _parse(DamageInput, arguments)

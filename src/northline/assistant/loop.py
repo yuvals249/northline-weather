@@ -41,7 +41,7 @@ from northline.config import Config
 from northline.engine.ranking import rank
 from northline.snapshot import Snapshot
 
-RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage")
+RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage", "changes")
 
 
 class GuardInfo(BaseModel):
@@ -54,7 +54,7 @@ class GuardInfo(BaseModel):
 
 
 class ResultItem(BaseModel):
-    kind: Literal["ranking", "explanation", "figures", "comparison", "damage"]
+    kind: Literal["ranking", "explanation", "figures", "comparison", "damage", "changes"]
     data: dict[str, Any]
 
 
@@ -307,7 +307,9 @@ def ask(
         # D38: every call was rejected, so no data stands behind any text; say what failed
         narrative, source = template.tool_error_text([v for v in model_views if v.get("is_error")]), "template"
     elif provider_error or not text:
-        narrative, source = template.answer_text(results), "template"
+        infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
+        narrative = template.answer_text(results) if results or not infos else infos[0]
+        source = "template"
     else:
         candidate = guard_mod.normalise_dashes(text)
         allowed = guard_mod.allowed_numbers(model_views, [c["query"] for c in calls])  # not the question (D25)
@@ -325,7 +327,9 @@ def ask(
             narrative, source = candidate, "model"
         else:
             guard.replaced = True
-            narrative, source = template.answer_text(results), "template"
+            infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
+            narrative = template.answer_text(results) if results or not infos else infos[0]
+            source = "template"
 
     snap = conv.snapshot
     newer = current_snapshot_id if current_snapshot_id and current_snapshot_id != snap.snapshot_id else None

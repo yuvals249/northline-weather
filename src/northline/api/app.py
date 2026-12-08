@@ -27,6 +27,7 @@ from northline.assistant.providers.base import LLMProvider, get_provider
 from northline.audit import AuditLog
 from northline.config import Config, load_config
 from northline.engine import seasons as seasons_mod
+from northline.engine.changes import ChangeReport, NoEarlierSnapshot, UnknownSnapshot, changes
 from northline.engine.compare import Comparison, compare
 from northline.engine.damage import DamageResult, damage
 from northline.engine.explain import Explanation, HubNotInView, explain
@@ -221,6 +222,24 @@ def create_app(
             if exc.status_code == 404 and isinstance(exc.detail, dict) and "no damage for measures" in exc.detail["error"]:
                 exc.detail["valid"] = list(cfg.settings.damage.measures)
             raise
+
+    @app.get("/v1/changes", response_model=ChangeReport)
+    def changes_route(
+        hub: str | None = None,
+        from_: str | None = Query(default=None, alias="from"),
+        to: str | None = None,
+        cfg: Config = Depends(get_cfg),
+        snap: Snapshot = Depends(get_snap),
+        user: str = Depends(current_user),
+    ) -> ChangeReport:
+        """What changed between two snapshots (US7, D39); default: the previous and the current."""
+        try:
+            with _engine_errors(cfg):
+                return changes(cfg, app.state.snapshots_root, to or snap.snapshot_id, from_, hub)
+        except NoEarlierSnapshot as exc:
+            raise HTTPException(status_code=404, detail={"error": exc.args[0]}) from exc
+        except UnknownSnapshot as exc:
+            raise _not_found(exc.args[0], exc.valid) from exc
 
     @app.get("/v1/explain", response_model=Explanation)
     def explain_route(

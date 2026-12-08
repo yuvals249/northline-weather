@@ -209,8 +209,12 @@ for investment and forecast, and no ranking or figure changes.
 **Independent Test**: two fixture snapshots with known differences produce exactly those
 differences; with one snapshot, the answer says there is nothing to compare.
 
-- [ ] T047 [P] [US7] Write `tests/unit/test_changes.py`: a second fixture snapshot with known changed values gives a `ChangeReport` listing exactly those figures (old, new, both "data as of" dates) and rank changes; a single snapshot gives the "no earlier snapshot" message and `404` from the API
-- [ ] T048 [US7] Implement `src/northline/engine/changes.py`, `GET /v1/changes` in `src/northline/api/app.py` and the `get_changes` tool in `src/northline/assistant/tools.py`
+- [X] T047 [P] [US7] Write `tests/unit/test_changes.py`: a second fixture snapshot with known changed values gives a `ChangeReport` listing exactly those figures (old, new, both "data as of" dates) and rank changes; a single snapshot gives the "no earlier snapshot" message and `404` from the API
+- [X] T048 [US7] Implement `src/northline/engine/changes.py`, `GET /v1/changes` in `src/northline/api/app.py` and the `get_changes` tool in `src/northline/assistant/tools.py`
+  - As built (D39): history figures (value and status) of every measure and the winter and
+    all-hazards positions, computed on both snapshots with the current config; only differences
+    are listed. The tool compares the conversation's snapshot with the one before it. Also added:
+    the template text, the UI change table and prompt rule 14.
 
 ---
 

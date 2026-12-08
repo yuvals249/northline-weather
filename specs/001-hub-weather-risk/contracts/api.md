@@ -24,7 +24,7 @@ result, snapshot and config version; D30, D32). A follow-up sends the returned
 published since, `newer_snapshot_id` names it and the narrative says so (FR-036).
 
 `results` is a list of `{kind, data}` items, where `kind` is `ranking`, `explanation`,
-`figures`, `comparison` or `damage` and `data` is exactly what the matching
+`figures`, `comparison`, `damage` or `changes` and `data` is exactly what the matching
 structured endpoint returns for the same parameters. `query` is the validated tool input of the
 last tool call; `guard` includes `failed_numbers`.
 
@@ -46,7 +46,7 @@ use the LLM.
 | `GET /v1/compare` | `hubs` (2 or more, repeatable), `hazards` (repeatable; none means all), `window`, `year` | `Comparison` (spec D26): per measure of the chosen hazards, each hub's `Figure` (with `not_applicable` where configured, never 0) and the `highest` hub among those with sufficient data; not a ranking |
 | `GET /v1/explain` | `hub`, optional `other`, plus the ranking parameters (`group` default `winter`, `region`, `exclude`, `window`, `year`) | `Explanation` (spec D23): both hubs' positions, per measure the figures, scaled values, weight, contributions and difference, the tie-break when tied, the ranking query it explains; a not-ranked hub gets its reason, never a position (D18) |
 | `GET /v1/damage` | `hubs` (1 or more, repeatable), `measures` (repeatable; the measures in `[damage].measures`; none means all), `window`, `year` | `DamageResult` (spec D28): the query, the configured label and one `DamageReport` per hub and measure, each with its label, note, status, event IDs and records not included (hurricane amounts also name their HURDAT2 storm, snow, cold and heat amounts their station day); separate from rankings |
-| `GET /v1/changes` | optional `hub`, optional `from`, `to` snapshot IDs (default: previous and current) | `ChangeReport`, or `404` with a message if there is no earlier snapshot |
+| `GET /v1/changes` | optional `hub`, optional `from`, `to` snapshot IDs (default: previous and current) | `ChangeReport` (D39): per hub, each history figure whose value or status changed (old, new) and changed winter and all-hazards positions, with both snapshots' data-as-of dates; `404` with the message if there is no earlier snapshot, and with the valid values for an unknown hub or snapshot |
 
 Errors share one shape: `{"error": "..."}`, with `"valid": [...]` where there is a list. An
 unknown hub, region, hazard, measure or ranking group, or a hub outside the requested region view, gives `404` with the valid

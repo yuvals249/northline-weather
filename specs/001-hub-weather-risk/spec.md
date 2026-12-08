@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1066,6 +1066,19 @@ is a configuration change only.
   shown. The fixed text asks the same clarifying question the model would. This changes the
   behaviour pinned in T022 (the model's own "Which region do you mean?" was shown). Made
   2026-12-08 in T045.
+- **D39. What a change report compares.** Decision: a change report compares two snapshots (by
+  default the one published just before the current or the conversation's snapshot, and that
+  one) with the current configuration: for every hub, each measure's history figure (value and
+  status, so "8.0 to insufficient data" is a change) and its position in the winter and
+  all-hazards rankings, listing only what differs, with both snapshot IDs and data-as-of dates.
+  Single-hazard rankings, coverage details and damage are not compared; a note says when the two
+  snapshots were built with different configurations. With one snapshot, `GET /v1/changes` gives
+  404 with "There is no earlier snapshot to compare against: ..." and the assistant says the same
+  sentence. `get_changes` results are a result kind, so they can be the main query (D34).
+  Reason: US7 asks for old and new figures and both dates; the history window is the one every
+  ranking uses, and the two published rankings are the ones the committee sees. Comparing with
+  one configuration keeps the difference to the data, which is what a refresh changes. Made
+  2026-12-08 in T048.
 
 ### Our assumptions (not asked)
 

@@ -278,7 +278,36 @@ def damage_text(d: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-_RENDER = {"damage": damage_text, "ranking": ranking_text, "explanation": explanation_text, "figures": lookup_text, "comparison": comparison_text}
+def _change_value(v: dict[str, Any]) -> str:
+    return STATUS_WORDS.get(v["status"], v["status"]) if v["value"] is None else f"{v['value']:.2f}"
+
+
+def changes_text(c: dict[str, Any]) -> str:
+    """The change report in words: both snapshots, then each changed figure and position."""
+    f, t = c["from_snapshot"], c["to_snapshot"]
+    lines = [
+        f"Changes from snapshot {f['snapshot_id']} (data as of {f['data_as_of']}) to {t['snapshot_id']} "
+        f"(data as of {t['data_as_of']}), history window, {' and '.join(ranking_name(g) for g in c['rankings_compared'])} rankings."
+    ]
+    if not c["hubs"]:
+        who = "this hub" if c["query"]["hub_id"] else "any hub"
+        lines.append(f"No figure or ranking position changed for {who}.")
+    for h in c["hubs"]:
+        parts = [
+            f"{x['label'].lower()}: {_change_value(x['old'])} to {_change_value(x['new'])} {x['unit']} ({x['window']})"
+            for x in h["figures"]
+        ]
+        parts += [
+            f"{ranking_name(r['ranking'])} rank: {'not ranked' if r['old_rank'] is None else r['old_rank']} to "
+            f"{'not ranked' if r['new_rank'] is None else r['new_rank']}"
+            for r in h["ranks"]
+        ]
+        lines.append(f"{h['hub_name']}: " + "; ".join(parts) + ".")
+    lines.append(c["note"])
+    return "\n".join(lines)
+
+
+_RENDER = {"changes": changes_text, "damage": damage_text, "ranking": ranking_text, "explanation": explanation_text, "figures": lookup_text, "comparison": comparison_text}
 
 
 def answer_text(results: list[dict[str, Any]]) -> str:

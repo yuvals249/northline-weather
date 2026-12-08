@@ -8,7 +8,7 @@ from northline.engine.ranking import rank
 
 def test_schemas_are_closed_and_use_config_enums(config):
     schemas = {t["name"]: t for t in tool_schemas(config)}
-    assert set(schemas) == {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "get_reported_damage", "decline"}
+    assert set(schemas) == {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "get_reported_damage", "get_changes", "decline"}
     for t in schemas.values():
         assert t["parameters"]["additionalProperties"] is False
     props = schemas["rank_hubs"]["parameters"]["properties"]
@@ -50,7 +50,7 @@ def test_invalid_inputs_list_valid_values(config, snapshot):
         assert not res.ok and res.output["is_error"] is True, args
         if valid:
             assert res.output["valid"] == valid
-    assert dispatch(config, snapshot, "drop_table", {}).output["valid"] == ["list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "get_reported_damage", "decline"]
+    assert dispatch(config, snapshot, "drop_table", {}).output["valid"] == ["list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "get_reported_damage", "get_changes", "decline"]
 
 
 def test_decline_and_list(config, snapshot):

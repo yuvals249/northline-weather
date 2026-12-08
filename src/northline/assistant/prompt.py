@@ -96,6 +96,9 @@ Rules:
 12. Keep the answer to a few sentences; the full table is shown next to your text. Use plain
     hyphens, never en or em dashes.
 13. If a tool returns an error, do not guess: use the valid values it lists or ask the user.
+14. "What changed since the last refresh/update" (for one hub or all): call get_changes. Give
+    each changed figure's old and new value and both snapshots' data-as-of dates, and the
+    changed ranking positions. If it reports no earlier snapshot, say so; never invent changes.
 """ + (
         f"\nprevious_query (the main query of the previous answer in this conversation): "
         f"{json.dumps(previous_query, sort_keys=True)}\n"

@@ -42,7 +42,7 @@ def test_midwest_question_returns_the_structured_ranking(make_ask_client):
     assert [r["tool_choice"] for r in provider.requests] == ["auto", "auto"]
     outputs = [i for i in provider.requests[1]["history"] if i.get("type") == "function_call_output"]
     assert len(outputs) == 1 and json.loads(outputs[0]["output"])["ranked"][0]["hub_id"] == "alpha"
-    assert {t["name"] for t in provider.requests[0]["tools"]} == {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "get_reported_damage", "decline"}
+    assert {t["name"] for t in provider.requests[0]["tools"]} == {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "get_reported_damage", "get_changes", "decline"}
 
 
 def test_planted_number_is_caught_and_replaced_by_the_template(make_ask_client):

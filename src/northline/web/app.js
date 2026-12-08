@@ -276,6 +276,35 @@
     insufficient_data: "insufficient data (the station's days are unknown)",
   };
 
+  // What changed between two snapshots (US7, D39): both snapshots with their data-as-of dates,
+  // then one row per changed figure or ranking position.
+  function renderChanges(c) {
+    function v(x) { return x.value === null ? (STATUS[x.status] || x.status.replace(/_/g, " ")) : x.value.toFixed(2); }
+    function r(n) { return n === null ? "not ranked" : String(n); }
+    var html = '<section class="changes"><h3>Changes since the previous snapshot</h3><p>From ' +
+      esc(c.from_snapshot.snapshot_id + " (data as of " + c.from_snapshot.data_as_of + ") to " +
+      c.to_snapshot.snapshot_id + " (data as of " + c.to_snapshot.data_as_of + ")") + "</p>";
+    if (!c.hubs.length) {
+      html += "<p>No figure or ranking position changed.</p>";
+    } else {
+      html += '<table class="changes-table"><thead><tr><th>Hub</th><th>What</th><th>Old</th><th>New</th><th>Window</th></tr></thead><tbody>';
+      c.hubs.forEach(function (h) {
+        h.figures.forEach(function (f) {
+          html += '<tr data-hub="' + esc(h.hub_id) + '"><td>' + esc(h.hub_name) + "</td><td>" + esc(f.label) + "</td><td>" +
+            esc(v(f.old)) + "</td><td>" + esc(v(f.new)) + "</td><td>" + esc(f.window) + "</td></tr>";
+        });
+        h.ranks.forEach(function (x) {
+          html += '<tr data-hub="' + esc(h.hub_id) + '"><td>' + esc(h.hub_name) + "</td><td>" +
+            esc((x.ranking === "all" ? "All-hazards" : "Winter") + " rank") + "</td><td>" + esc(r(x.old_rank)) +
+            "</td><td>" + esc(r(x.new_rank)) + "</td><td></td></tr>";
+        });
+      });
+      html += "</tbody></table>";
+    }
+    html += '<p class="note">' + esc(c.note) + "</p></section>";
+    return html;
+  }
+
   // Reported damage (FR-011, D11 to D15): its own panel with the configured label, never next
   // to a score; blanks are "not reported", never $0; every amount lists its event IDs.
   function renderDamage(d) {
@@ -387,12 +416,13 @@
       if (res.kind === "figures") html += renderFigures(res.data);
       if (res.kind === "comparison") html += renderComparison(res.data);
       if (res.kind === "damage") html += renderDamage(res.data);
+      if (res.kind === "changes") html += renderChanges(res.data);
     });
     html += "</article>";
     return html;
   }
 
-  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

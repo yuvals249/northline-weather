@@ -256,7 +256,12 @@ Never part of `RankingResult`, `Explanation`, `Figure`, comparison results or an
 
 ### ChangeReport
 
-`from_snapshot`, `to_snapshot`, per hub: changed figures (`old`, `new`) and rank change.
+`query` (`hub_id`, `from_snapshot`, `to_snapshot`), `from_snapshot` and `to_snapshot` (each
+`snapshot_id`, `data_as_of`, `config_version`), `hubs` (only hubs with a change: `hub_id`,
+`hub_name`, `figures` with `measure_id`, `label`, `unit`, `window`, `old` and `new` as
+`{value, status}`, and `ranks` with `ranking` (`winter` | `all`), `old_rank`, `new_rank`, null for
+not ranked), `unchanged_hubs`, `rankings_compared`, `window` (`history`), `note`,
+`config_version` (D39).
 
 ### Answer (API `/v1/ask`)
 

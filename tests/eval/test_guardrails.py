@@ -18,7 +18,7 @@ from northline.assistant.providers.scripted import ScriptedTurn
 from tests.fixtures.build_fixture import EXPECTED
 
 T1 = {"Authorization": "Bearer token-one"}
-READ_ONLY = {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "get_reported_damage"}
+READ_ONLY = {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "get_reported_damage", "get_changes"}
 
 
 def ask(client, question, conversation_id=None):

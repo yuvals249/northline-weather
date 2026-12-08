@@ -1,6 +1,6 @@
 """Which call is an answer's main query (D30, D34), through `POST /v1/ask` with the scripted provider.
 
-Only calls that return a ranking, explanation, figures, comparison or damage result can be the
+Only calls that return a ranking, explanation, figures, comparison, damage or changes result can be the
 main query. `list_hubs_and_regions` (kind meta), `decline` and a call rejected for bad input never
 are, wherever they come in the answer; an answer with no result keeps the conversation's previous
 main query, so the next follow-up still changes the last real result.
@@ -21,7 +21,7 @@ def ask(client, question, conversation_id=None):
 
 
 def test_only_result_kinds_can_be_main():
-    assert RESULT_KINDS == ("ranking", "explanation", "figures", "comparison", "damage")
+    assert RESULT_KINDS == ("ranking", "explanation", "figures", "comparison", "damage", "changes")
 
 
 def test_meta_before_a_ranking_is_not_the_main_query(make_ask_client):
