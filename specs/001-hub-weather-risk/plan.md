@@ -12,7 +12,7 @@ observations, Storm Events, HURDAT2 hurricane tracks) into an immutable, version
 snapshot that is committed to the repo. At question time nothing calls NOAA. A deterministic
 Python engine computes every count, coverage figure, score and ranking from that snapshot and
 the TOML configuration. An LLM behind a one-method provider interface (default: xAI
-`grok-4.3`, alternative `grok-4.7`, both at low reasoning effort, set in config) only turns the
+`grok-4.7`, alternative `grok-4.3`, both at low reasoning effort, set in config) only turns the
 question into calls to read-only tools and writes a short narrative around the tool results.
 Tool inputs are validated by our own models, and if the model fails or declines, a fixed template
 renders the results instead (no fallback model). A number check rejects any figure

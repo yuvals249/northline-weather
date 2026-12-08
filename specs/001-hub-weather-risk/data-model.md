@@ -86,7 +86,7 @@ max_questions_per_user_per_day = 100
 
 [llm]
 provider = "xai"                    # adapter name: "xai" or "scripted" (tests)
-model = "grok-4.3"                  # alternative: "grok-4.7"
+model = "grok-4.7"                  # alternative: "grok-4.3"
 reasoning_effort = "low"
 base_url = "https://api.x.ai/v1"
 api_key_env = "XAI_API_KEY"         # name of the env variable, never the key itself

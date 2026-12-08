@@ -52,10 +52,11 @@ for each main technology choice is written to be copied into the design document
 
 ## R6. LLM provider and tool calling
 
-- **Decision (2026-12-08, Yuval)**: xAI Grok API. Default model `grok-4.3` with
-  `reasoning_effort = "low"`; alternative `grok-4.7` with `reasoning_effort = "low"`. Provider,
-  model, effort, base URL and the name of the key's environment variable are config values in
-  `[llm]`. See R19 for the comparison run before this decision.
+- **Decision (2026-12-08, Yuval)**: xAI Grok API. Default model `grok-4.7` with
+  `reasoning_effort = "low"`; `grok-4.3` with `reasoning_effort = "low"` stays available as a
+  config option. Provider, model, effort, base URL and the name of the key's environment variable
+  are config values in `[llm]`. The default was first set to `grok-4.3` and switched to
+  `grok-4.7` after the comparison run in R19.
 - **Why (design doc)**: the brief allows any provider; the provider sits behind one small
   interface, so the model only routes questions to read-only tools and writes a short narrative,
   and a switch is a config change plus, for a new vendor, one adapter.
@@ -279,10 +280,15 @@ for each main technology choice is written to be copied into the design document
   in-scope turns (R6), the "parameters used" block rendered by code beside every narrative, and a
   narrative check that the follow-up's changed parameters match the tool call. The live eval
   (R16) re-runs this comparison on the real tools, and the default can be switched in config.
+- **Decision after the run (2026-12-08, Yuval)**: switch the default to `grok-4.7` at low
+  reasoning effort and keep `grok-4.3` as a config option. Reasons: grok-4.7 was correct on all
+  10 checked turns and both follow-ups where grok-4.3 got 8/10 and 0/2; it was faster (3.5 s vs
+  5.9 s mean per turn), and speed matters because this is a chat that people will stop using if
+  answers are slow; the extra cost (about $0.003 per turn) is negligible at Northline's volume.
 
 ## Open items carried forward
 
 - Confirm station IDs, Storm Events zone names and the HURDAT2 file name during the refresh task.
 - WMO-No. 1203 still unread; the completeness rule remains our stated assumption.
 - Northline's answers (cutoff 16:30) may change `settings.toml` or `hubs.toml` only.
-- Default model `grok-4.3` vs `grok-4.7`: revisit after the live eval on real tools (R19).
+- Default model: `grok-4.7`; re-check with the live eval on the real tools (R19, T051).

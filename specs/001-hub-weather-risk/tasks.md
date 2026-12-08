@@ -211,7 +211,7 @@ eval command reports pass or fail per case.
 
 - [ ] T049 [P] Write `README.md`: what it is, setup with `uv`, `.env` with `XAI_API_KEY`, demo tokens, run, test, refresh, eval, and links to the spec, plan and design document
 - [ ] T050 [P] Write the design document `docs/design.md`: what the customer needs; what was built and not built, and why; assumptions (from spec.md, including Northline's answers or defaults) and questions for the customer; architecture (components and how they talk, with a diagram); repository structure; data storage choice; LLM provider choice and comparison (R6, R19); data-use note; known limitations (event records cannot show gaps, unverified WMO rule)
-- [ ] T051 Run the quickstart.md validation end to end and the live eval for `grok-4.3` and `grok-4.7`; record results in research.md R19 and, if the evidence supports it, propose (do not apply without Yuval's approval) changing the default model in `config/settings.toml`
+- [ ] T051 Run the quickstart.md validation end to end and the live eval for `grok-4.7` (default) and `grok-4.3`; record results in research.md R19 and, if the evidence supports it, propose (do not apply without Yuval's approval) changing the default model in `config/settings.toml`
 - [ ] T052 Collect the AI session exports for the submission in `docs/ai-sessions/` with an index file (the cloud session export comes from Yuval)
 - [ ] T053 Optional, if time allows: container file and free-tier deployment notes in `docs/deploy.md`
 - [ ] T054 Open the pull request from `001-hub-weather-risk` to `main` with a full description (summary, how to run, test results, decisions, known limitations); merge with a merge commit (no squash) only after Yuval approves
