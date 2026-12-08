@@ -1,0 +1,294 @@
+"""Load and validate the TOML configuration (config/settings.toml and config/hubs.toml).
+
+Every value Northline could change (hubs, regions, thresholds, weights, windows, completeness
+rule, damage settings, limits, LLM settings) lives in these two files, so changing them never
+needs a code change (Principle XI). The configuration version is a hash of both files and is
+shown with every answer.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import tomllib
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+US_POSTAL_CODES = frozenset(
+    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH "
+    "NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR".split()
+)
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+# ---------------------------------------------------------------- hubs.toml
+
+
+class Hub(_Frozen):
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    name: str
+    state: str
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    station_id: str
+    station_name: str
+    county_fips: str = Field(pattern=r"^\d{5}$")
+    zones: tuple[str, ...] = ()
+    hazards_not_applicable: tuple[str, ...] = ()
+    alternative_station_id: str | None = None
+    alternative_station_name: str | None = None
+    use_alternative_station: bool = False
+
+    @field_validator("state")
+    @classmethod
+    def _state_is_postal_code(cls, v: str) -> str:
+        if v not in US_POSTAL_CODES:
+            raise ValueError(f"state {v!r} is not a US postal code")
+        return v
+
+    @model_validator(mode="after")
+    def _alternative_needs_id(self) -> "Hub":
+        if self.use_alternative_station and not self.alternative_station_id:
+            raise ValueError(f"hub {self.id}: use_alternative_station needs alternative_station_id")
+        return self
+
+    @property
+    def active_station_id(self) -> str:
+        """The station used for this hub (the alternative only when explicitly switched on)."""
+        if self.use_alternative_station and self.alternative_station_id:
+            return self.alternative_station_id
+        return self.station_id
+
+    @property
+    def active_station_name(self) -> str:
+        if self.use_alternative_station and self.alternative_station_name:
+            return self.alternative_station_name
+        return self.station_name
+
+
+class Region(_Frozen):
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    name: str
+    source: str
+    hubs: tuple[str, ...]
+
+
+class HubsFile(_Frozen):
+    hubs: tuple[Hub, ...]
+    regions: tuple[Region, ...] = ()
+
+
+# ------------------------------------------------------------ settings.toml
+
+
+class Windows(_Frozen):
+    winter_months: tuple[int, ...]
+    history_seasons: int = Field(gt=0)
+    last_complete_winter: str = Field(pattern=r"^\d{4}-\d{2}$")
+    last_calendar_year: int
+
+    @field_validator("winter_months")
+    @classmethod
+    def _months_valid(cls, v: tuple[int, ...]) -> tuple[int, ...]:
+        if not v or any(m < 1 or m > 12 for m in v):
+            raise ValueError("winter_months must be months 1-12")
+        return v
+
+    @property
+    def last_winter_start_year(self) -> int:
+        return int(self.last_complete_winter[:4])
+
+
+class Completeness(_Frozen):
+    min_day_share_per_season: float = Field(gt=0, le=1)
+    min_season_share: float = Field(gt=0, le=1)
+    event_lag_months: int = Field(ge=0)
+
+
+class Measure(_Frozen):
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    hazard: str
+    group: Literal["winter", "other"]
+    kind: Literal["station", "events", "hurricane"]
+    period: Literal["winter", "calendar_year"]
+    unit: str = Field(min_length=1)
+    label: str
+    source: str = Field(min_length=1)
+    element: Literal["SNOW", "TMIN", "TMAX"] | None = None
+    op: Literal[">=", "<="] | None = None
+    threshold: float | None = None
+    event_types: tuple[str, ...] = ()
+    report_only: bool = False
+
+    @model_validator(mode="after")
+    def _kind_fields(self) -> "Measure":
+        if self.kind == "station":
+            if self.element is None or self.op is None or self.threshold is None:
+                raise ValueError(f"measure {self.id}: station measures need element, op and threshold")
+        if self.kind == "events" and not self.event_types:
+            raise ValueError(f"measure {self.id}: event measures need event_types")
+        return self
+
+
+class HurricaneDamage(_Frozen):
+    event_types: tuple[str, ...] = Field(min_length=1)
+    match_days_before: int = Field(ge=0)
+    match_days_after: int = Field(ge=0)
+
+
+class Damage(_Frozen):
+    measures: tuple[str, ...]
+    label: str = Field(min_length=1)
+    notes: dict[str, str] = {}
+    station_days: dict[str, tuple[str, ...]] = {}
+    hurricanes: HurricaneDamage
+
+
+class Limits(_Frozen):
+    max_question_chars: int = Field(gt=0)
+    max_questions_per_user_per_day: int = Field(gt=0)
+
+
+class LLM(_Frozen):
+    provider: str
+    model: str
+    reasoning_effort: str
+    base_url: str
+    api_key_env: str
+    timeout_seconds: float = Field(gt=0)
+    max_requests_per_question: int = Field(gt=0)
+
+
+class Sources(_Frozen):
+    ghcn_daily_base_url: str
+    ghcn_stations_url: str
+    storm_events_base_url: str
+    hurdat2_url: str
+
+
+class SettingsFile(_Frozen):
+    windows: Windows
+    completeness: Completeness
+    measures: tuple[Measure, ...]
+    weights: dict[str, dict[str, float]]
+    damage: Damage
+    limits: Limits
+    llm: LLM
+    sources: Sources
+
+
+# ------------------------------------------------------------------ Config
+
+
+class Config(_Frozen):
+    settings: SettingsFile
+    hubs_file: HubsFile
+    version: str
+
+    # convenient accessors
+    @property
+    def hubs(self) -> tuple[Hub, ...]:
+        return self.hubs_file.hubs
+
+    @property
+    def regions(self) -> tuple[Region, ...]:
+        return self.hubs_file.regions
+
+    @property
+    def measures(self) -> tuple[Measure, ...]:
+        return self.settings.measures
+
+    def hub(self, hub_id: str) -> Hub:
+        for h in self.hubs:
+            if h.id == hub_id:
+                return h
+        raise KeyError(hub_id)
+
+    def region(self, region_id: str) -> Region:
+        for r in self.regions:
+            if r.id == region_id:
+                return r
+        raise KeyError(region_id)
+
+    def measure(self, measure_id: str) -> Measure:
+        for m in self.measures:
+            if m.id == measure_id:
+                return m
+        raise KeyError(measure_id)
+
+    @property
+    def hazards(self) -> tuple[str, ...]:
+        seen: list[str] = []
+        for m in self.measures:
+            if m.hazard not in seen:
+                seen.append(m.hazard)
+        return tuple(seen)
+
+    @model_validator(mode="after")
+    def _cross_checks(self) -> "Config":
+        hub_ids = [h.id for h in self.hubs]
+        if len(hub_ids) != len(set(hub_ids)):
+            raise ValueError("hub IDs must be unique")
+        hazards = set(self.hazards)
+        for h in self.hubs:
+            unknown = set(h.hazards_not_applicable) - hazards
+            if unknown:
+                raise ValueError(f"hub {h.id}: unknown hazards in hazards_not_applicable: {sorted(unknown)}")
+        region_ids = [r.id for r in self.regions]
+        if len(region_ids) != len(set(region_ids)):
+            raise ValueError("region IDs must be unique")
+        for r in self.regions:
+            if not r.hubs:
+                raise ValueError(f"region {r.id} has no hubs")
+            unknown = set(r.hubs) - set(hub_ids)
+            if unknown:
+                raise ValueError(f"region {r.id} names unknown hubs: {sorted(unknown)}")
+        measure_ids = [m.id for m in self.measures]
+        if len(measure_ids) != len(set(measure_ids)):
+            raise ValueError("measure IDs must be unique")
+        by_id = {m.id: m for m in self.measures}
+        for group, weights in self.settings.weights.items():
+            if not weights:
+                raise ValueError(f"weights.{group} is empty")
+            for mid, w in weights.items():
+                if mid not in by_id:
+                    raise ValueError(f"weights.{group} names unknown measure {mid!r}")
+                if group != "all" and by_id[mid].group != group:
+                    raise ValueError(f"weights.{group}: measure {mid!r} is in group {by_id[mid].group!r}")
+                if w < 0:
+                    raise ValueError(f"weights.{group}.{mid} is negative")
+            if all(w == 0 for w in weights.values()):
+                raise ValueError(f"weights.{group} are all zero")
+        d = self.settings.damage
+        for mid in (*d.measures, *d.notes.keys(), *d.station_days.keys()):
+            if mid not in by_id:
+                raise ValueError(f"damage settings name unknown measure {mid!r}")
+        for mid, types in d.station_days.items():
+            if not types:
+                raise ValueError(f"damage.station_days.{mid} is empty")
+            if by_id[mid].kind != "station":
+                raise ValueError(f"damage.station_days.{mid} must name a station measure")
+        return self
+
+
+def config_version(settings_bytes: bytes, hubs_bytes: bytes) -> str:
+    """First 12 hex characters of SHA-256 over both files' bytes (settings, then hubs)."""
+    return hashlib.sha256(settings_bytes + hubs_bytes).hexdigest()[:12]
+
+
+def load_config(config_dir: str | Path = "config") -> Config:
+    """Load, validate and version the configuration in `config_dir`."""
+    config_dir = Path(config_dir)
+    settings_bytes = (config_dir / "settings.toml").read_bytes()
+    hubs_bytes = (config_dir / "hubs.toml").read_bytes()
+    settings = SettingsFile.model_validate(tomllib.loads(settings_bytes.decode("utf-8")))
+    hubs_file = HubsFile.model_validate(tomllib.loads(hubs_bytes.decode("utf-8")))
+    return Config(
+        settings=settings,
+        hubs_file=hubs_file,
+        version=config_version(settings_bytes, hubs_bytes),
+    )
