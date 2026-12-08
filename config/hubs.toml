@@ -1,7 +1,11 @@
 # Northline hubs (12, confirmed by Northline on 2026-12-08: the 11 from the brief plus Atlanta).
 #
-# Station: the city's main airport GHCN-Daily station (research.md R8); lat/lon are the
+# Station: the city's main airport GHCN-Daily station (research.md R8); lat/lon are that
 # station's coordinates from NCEI ghcnd-stations.txt, and station_name must match NCEI exactly.
+# Denver, Memphis and Los Angeles use their alternative station instead (decision D17); the
+# snapshot's stations table holds the coordinates of the station actually used.
+# station_county_*: the county the station lies in (Census geocoder, 2026-12-08). It differs
+# from the event county for Chicago, Kansas City and Atlanta; answers show both (D16).
 # Event area (decision D16): the county containing the city center (county_fips, state + county
 # FIPS) for county records, and the NWS forecast zones in that county (zones, by name, as
 # written in NOAA Storm Events) for zone records. Zone names change over the years; each list
@@ -21,7 +25,10 @@ lat = 41.9603
 lon = -87.9317
 station_id = "USW00094846"
 station_name = "CHICAGO OHARE INTL AP"
-county_fips = "17031"                  # Cook County
+station_county_fips = "17043"
+station_county_name = "DuPage County, IL"
+county_fips = "17031"
+county_name = "Cook County, IL"
 zones = [
     "COOK",
     "NORTHERN COOK COUNTY",
@@ -42,7 +49,10 @@ lat = 44.8853
 lon = -93.2314
 station_id = "USW00014922"
 station_name = "MINNEAPOLIS-ST PAUL INTL AP"
-county_fips = "27053"                  # Hennepin County
+station_county_fips = "27053"
+station_county_name = "Hennepin County, MN"
+county_fips = "27053"
+county_name = "Hennepin County, MN"
 zones = ["HENNEPIN"]
 hazards_not_applicable = ["hurricane"]
 
@@ -54,7 +64,10 @@ lat = 39.2975
 lon = -94.7308
 station_id = "USW00003947"
 station_name = "KANSAS CITY INTL AP"
-county_fips = "29095"                  # Jackson County
+station_county_fips = "29165"
+station_county_name = "Platte County, MO"
+county_fips = "29095"
+county_name = "Jackson County, MO"
 zones = ["JACKSON"]
 hazards_not_applicable = ["hurricane"]
 
@@ -66,7 +79,10 @@ lat = 39.9906
 lon = -82.8769
 station_id = "USW00014821"
 station_name = "JOHN GLENN INTL AP"
-county_fips = "39049"                  # Franklin County
+station_county_fips = "39049"
+station_county_name = "Franklin County, OH"
+county_fips = "39049"
+county_name = "Franklin County, OH"
 zones = ["FRANKLIN"]
 hazards_not_applicable = ["hurricane"]
 
@@ -78,12 +94,17 @@ lat = 39.8467
 lon = -104.6561
 station_id = "USW00003017"
 station_name = "DENVER INTL AP"
-# Alternative for snowfall (checked 2026-12-08): 20 km, in Denver; 30 of 30 winters pass the completeness rule (Denver Intl: 19 of 30, no snowfall 1996-2005).
-# Off until Northline approves; switching it on uses this station for every station measure.
+# Alternative station (checked 2026-12-08): 20 km, in Denver; 30 of 30 winters pass the completeness rule (Denver Intl: 19 of 30, no snowfall 1996-2005).
+# On (decision D17): this station is used for every station measure (snow, cold, heat).
 alternative_station_id = "USW00023062"
 alternative_station_name = "DENVER-STAPLETON"
-use_alternative_station = false
-county_fips = "08031"                  # Denver County
+alternative_station_county_fips = "08031"
+alternative_station_county_name = "Denver County, CO"
+use_alternative_station = true
+station_county_fips = "08031"
+station_county_name = "Denver County, CO"
+county_fips = "08031"
+county_name = "Denver County, CO"
 zones = [
     "N DOUGLAS COUNTY BELOW 6000 FEET / DENVER / W ADAMS & ARAPAHOE COUNTIES / E BROOMFIELD COUNTY",
     "N DOUGLAS COUNTY BELOW 6000 FEET / DENVER / W ADAMS & ARAPAHOE COUNTIES",
@@ -101,7 +122,10 @@ lat = 32.8975
 lon = -97.0219
 station_id = "USW00003927"
 station_name = "DAL-FTW WSCMO AP"
-county_fips = "48113"                  # Dallas County
+station_county_fips = "48113"
+station_county_name = "Dallas County, TX"
+county_fips = "48113"
+county_name = "Dallas County, TX"
 zones = ["DALLAS"]
 hazards_not_applicable = ["hurricane"]
 
@@ -113,7 +137,10 @@ lat = 29.9844
 lon = -95.3608
 station_id = "USW00012960"
 station_name = "HOUSTON INTERCONTINENTAL AP"
-county_fips = "48201"                  # Harris County
+station_county_fips = "48201"
+station_county_name = "Harris County, TX"
+county_fips = "48201"
+county_name = "Harris County, TX"
 zones = [
     "HARRIS",
     "INLAND HARRIS",
@@ -129,7 +156,10 @@ lat = 25.7881
 lon = -80.3169
 station_id = "USW00012839"
 station_name = "MIAMI INTL AP"
-county_fips = "12086"                  # Miami-Dade County
+station_county_fips = "12086"
+station_county_name = "Miami-Dade County, FL"
+county_fips = "12086"
+county_name = "Miami-Dade County, FL"
 zones = [
     "MIAMI-DADE",
     "METROPOLITAN MIAMI-DADE",
@@ -152,12 +182,17 @@ lat = 35.0564
 lon = -89.9864
 station_id = "USW00013893"
 station_name = "MEMPHIS INTL AP"
-# Alternative for snowfall (checked 2026-12-08): 19 km; 28 of 30 winters pass (Memphis Intl: 22 of 30, no snowfall 1999-2006).
-# Off until Northline approves; switching it on uses this station for every station measure.
+# Alternative station (checked 2026-12-08): 19 km; 28 of 30 winters pass (Memphis Intl: 22 of 30, no snowfall 1999-2006).
+# On (decision D17): this station is used for every station measure (snow, cold, heat).
 alternative_station_id = "USC00405956"
 alternative_station_name = "MEMPHIS WFO"
-use_alternative_station = false
-county_fips = "47157"                  # Shelby County
+alternative_station_county_fips = "47157"
+alternative_station_county_name = "Shelby County, TN"
+use_alternative_station = true
+station_county_fips = "47157"
+station_county_name = "Shelby County, TN"
+county_fips = "47157"
+county_name = "Shelby County, TN"
 zones = ["SHELBY"]
 hazards_not_applicable = ["hurricane"]
 
@@ -169,12 +204,17 @@ lat = 33.9381
 lon = -118.3867
 station_id = "USW00023174"
 station_name = "LOS ANGELES INTL AP"
-# Alternative for snowfall (checked 2026-12-08): 16 km, in Los Angeles; 30 of 30 winters pass (LAX: 0 of 30, snowfall not reported).
-# Off until Northline approves; switching it on uses this station for every station measure.
+# Alternative station (checked 2026-12-08): 16 km, in Los Angeles; 30 of 30 winters pass (LAX: 0 of 30, snowfall not reported).
+# On (decision D17): this station is used for every station measure (snow, cold, heat).
 alternative_station_id = "USC00049152"
 alternative_station_name = "U C L A"
-use_alternative_station = false
-county_fips = "06037"                  # Los Angeles County
+alternative_station_county_fips = "06037"
+alternative_station_county_name = "Los Angeles County, CA"
+use_alternative_station = true
+station_county_fips = "06037"
+station_county_name = "Los Angeles County, CA"
+county_fips = "06037"
+county_name = "Los Angeles County, CA"
 zones = [
     "LOS ANGELES COUNTY COASTS INCLUDING DOWNTOWN LOS ANGELES",
     "LOS ANGELES COUNTY VALLEYS",
@@ -223,7 +263,10 @@ lat = 47.4447
 lon = -122.3144
 station_id = "USW00024233"
 station_name = "SEATTLE TACOMA AP"
-county_fips = "53033"                  # King County
+station_county_fips = "53033"
+station_county_name = "King County, WA"
+county_fips = "53033"
+county_name = "King County, WA"
 zones = [
     "SEATTLE METROPOLITAN AREA",
     "W KING/X SE KITSAP",
@@ -253,7 +296,10 @@ lat = 33.6297
 lon = -84.4422
 station_id = "USW00013874"
 station_name = "ATLANTA HARTSFIELD-JACKSON INT"
-county_fips = "13121"                  # Fulton County
+station_county_fips = "13063"
+station_county_name = "Clayton County, GA"
+county_fips = "13121"
+county_name = "Fulton County, GA"
 zones = ["NORTH FULTON", "SOUTH FULTON"]
 hazards_not_applicable = ["hurricane"]
 

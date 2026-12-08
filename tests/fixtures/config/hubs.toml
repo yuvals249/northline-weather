@@ -1,6 +1,7 @@
 # TEST FIXTURE hubs: 7 synthetic hubs with designed values (see tests/fixtures/build_fixture.py).
 # alpha to delta: Midwest; echo: LA-like (snowfall never reported); foxtrot: Dallas-like (little
 # winter, much heat and severe weather); golf: coastal, the only hub where hurricanes apply.
+# alpha's station lies outside its event county (like O'Hare in DuPage, D16).
 
 [[hubs]]
 id = "alpha"
@@ -10,7 +11,10 @@ lat = 41.0
 lon = -88.0
 station_id = "FX000000001"
 station_name = "ALPHA TEST AP"
+station_county_fips = "17043"
+station_county_name = "Alpha West County, IL"
 county_fips = "17001"
+county_name = "Alpha County, IL"
 zones = ["ALPHA NORTH", "ALPHA SOUTH"]
 hazards_not_applicable = ["hurricane"]
 
@@ -22,7 +26,10 @@ lat = 45.0
 lon = -93.0
 station_id = "FX000000002"
 station_name = "BRAVO TEST AP"
+station_county_fips = "27001"
+station_county_name = "Bravo County, MN"
 county_fips = "27001"
+county_name = "Bravo County, MN"
 zones = ["BRAVO"]
 hazards_not_applicable = ["hurricane"]
 
@@ -34,7 +41,10 @@ lat = 39.0
 lon = -94.0
 station_id = "FX000000003"
 station_name = "CHARLIE TEST AP"
+station_county_fips = "29001"
+station_county_name = "Charlie County, MO"
 county_fips = "29001"
+county_name = "Charlie County, MO"
 zones = ["CHARLIE"]
 hazards_not_applicable = ["hurricane"]
 
@@ -46,7 +56,10 @@ lat = 40.0
 lon = -83.0
 station_id = "FX000000004"
 station_name = "DELTA TEST AP"
+station_county_fips = "39001"
+station_county_name = "Delta County, OH"
 county_fips = "39001"
+county_name = "Delta County, OH"
 zones = ["DELTA"]
 hazards_not_applicable = ["hurricane"]
 
@@ -58,7 +71,10 @@ lat = 34.0
 lon = -118.0
 station_id = "FX000000005"
 station_name = "ECHO TEST AP"
+station_county_fips = "06001"
+station_county_name = "Echo County, CA"
 county_fips = "06001"
+county_name = "Echo County, CA"
 zones = ["ECHO BEACHES"]
 hazards_not_applicable = ["hurricane"]
 
@@ -70,7 +86,10 @@ lat = 33.0
 lon = -97.0
 station_id = "FX000000006"
 station_name = "FOXTROT TEST AP"
+station_county_fips = "48001"
+station_county_name = "Foxtrot County, TX"
 county_fips = "48001"
+county_name = "Foxtrot County, TX"
 zones = ["FOXTROT"]
 hazards_not_applicable = ["hurricane"]
 
@@ -82,7 +101,10 @@ lat = 26.0
 lon = -80.0
 station_id = "FX000000007"
 station_name = "GOLF TEST AP"
+station_county_fips = "12001"
+station_county_name = "Golf County, FL"
 county_fips = "12001"
+county_name = "Golf County, FL"
 zones = ["COASTAL GOLF", "INLAND GOLF"]
 hazards_not_applicable = []
 

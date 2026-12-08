@@ -36,11 +36,16 @@ class Hub(_Frozen):
     lon: float = Field(ge=-180, le=180)
     station_id: str
     station_name: str
-    county_fips: str = Field(pattern=r"^\d{5}$")
+    station_county_fips: str = Field(pattern=r"^\d{5}$")  # county the main station lies in
+    station_county_name: str
+    county_fips: str = Field(pattern=r"^\d{5}$")  # event area: the city center's county (D16)
+    county_name: str
     zones: tuple[str, ...] = ()
     hazards_not_applicable: tuple[str, ...] = ()
     alternative_station_id: str | None = None
     alternative_station_name: str | None = None
+    alternative_station_county_fips: str | None = Field(default=None, pattern=r"^\d{5}$")
+    alternative_station_county_name: str | None = None
     use_alternative_station: bool = False
 
     @field_validator("state")
@@ -54,20 +59,32 @@ class Hub(_Frozen):
     def _alternative_needs_id(self) -> "Hub":
         if self.use_alternative_station and not self.alternative_station_id:
             raise ValueError(f"hub {self.id}: use_alternative_station needs alternative_station_id")
+        if self.alternative_station_id and not (
+            self.alternative_station_name and self.alternative_station_county_fips and self.alternative_station_county_name
+        ):
+            raise ValueError(f"hub {self.id}: an alternative station needs its name and county")
         return self
+
+    @property
+    def _alternative_active(self) -> bool:
+        return bool(self.use_alternative_station and self.alternative_station_id)
 
     @property
     def active_station_id(self) -> str:
         """The station used for this hub (the alternative only when explicitly switched on)."""
-        if self.use_alternative_station and self.alternative_station_id:
-            return self.alternative_station_id
-        return self.station_id
+        return self.alternative_station_id if self._alternative_active else self.station_id  # type: ignore[return-value]
 
     @property
     def active_station_name(self) -> str:
-        if self.use_alternative_station and self.alternative_station_name:
-            return self.alternative_station_name
-        return self.station_name
+        return self.alternative_station_name if self._alternative_active else self.station_name  # type: ignore[return-value]
+
+    @property
+    def active_station_county_fips(self) -> str:
+        return self.alternative_station_county_fips if self._alternative_active else self.station_county_fips  # type: ignore[return-value]
+
+    @property
+    def active_station_county_name(self) -> str:
+        return self.alternative_station_county_name if self._alternative_active else self.station_county_name  # type: ignore[return-value]
 
 
 class Region(_Frozen):

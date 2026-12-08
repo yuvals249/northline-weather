@@ -72,7 +72,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -708,6 +708,31 @@ is a configuration change only.
   during the data refresh (2026-12-08), after checking station coordinates against the Census
   geocoder. Limitation: for large counties (Los Angeles, King) the county's zones include
   mountain areas far from the city.
+- **D17. Denver, Memphis and Los Angeles use a nearby station that passes the completeness
+  rule.** Decision: these three hubs use Denver-Stapleton (USW00023062), Memphis WFO
+  (USC00405956) and UCLA (USC00049152) instead of their airport station, for every station
+  measure (snow, cold and heat days). Reason: the airport stations miss snowfall for whole
+  decades, so snow days were "insufficient data" for these hubs and the ranking could not compare
+  them on snow. The alternatives pass the rule for every measure, keep one station per hub (so
+  each answer names one station), and are in or next to the city: Stapleton and UCLA are inside
+  the city and its county, Memphis WFO is in Memphis (Shelby County). Ofek said such choices are
+  ours to make and document. Checked 2026-12-08 on winters 1996-97 to 2025-26 (heat: calendar
+  years 1996-2025); "ok" = seasons meeting the completeness rule, 24 of 30 needed:
+
+  | Hub | Station | Snow days (ok, per winter) | Cold days (ok, per winter) | Heat days (ok, per year) |
+  |-----|---------|----------------------------|----------------------------|--------------------------|
+  | Denver | Denver Intl USW00003017 (was) | 19/30, 12.9 | 29/30, 6.0 | 29/30, 2.2 |
+  | Denver | **Denver-Stapleton USW00023062** | **30/30, 11.4** | 30/30, 5.0 | 30/30, 1.7 |
+  | Memphis | Memphis Intl USW00013893 (was) | 22/30, 1.2 | 30/30, 0.0 | 30/30, 3.3 |
+  | Memphis | **Memphis WFO USC00405956** | **28/30, 1.1** | 30/30, 0.1 | 29/30, 2.6 |
+  | Los Angeles | Los Angeles Intl USW00023174 (was) | 0/30, none | 30/30, 0.0 | 30/30, 0.3 |
+  | Los Angeles | **UCLA USC00049152** | **30/30, 0.0** | 30/30, 0.0 | 30/30, 0.4 |
+
+  Trade-off: cold and heat figures move a little (Denver 6.0 to 5.0 cold days, Memphis 3.3 to
+  2.6 heat days), and Memphis WFO and UCLA are cooperative stations, not airports. Where both
+  Denver stations report snowfall they broadly agree. Seattle, Atlanta and Miami have no station
+  within 40 km that passes the rule (best: Seattle Sand Point 18 of 30, Jonesboro 22, Fort
+  Lauderdale 2); they keep their airport station and are handled by D18.
 
 ### Our assumptions (not asked)
 

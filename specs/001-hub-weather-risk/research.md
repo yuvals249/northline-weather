@@ -152,8 +152,15 @@ for each main technology choice is written to be copied into the design document
   1996-2005), Atlanta 21 (sparse 1996-2005) and Memphis 22 (none 1999-2006). Minneapolis passes
   with 26 (no snowfall 2000-04) and Chicago with 28. Nearby stations checked with the same rule:
   Denver-Stapleton USW00023062 (30 of 30), Memphis WFO USC00405956 (28) and UCLA USC00049152 (30)
-  pass and are in `hubs.toml` as alternatives, switched off; none within 40 km passes for
-  Seattle (Sand Point 18), Atlanta (Jonesboro 22) or Miami (Fort Lauderdale 2).
+  pass and are in `hubs.toml` as alternatives; none within 40 km passes for Seattle (Sand
+  Point 18), Atlanta (Jonesboro 22) or Miami (Fort Lauderdale 2).
+- **Switched on (spec D17, 2026-12-08)**: Denver, Memphis and Los Angeles use the alternatives for
+  every station measure. Two of them are cooperative (COOP) stations, not airport stations:
+  Memphis WFO (USC00405956, at the NWS Memphis office) and UCLA (USC00049152, on the campus).
+  COOP stations are usually read by an observer once a day, while airport (ASOS) stations are
+  automated; both are in GHCN-Daily with the same quality flags, and our checks treat them the
+  same. Denver-Stapleton (USW00023062) has a WBAN (USW) ID and sits at the former Stapleton airport
+  site, inside Denver.
 - **Rationale**: airport stations have the longest, most complete records. IDs are from memory
   and MUST be checked against the NCEI station list during the refresh task; the refresh fails
   if a station name does not match the configured name.

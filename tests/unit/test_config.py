@@ -113,9 +113,27 @@ def test_thirteenth_hub_needs_no_code_change(config_copy: Path):
     with (config_copy / "hubs.toml").open("a") as f:
         f.write(
             '\n[[hubs]]\nid = "detroit"\nname = "Detroit"\nstate = "MI"\nlat = 42.2314\nlon = -83.3308\n'
-            'station_id = "USW00094847"\nstation_name = "DETROIT METRO AP"\ncounty_fips = "26163"\n'
+            'station_id = "USW00094847"\nstation_name = "DETROIT METRO AP"\n'
+            'station_county_fips = "26163"\nstation_county_name = "Wayne County, MI"\n'
+            'county_fips = "26163"\ncounty_name = "Wayne County, MI"\n'
             'zones = ["WAYNE"]\nhazards_not_applicable = ["hurricane"]\n'
         )
     cfg = load_config(config_copy)
     assert len(cfg.hubs) == 13
     assert cfg.hub("detroit").name == "Detroit"
+
+
+def test_d17_alternative_stations_are_used(config_copy: Path):
+    cfg = load_config(config_copy)
+    assert {h.id: h.active_station_id for h in cfg.hubs if h.use_alternative_station} == {
+        "denver": "USW00023062", "memphis": "USC00405956", "los_angeles": "USC00049152",
+    }
+    assert cfg.hub("denver").active_station_county_name == "Denver County, CO"
+    outside = {h.id for h in cfg.hubs if h.active_station_county_fips != h.county_fips}
+    assert outside == {"chicago", "kansas_city", "atlanta"}  # D16: shown in every answer
+
+
+def test_alternative_station_needs_its_county(config_copy: Path):
+    _replace(config_copy / "hubs.toml", 'alternative_station_county_name = "Denver County, CO"\n', "")
+    with pytest.raises(ValidationError, match="alternative station needs"):
+        load_config(config_copy)
