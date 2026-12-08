@@ -50,6 +50,7 @@ NAMES = frozenset(v.name for v in VARIABLES)
 
 _PLACEHOLDER = re.compile(r"^<[^<>]*>$")
 _SNAPSHOT_ID = re.compile(r"^\d{8}T\d{6}Z$")
+_VISIBLE_ASCII = re.compile(r"^[\x21-\x7e]+$")  # the same rule as the demo page's sign-in bar (D52)
 
 
 class EnvError(ValueError):
@@ -132,6 +133,8 @@ def read_env(environ: Mapping[str, str] | None = None) -> RuntimeEnv:
         tokens = parse_tokens(raw_tokens)
     except ValueError:
         raise EnvError("NORTHLINE_TOKENS must look like 'user1:token1,user2:token2'") from None
+    if any(not _VISIBLE_ASCII.fullmatch(t) for t in tokens):  # D52: every token can be typed into the page
+        raise EnvError("NORTHLINE_TOKENS: tokens may contain only visible ASCII characters, with no spaces")
     snapshot = _word(environ, "NORTHLINE_SNAPSHOT")
     if snapshot is not None and not _SNAPSHOT_ID.match(snapshot):
         raise EnvError("NORTHLINE_SNAPSHOT must be a snapshot ID such as 20260101T000000Z")

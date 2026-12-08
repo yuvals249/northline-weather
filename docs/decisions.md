@@ -1,4 +1,4 @@
-# Decisions D1-D51
+# Decisions D1-D52
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -147,7 +147,7 @@ changing it is a configuration change only. The six that matter most are in the
   commit to compare models; every run is kept.** Why: the first grok-4.7 run predates D44 and D45,
   and the main set favours grok-4.7.
 
-## Running it: environment and Docker
+## Running it: environment, Docker and sign-in
 
 - **[D48](../specs/001-hub-weather-risk/spec.md#d48). Whatever changes between environments is an
   environment variable; the TOML keeps the method and is unchanged.** Why: a model or limit change
@@ -162,3 +162,7 @@ changing it is a configuration change only. The six that matter most are in the
   file, mounts the data and config read-only, keeps the audit log on a named volume and publishes
   on 127.0.0.1 only.** Why: data, config and secrets change without the code, and a demo with
   token sign-in should not be exposed by default.
+- **[D52](../specs/001-hub-weather-risk/spec.md#d52). The demo page signs in through a sign-in
+  bar, tokens are visible ASCII only, and a 401 clears the token.** Why: a token with a
+  non-ASCII character showed "The server could not be reached." and stayed stored until a new
+  tab was opened.

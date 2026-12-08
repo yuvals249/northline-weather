@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1288,6 +1288,33 @@ is a configuration change only.
   read `*_FILE` variables); bind mounts need the repository checked out, which the hosted
   deployment will revisit. Alternatives: the snapshot baked into the image; a bind-mounted audit
   folder; publishing on every interface. Made 2026-12-09 (Yuval) in T060.
+- <a id="d52"></a>**D52. The demo page signs in through a sign-in bar, tokens are visible ASCII only,
+  and a 401 clears the token.** Decision:
+  - The page has a sign-in bar (a password field and "Sign in", then "Change token" once signed
+    in) instead of `window.prompt`. With no token stored, the bar is shown and focused when the
+    page loads, and Ask waits for a token.
+  - A token may contain only visible ASCII characters (no spaces; commas separate the pairs).
+    The page checks this before sending anything, and `NORTHLINE_TOKENS` is checked at startup
+    (extends D49), so every configured token can be typed into the page.
+  - On a 401 from `/v1/ask` or the CSV download, the stored token is cleared, the page shows
+    "Invalid sign-in token. Please enter it again.", reopens the bar and puts the question back
+    in the box. There is no automatic retry.
+  - Only a failed connection shows "The server could not be reached." Other errors show the
+    server's `error` message, or "The server returned an error (HTTP n)." when the body is not
+    JSON.
+  - The logic is in `app.js` (`createSession`) and is tested in Node against real server
+    responses; `index.html` only wires the page. The page still calls only `/v1/ask` and the
+    CSV export.
+
+  Reason: checked against a running server on 2026-12-09. A wrong ASCII token already got the
+  401 message and was cleared. But a token with a character above U+00FF (a Hebrew keyboard
+  layout, a curly quote, a non-breaking hyphen) made `fetch` throw before sending anything, and
+  an accented Latin-1 letter made the server answer with a plain-text 500 (a token comparison
+  bug, fixed in T063). Both showed the network message and left the bad token stored, with no
+  way to enter another short of opening a new tab. Alternatives: a prompt on load (cancelling it
+  leaves you stuck, and the token can be neither seen nor changed); re-prompting and retrying
+  the question at once (needs a loop limit and is still a modal); checking the token at sign-in
+  with `/v1/meta` (changes the page's contract). Made 2026-12-09 (Yuval) in T063 and T064.
 
 ### Our assumptions (not asked)
 

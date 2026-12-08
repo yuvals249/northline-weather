@@ -29,8 +29,11 @@ def current_user(request: Request, authorization: str | None = Header(default=No
     """FastAPI dependency: the signed-in user ID, or 401."""
     scheme, _, token = (authorization or "").partition(" ")
     if scheme.lower() == "bearer" and token:
+        # Compare bytes: compare_digest raises on non-ASCII str, which turned a token typed with
+        # an accented letter into a 500 instead of a 401 (T063).
+        given = token.strip().encode()
         for known, user in request.app.state.tokens.items():
-            if hmac.compare_digest(known, token.strip()):
+            if hmac.compare_digest(known.encode(), given):
                 return user
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
