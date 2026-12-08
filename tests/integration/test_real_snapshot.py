@@ -138,3 +138,28 @@ def test_hurricane_hits_match_the_configured_applicability(real):
     assert [(r[1], r[2]) for r in rows if r[0] == "miami"] == [("IRENE", 1999), ("KATRINA", 2005), ("WILMA", 2005)]
     h = snap.manifest["sources"]["hurdat2"]
     assert h["first_year"] <= 1996 and h["last_year"] >= 2025  # the whole 1996-2025 window is covered
+
+
+def test_miami_vs_houston_for_hurricanes_and_flooding(real):
+    """US4: both hubs get hurricane and flood figures with sources, although Miami has too little
+    snowfall data to be ranked in the winter or all-hazards views (D18, D26)."""
+    from northline.engine.compare import compare
+
+    cfg, snap = real
+    c = compare(cfg, snap, ["miami", "houston"], ["hurricane", "flood"])
+    hurr, flood = c.measures
+    assert [f.value for f in hurr.figures] == pytest.approx([3 / 30, 2 / 30])  # hits per year, 1996-2025
+    assert [st.name for st in hurr.figures[1].source.storms] == ["IKE", "BERYL"]
+    assert all(f.status == "ok" and f.source.record_ids for f in flood.figures)
+    assert "miami" in {nr.hub_id for nr in rank(cfg, snap, "all").not_ranked}
+
+
+def test_dallas_is_explained_against_the_all_hazards_ranking(real):
+    """D10: Dallas is second in the all-hazards ranking, driven by heat days and severe storms,
+    and sixth in the winter ranking."""
+    from northline.engine.explain import explain
+
+    cfg, snap = real
+    e = explain(cfg, snap, "dallas", group="all")
+    assert e.hub_a.rank == 2 and e.drivers[:2] == ["heat_days", "severe_storms"]
+    assert explain(cfg, snap, "dallas").hub_a.rank == 6
