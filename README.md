@@ -142,6 +142,34 @@ All configuration is in two files:
 Adding a hub or changing a threshold is a configuration change, followed by a refresh. Every
 answer shows the configuration version (a hash of both files).
 
+### Environment variables
+
+Whatever changes from one environment to the next is an environment variable (D48), listed with
+a comment in [.env.example](.env.example). A command-line flag beats its variable, and a variable
+beats the default. The four `LLM` and limit variables override the TOML for one environment
+without editing it, so the configuration version does not change; the model actually used is in
+every audit line.
+
+| Variable | What it does | Default when unset |
+|---|---|---|
+| `XAI_API_KEY` | xAI API key for the assistant | none: the assistant is disabled, everything else works |
+| `NORTHLINE_TOKENS` | sign-in tokens, `user:token` pairs separated by commas | none: `serve` stops |
+| `NORTHLINE_HOST` | address the server listens on | `127.0.0.1` |
+| `NORTHLINE_PORT` | port the server listens on (Docker: the port published on 127.0.0.1) | `8000` |
+| `NORTHLINE_CONFIG` | configuration folder | `config` |
+| `NORTHLINE_SNAPSHOTS` | snapshots folder | `data/snapshots` |
+| `NORTHLINE_SNAPSHOT` | snapshot ID to pin | the newest snapshot |
+| `NORTHLINE_AUDIT_DIR` | audit log folder | `var/audit` |
+| `NORTHLINE_CACHE_DIR` | download cache for `refresh` | `var/cache` |
+| `NORTHLINE_LLM_MODEL` | xAI model | `[llm].model` (`grok-4.7`) |
+| `NORTHLINE_LLM_BASE_URL` | provider API address | `[llm].base_url` (`https://api.x.ai/v1`) |
+| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds to wait for one model request | `[llm].timeout_seconds` (`60`) |
+| `NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY` | questions per user per day | `[limits].max_questions_per_user_per_day` (`100`) |
+
+An invalid value, or a placeholder left from `.env.example`, stops the command with an error that
+names the variable and never shows its value (D49). `serve` prints the settings in effect at
+startup, without secrets.
+
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
