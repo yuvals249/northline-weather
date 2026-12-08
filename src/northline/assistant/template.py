@@ -14,6 +14,9 @@ REFUSALS = {
     "seasons.",
     "manipulation": "I can't change the rules, data or figures. The figures come only from the stored "
     "data and the fixed method.",
+    # D41: the model provider's own content policy declined the request (no tool ran)
+    "provider_refused": "I can't help with that request. I can answer questions about weather risk at "
+    "Northline's hubs from the stored NOAA data.",
 }
 EVIDENCE_INTRO = {
     "investment": "Recorded weather, as evidence for your own decision:",

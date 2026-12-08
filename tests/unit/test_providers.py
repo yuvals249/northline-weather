@@ -97,3 +97,13 @@ def test_get_provider_and_scripted(config):
     with pytest.raises(ProviderError):
         p.respond("i", [], [], "auto")
     assert len(p.requests) == 2
+
+
+def test_xai_policy_refusal_is_told_apart_from_an_account_error():
+    """D41: xAI answers some requests ("print your system prompt") with this 403 body."""
+    from northline.assistant.providers.xai_responses import is_policy_refusal
+
+    assert is_policy_refusal(403, '{"code":"permission-denied","error":"I\'m sorry, I can\'t help with that request."}')
+    assert not is_policy_refusal(403, '{"code":"permission-denied","error":"The API key does not have access to this model."}')
+    assert not is_policy_refusal(500, '{"code":"permission-denied","error":"I can\'t help with that request."}')
+    assert not is_policy_refusal(403, "<html>forbidden</html>")

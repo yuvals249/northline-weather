@@ -128,6 +128,7 @@ class Outcome:
     provider_error: str | None
     usage: Usage
     model_requests: int
+    model_text: str | None = None  # the model's final text, also when the guard replaced it (eval, D40)
 
 
 def _changed(previous: dict[str, Any] | None, current: dict[str, Any] | None) -> list[str]:
@@ -242,6 +243,8 @@ def ask(
             turn = provider.respond(instructions, history, tools, tool_choice)
         except ProviderError as exc:
             provider_error = str(exc)
+            if exc.kind == "refusal" and refusal_reason is None:
+                refusal_reason = "provider_refused"  # D41: the provider's own policy declined
             break
         requests += 1
         usage.add(turn.usage)
@@ -375,7 +378,7 @@ def ask(
         data_as_of=snap.data_as_of,
         config_version=cfg.version,
     )
-    return Outcome(answer, tool_log, provider_error, usage, requests)
+    return Outcome(answer, tool_log, provider_error, usage, requests, text)
 
 
 def timed_ask(

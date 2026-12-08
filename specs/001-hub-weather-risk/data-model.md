@@ -272,7 +272,8 @@ previous answer's), `rank_changes` (follow-up rankings: `hub_id`, `hub_name`, `b
 null for not ranked, D32), `notices` (for example "Heat is not part of the winter ranking, so
 excluding it changes nothing." or the newer-snapshot sentence), `newer_snapshot_id` (FR-036),
 `refused` (bool) with `refusal_reason` (`off_topic` |
-`investment` | `forecast` | `manipulation`, from the `decline` tool), `evidence_attached` (bool:
+`investment` | `forecast` | `manipulation`, from the `decline` tool, or `provider_refused` when the
+model provider's own policy declined, D41), `evidence_attached` (bool:
 the server added recorded figures to an investment or forecast refusal, D36), `guard`
 (`numbers_checked`, `passed`, `replaced`, `failed_numbers`, `followup_check`: null on a first
 question, else `passed` or `failed: ...`; `scope_check`: null for template text, else `passed` or

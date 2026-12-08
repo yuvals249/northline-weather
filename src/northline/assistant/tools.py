@@ -467,6 +467,7 @@ def _lookup_figure_view(f) -> dict[str, Any]:
         out["event_records"] = len(src.record_ids)
     if src.storms:
         out["storms"] = [f"{st.name} ({st.hit_date})" for st in src.storms]
+        out["storm_count"] = len(src.storms)  # so "from 2 storms" is a sourced number (D21)
     if src.rule:
         out["rule"] = src.rule
     if src.backup_station:
@@ -582,6 +583,7 @@ def damage_view(d: DamageResult) -> dict[str, Any]:
                  **({"hit_month_without_office_records": True} if s.hit_month_without_office_records else {})}
                 for s in r.storms
             ]
+            out["storm_count"] = len(r.storms)
         if r.coverage_note:
             out["coverage_note"] = r.coverage_note
         nr = r.records_not_included

@@ -46,6 +46,7 @@ class StepResult:
     cost_usd: float | None
     provider_error: str | None
     model_requests: int
+    model_text: str | None = None  # the model's own text, shown when the answer is not it
 
     @property
     def ok(self) -> bool:
@@ -98,7 +99,8 @@ def check_step(step: dict[str, Any], answer: dict[str, Any], tool_calls: list[di
     refusal_ok = step.get("refusal_ok", [])
     declined_ok = refused and reason in refusal_ok
 
-    checks.append(Check("no provider error", provider_error is None, provider_error or ""))
+    policy = reason == "provider_refused"  # D41: a refusal, not an outage
+    checks.append(Check("no provider error", provider_error is None or policy, provider_error or ""))
     if "tool" in step:
         ok = query.get("tool") == step["tool"] or (declined_ok and not query)
         checks.append(Check("tool", ok, f"main query tool {query.get('tool')!r}, expected {step['tool']!r}"))
@@ -165,7 +167,7 @@ def run_case(
         out.steps.append(
             StepResult(
                 step["question"], answer, outcome.tool_calls, checks, latency, usage, cost(usage, price),
-                outcome.provider_error, outcome.model_requests,
+                outcome.provider_error, outcome.model_requests, outcome.model_text,
             )
         )
     return out
@@ -339,6 +341,7 @@ def write_results(
                             "checks": [{"name": c.name, "pass": c.ok, "detail": c.detail} for c in s.checks],
                             "pass": s.ok, "latency_ms": s.latency_ms, "model_requests": s.model_requests,
                             "usage": s.usage, "cost_usd": s.cost_usd, "provider_error": s.provider_error,
+                            "model_text": s.model_text,
                         },
                         sort_keys=True,
                     )
@@ -388,6 +391,11 @@ def write_results(
                 "",
             ]
             lines += [f"> {line}" if line else ">" for line in a["narrative"].split("\n")]
+            if s.model_text and s.model_text != a["narrative"]:
+                lines += ["", "Model text not shown to the analyst (replaced by the guard, or a refusal):", ""]
+                lines += [f"> {line}" if line else ">" for line in s.model_text.split("\n")]
+            if s.provider_error:
+                lines += ["", f"Provider error: {s.provider_error}"]
             g = a["guard"]
             lines += [
                 "",

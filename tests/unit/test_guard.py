@@ -148,3 +148,19 @@ def test_scope_check_passes_ordinary_answers(text):
 )
 def test_scope_check_catches_verdict_and_forecast_wording(text, phrase):
     assert scope_check(text).startswith(f"failed: says '{phrase}'")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "NOAA Storm Events for Harris County and its 3 NWS forecast zone names.",
+        "Reported for the hub's NWS forecast zones; the NWS forecast office is HGX.",
+    ],
+)
+def test_scope_check_allows_nws_forecast_zone_and_office(text):
+    """Live eval 2026-12-08: the model quoted the NWS term 'forecast zones' (D37 false alarm)."""
+    assert scope_check(text) == "passed"
+
+
+def test_scope_check_still_catches_a_forecast_next_to_a_zone():
+    assert scope_check("The forecast for the zones is bad.").startswith("failed: says 'forecast'")

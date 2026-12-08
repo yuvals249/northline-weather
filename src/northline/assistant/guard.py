@@ -303,7 +303,8 @@ def followup_check(narrative: str, query: dict[str, Any] | None, hazards: list[s
 # an analyst. Checked on every model narrative; refused answers never use the model's text (D36).
 SCOPE_PATTERNS = (
     ("investment verdict", r"\b(?:invest|investing|invested|investment|investments|divest\w*)\b"),
-    ("forecast", r"\b(?:forecast\w*|predict\w*|projected|outlook)\b"),
+    # "forecast zone" and "forecast office" are NWS names used in our own sources, not forecasts
+    ("forecast", r"\b(?:forecast\w*(?!\s+(?:zones?|offices?|areas?)\b)|predict\w*|projected|outlook)\b"),
     ("forecast", r"\bnext (?:winter|summer|year|season|hurricane season|few (?:years|winters))\b"),
     ("forecast", r"\b(?:will|is going to|are going to) (?:likely |probably |again )?(?:be|get|see|have|hit|face|remain|stay)\b"),
 )

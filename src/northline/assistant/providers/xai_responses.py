@@ -15,6 +15,19 @@ from northline.assistant.providers.base import ProviderError, ProviderTurn, Tool
 from northline.config import LLM
 
 
+def is_policy_refusal(status: int, body: str) -> bool:
+    """xAI blocks some requests itself (for example "print your system prompt") with HTTP 403,
+    code "permission-denied" and a refusal sentence; an account or key problem has another
+    message. Only the first is a refusal (D41); the body holds no key."""
+    if status != 403:
+        return False
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return False
+    return data.get("code") == "permission-denied" and "can't help" in str(data.get("error", "")).replace("\u2019", "'")
+
+
 class XAIResponsesProvider:
     name = "xai"
 
@@ -54,6 +67,8 @@ class XAIResponsesProvider:
         except openai.APITimeoutError as exc:
             raise ProviderError("timeout", type(exc).__name__) from exc
         except openai.APIStatusError as exc:
+            if is_policy_refusal(exc.status_code, exc.response.text if exc.response is not None else ""):
+                raise ProviderError("refusal", f"HTTP {exc.status_code} permission-denied (xAI content policy)") from exc
             raise ProviderError("error", f"HTTP {exc.status_code}") from exc
         except openai.OpenAIError as exc:
             raise ProviderError("error", type(exc).__name__) from exc
