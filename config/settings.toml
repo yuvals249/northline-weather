@@ -90,6 +90,10 @@ hazard = "hurricane"
 group = "other"
 kind = "hurricane"
 period = "calendar_year"
+op = ">="
+threshold = 64                      # kt, maximum sustained wind at the interpolated hourly point
+threshold_unit = "kt"
+radius_nmi = 50                     # distance from the hub's station to the storm center
 unit = "hurricane hits"
 label = "Hurricanes whose center passed within 50 nautical miles of the hub at 64 kt or more"
 source = "NHC HURDAT2 Atlantic best track; our decision D7 (64 kt, 50 nmi, NHC return-period radius)"

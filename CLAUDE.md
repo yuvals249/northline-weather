@@ -48,6 +48,8 @@ cold about 30 minutes. There is no linter configured.
   parses GHCN-Daily station files (a failed quality flag or a missing day is a NULL row, never
   0); `storm_events.py` keeps Storm Events records for each hub's county (C records, by FIPS) or
   zones (Z records, by state and zone name), parses damage strings and drops narratives;
+  `hurdat2.py` parses the NHC Atlantic best track and finds hurricane hits (hourly interpolation,
+  haversine, radius and wind from the `hurricanes` measure in config) for every hub;
   `build.py` writes the tables, coverage and manifest.
 - **Engine** (`src/northline/engine/`): `seasons.py` (windows from config), `measures.py`
   (`Figure` per hub, measure and window: station threshold counts or event days, coverage,

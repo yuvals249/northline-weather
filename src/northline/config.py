@@ -104,6 +104,7 @@ class Measure(_Frozen):
     threshold: float | None = None
     threshold_unit: str | None = None
     event_types: tuple[str, ...] = ()
+    radius_nmi: float | None = Field(default=None, gt=0)  # hurricane measures (D7)
     report_only: bool = False
 
     @model_validator(mode="after")
@@ -115,6 +116,8 @@ class Measure(_Frozen):
                 )
         if self.kind == "events" and not self.event_types:
             raise ValueError(f"measure {self.id}: event measures need event_types")
+        if self.kind == "hurricane" and (self.radius_nmi is None or self.threshold is None or self.op != ">="):
+            raise ValueError(f"measure {self.id}: hurricane measures need radius_nmi, threshold (kt) and op '>='")
         return self
 
 

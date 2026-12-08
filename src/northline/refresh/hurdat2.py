@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 
 EARTH_RADIUS_NMI = 3440.065  # mean Earth radius in nautical miles
 _HEADER = re.compile(r"^\s*([A-Z]{2}\d{6})\s*,\s*([^,]*?)\s*,\s*(\d+)\s*,")
-_FILE_NAME = re.compile(r'href="(hurdat2-1851-(\d{4})-(\d{6})\.txt)"')
+_FILE_NAME = re.compile(r'href="(hurdat2-1851-(\d{4})-(\d{6}|\d{8})\.txt)"')
 
 
 class HurdatError(ValueError):
@@ -169,11 +169,12 @@ def hits_for_hub(
 
 def latest_file(index_html: str) -> str:
     """The newest Atlantic HURDAT2 file named in the NHC directory listing
-    (hurdat2-1851-YYYY-MMDDYY.txt): the latest last season, then the latest release date."""
+    (hurdat2-1851-YYYY-MMDDYY.txt, or MMDDYYYY in some releases): the latest last season, then
+    the latest release date."""
     found = []
     for name, last_year, stamp in _FILE_NAME.findall(index_html):
         mm, dd, yy = stamp[:2], stamp[2:4], stamp[4:]
-        found.append((int(last_year), f"20{yy}{mm}{dd}", name))
+        found.append((int(last_year), (yy if len(yy) == 4 else f"20{yy}") + mm + dd, name))
     if not found:
         raise HurdatError("no hurdat2-1851-YYYY-MMDDYY.txt file in the NHC listing")
     return max(found)[2]

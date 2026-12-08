@@ -123,3 +123,18 @@ def test_denver_snow_days_last_year_equals_a_direct_count(real):
     assert (f.coverage.valid_days, f.coverage.missing_days) == (valid, 365 - valid)
     assert f.status == "ok" and f.value == hits
     assert "winter 2025-26 (2025-11-01 to 2026-03-31)" in [o.description for o in lk.alternatives]
+
+
+def test_hurricane_hits_match_the_configured_applicability(real):
+    """T038, D7: HURDAT2 hits are computed for every hub; only Miami and Houston have any."""
+    cfg, snap = real
+    rows = snap.conn.execute(
+        "SELECT hub_id, storm_name, year FROM hurricane_hits ORDER BY hub_id, hit_time"
+    ).fetchall()
+    hit_hubs = {r[0] for r in rows}
+    applicable = {h.id for h in cfg.hubs if "hurricane" not in h.hazards_not_applicable}
+    assert applicable == {"miami", "houston"} and hit_hubs <= applicable
+    assert [(r[1], r[2]) for r in rows if r[0] == "houston"] == [("IKE", 2008), ("BERYL", 2024)]
+    assert [(r[1], r[2]) for r in rows if r[0] == "miami"] == [("IRENE", 1999), ("KATRINA", 2005), ("WILMA", 2005)]
+    h = snap.manifest["sources"]["hurdat2"]
+    assert h["first_year"] <= 1996 and h["last_year"] >= 2025  # the whole 1996-2025 window is covered

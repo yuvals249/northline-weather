@@ -19,6 +19,13 @@ STATION_CSV = "\n".join([CSV_HEADER] + [f'"X","2021-01-{d:02d}","1","2","3","N",
 EVENTS_COLUMNS = "BEGIN_YEARMONTH,BEGIN_DAY,END_YEARMONTH,END_DAY,EPISODE_ID,EVENT_ID,STATE,STATE_FIPS,EVENT_TYPE,CZ_TYPE,CZ_FIPS,CZ_NAME,DAMAGE_PROPERTY,DAMAGE_CROPS"
 EVENTS_CSV = EVENTS_COLUMNS + "\n202102,10,202102,11,1,501,ILLINOIS,17,Ice Storm,Z,5,ALPHA NORTH,10.00K,\n"
 
+# golf is at 26.0 N, 80.0 W in the fixture config; the storm passes over it at 100 kt
+HURDAT2 = (
+    "AL011850, OLD, 1,\n18500801, 0000, , HU, 10.0N, 40.0W, 80, -999\n"
+    "AL012022, ALPHA, 2,\n20220928, 0000, , HU, 26.0N, 78.0W, 100, -999\n"
+    "20220928, 0600, , HU, 26.0N, 82.0W, 100, -999\n"
+)
+
 
 def make_fetch(fail_on: str | None = None):
     def fetch(url: str) -> Download:
@@ -32,6 +39,10 @@ def make_fetch(fail_on: str | None = None):
             data = b'<a href="StormEvents_details-ftp_v1.0_d2021_c20260101.csv.gz">x</a>'
         elif url.endswith(".csv.gz"):
             data = gzip.compress(EVENTS_CSV.encode())
+        elif url.endswith("hurdat/"):
+            data = b'<a href="hurdat2-1851-2025-092326.txt">x</a> <a href="hurdat2-1851-2024-040425.txt">x</a>'
+        elif url.endswith("hurdat2-1851-2025-092326.txt"):
+            data = HURDAT2.encode()
         else:
             raise AssertionError(url)
         return Download(url, data, "0" * 64, "2026-12-01T00:00:00Z")
@@ -58,6 +69,12 @@ def test_build_publishes_snapshot_with_manifest(tmp_path):
         "SELECT valid_days, expected_days FROM coverage_report WHERE hub_id='alpha' AND measure_id='snow_days' AND season='2020-21'"
     ).fetchone()
     assert cov[0] == 9
+    # HURDAT2: the newest file, its storm years, and one hit for golf
+    h = m["sources"]["hurdat2"]
+    assert h["url"].endswith("hurdat2-1851-2025-092326.txt") and (h["first_year"], h["last_year"]) == (1850, 2022)
+    assert [tuple(r) for r in snap.conn.execute("SELECT storm_id, hub_id, closest_nmi, hit_time FROM hurricane_hits")] == [
+        ("AL012022", "golf", 0.0, "2022-09-28T03:00Z")
+    ]
     json.dumps(m)  # manifest is plain JSON
 
 

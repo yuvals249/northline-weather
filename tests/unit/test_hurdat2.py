@@ -112,5 +112,8 @@ def test_latest_file_from_the_nhc_listing():
         ' <a href="hurdat2-1851-2024-021825.txt">x</a> <a href="hurdat2-nepac-1949-2024-031725.txt">x</a>'
     )
     assert latest_file(html) == "hurdat2-1851-2024-040425.txt"
+    # NHC also writes 8-digit release dates (MMDDYYYY)
+    html2 = '<a href="hurdat2-1851-2025-02272026.txt">x</a> <a href="hurdat2-1851-2025-092326.txt">x</a>'
+    assert latest_file(html2) == "hurdat2-1851-2025-092326.txt"
     with pytest.raises(HurdatError):
         latest_file("<html></html>")

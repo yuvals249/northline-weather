@@ -20,7 +20,7 @@ from typing import Callable
 import httpx
 
 from northline.config import Config
-from northline.refresh import ghcn, storm_events
+from northline.refresh import ghcn, hurdat2, storm_events
 from northline.snapshot import SnapshotBuilder
 
 USER_AGENT = "northline-weather-refresh/0.1"
@@ -110,6 +110,8 @@ class RefreshReport:
     event_matches: Counter = field(default_factory=Counter)  # (hub, type) -> records
     event_years: dict[int, bool] = field(default_factory=dict)
     unparseable_damage: int = 0
+    hurricane_hits: list = field(default_factory=list)  # hurdat2.Hit, every hub, within the window
+    hurdat2_years: tuple[int, int] | None = None
     data_as_of: str = ""
 
 
@@ -230,6 +232,41 @@ def build_snapshot(
             "unparseable_damage_values": report.unparseable_damage,
         }
 
+        # --- HURDAT2 -------------------------------------------------------------------
+        hurricane = next((m for m in cfg.measures if m.kind == "hurricane"), None)
+        if hurricane is not None:
+            log("HURDAT2: Atlantic best track")
+            base = src.hurdat2_base_url.rstrip("/") + "/"
+            try:
+                listing = fetch(base)
+                name = hurdat2.latest_file(listing.data.decode("utf-8", errors="replace"))
+                dl = fetch(base + name)
+                storms = hurdat2.parse(dl.data.decode("utf-8", errors="replace"))
+                first_storm_year, last_storm_year = hurdat2.years_covered(storms)
+            except SourceFailed:
+                raise
+            except Exception as exc:
+                raise SourceFailed("hurdat2", str(exc)) from exc
+            # hits are computed for every hub, so a hit at a hub configured as not applicable is
+            # reported at refresh (D7); the engine reads only the applicable hubs' hits
+            for hub in cfg.hubs:
+                for hit in hurdat2.hits_for_hub(storms, hub.id, hub.lat, hub.lon, hurricane.radius_nmi, hurricane.threshold):
+                    if hit.year >= min(first_event_year, station_start.year):
+                        report.hurricane_hits.append(hit)
+            conn.executemany("INSERT INTO hurricane_hits VALUES (?, ?, ?, ?, ?, ?, ?)", [h.row() for h in report.hurricane_hits])
+            report.hurdat2_years = (first_storm_year, last_storm_year)
+            sources_manifest["hurdat2"] = {
+                "url": base + name,
+                "sha256": dl.sha256,
+                "downloaded_utc": dl.downloaded_utc,
+                "storms": len(storms),
+                "first_year": first_storm_year,
+                "last_year": last_storm_year,
+                "hits": len(report.hurricane_hits),
+                "rule": f"center within {hurricane.radius_nmi:g} nmi of the hub's station at {hurricane.threshold:g} kt or more",
+            }
+            log(f"  {name}: {len(storms)} storms, {first_storm_year}-{last_storm_year}, {len(report.hurricane_hits)} hits")
+
         # --- coverage report ----------------------------------------------------------
         winter_months = cfg.settings.windows.winter_months
         for hub in cfg.hubs:
@@ -295,3 +332,11 @@ def print_summary(cfg: Config, report: RefreshReport, out=sys.stdout) -> None:
         parts = [f"{t}={n}" for (h, t), n in sorted(report.event_matches.items()) if h == hub.id]
         print(f"  {hub.id:<12} {', '.join(parts) if parts else 'none'}", file=out)
     print(f"Unparseable damage values: {report.unparseable_damage}", file=out)
+    if report.hurdat2_years:
+        print(f"\nHURDAT2 storm years {report.hurdat2_years[0]}-{report.hurdat2_years[1]}; hurricane hits per hub:", file=out)
+        for hub in cfg.hubs:
+            mine = [h for h in report.hurricane_hits if h.hub_id == hub.id]
+            applies = "hurricane" not in hub.hazards_not_applicable
+            note = "" if applies or not mine else "  <- hits at a hub configured as not applicable (check D7)"
+            names = ", ".join(f"{h.storm_name} {h.year}" for h in mine)
+            print(f"  {hub.id:<12} {'applies' if applies else 'n/a':<8} {len(mine):>3}  {names}{note}", file=out)

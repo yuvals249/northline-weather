@@ -1,5 +1,5 @@
 {
-  "config_version": "901a9d1904ad",
+  "config_version": "111dd6e17d8c",
   "coverage_summary": {
     "atlanta": {
       "SNOW": 0.7557,
@@ -62,7 +62,7 @@
       "TMIN": 0.9999
     }
   },
-  "created_utc": "2026-12-08T17:35:16Z",
+  "created_utc": "2026-12-08T18:26:50Z",
   "data_as_of": "2026-08-31",
   "event_years": {
     "1996": true,
@@ -97,7 +97,7 @@
     "2025": true,
     "2026": true
   },
-  "snapshot_id": "20261208T173504Z",
+  "snapshot_id": "20261208T182635Z",
   "sources": {
     "ghcn_daily": {
       "first_date": "1996-01-01",
@@ -204,6 +204,16 @@
           "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00094846.csv"
         }
       }
+    },
+    "hurdat2": {
+      "downloaded_utc": "2026-12-08T18:26:47Z",
+      "first_year": 1851,
+      "hits": 5,
+      "last_year": 2025,
+      "rule": "center within 50 nmi of the hub's station at 64 kt or more",
+      "sha256": "75202780ce56c8458f16fbef5fb8a026b99b00878dbb95c458211b3e6ef125b4",
+      "storms": 1988,
+      "url": "https://www.nhc.noaa.gov/data/hurdat/hurdat2-1851-2025-092326.txt"
     },
     "storm_events": {
       "files": {

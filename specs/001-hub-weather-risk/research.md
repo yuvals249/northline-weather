@@ -432,6 +432,14 @@ for each main technology choice is written to be copied into the design document
 ## Open items carried forward
 
 - Confirm station IDs, Storm Events zone names and the HURDAT2 file name during the refresh task.
+  HURDAT2 (2026-12-08, T038): the newest Atlantic file is chosen from the NHC listing
+  (`hurdat2-1851-2025-092326.txt`; NHC writes the release date as MMDDYY or MMDDYYYY). Hits
+  1996-2025: Houston Ike 2008 and Beryl 2024; Miami Irene 1999, Katrina 2005 and Wilma 2005; no
+  other hub has a hit, so the configured applicability holds. Each hit finds a Storm Events
+  hurricane record within the match window except Beryl: the current 2024 Storm Events file
+  has no July 2024 records at all from NWS Houston (HGX), so Beryl's damage shows no matching
+  records and Houston's 2024 flood count may be missing Beryl's floods (a missing report cannot
+  be detected, as every event figure says).
 - Confirm the Storm Events hurricane, tropical storm, winter, cold and heat event type names
   across 1996-2025 (older years may name them differently) and check that each HURDAT2 hit for Miami and Houston finds
   its records within the match window.
