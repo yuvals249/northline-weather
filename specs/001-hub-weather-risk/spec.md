@@ -72,7 +72,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -698,6 +698,16 @@ is a configuration change only.
   damage. Investment and forecast refusals offer frequency figures as evidence, not damage. Reason: Ofek said to start from frequency and the brief asks for clear, defensible
   answers; putting dollars next to every ranking would distract from the frequency ranking and
   invite reading damage as a ranking input.
+- **D16. A hub's event area is the city's county, not the airport's.** Decision: each hub's
+  Storm Events area is the county containing the city center plus the NWS forecast zones in that
+  county; the weather station stays the city's main airport station. Reason: Northline said city
+  level is fine, and three airports sit outside the city's county (O'Hare's station is in DuPage
+  County, not Cook; Kansas City Intl's in Platte, not Jackson; Hartsfield-Jackson's in Clayton,
+  not Fulton), so using the station's county would describe the airport, not the city. The
+  station and the county are both shown in every answer, so the difference is visible. Made
+  during the data refresh (2026-12-08), after checking station coordinates against the Census
+  geocoder. Limitation: for large counties (Los Angeles, King) the county's zones include
+  mountain areas far from the city.
 
 ### Our assumptions (not asked)
 

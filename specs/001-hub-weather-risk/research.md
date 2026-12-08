@@ -142,6 +142,18 @@ for each main technology choice is written to be copied into the design document
 - **Northline (2026-12-08)**: Atlanta is the 12th hub; city level is fine (no hub addresses), so
   the airport station stands for the city. Atlanta's airport straddles Fulton and Clayton
   counties, so its county FIPS and zone names are confirmed at refresh like every other hub's.
+- **Verified at refresh (2026-12-08)**: all 12 IDs exist in NCEI's `ghcnd-stations.txt`; the
+  configured names are copied from it (for example "CHICAGO OHARE INTL AP"), and the refresh
+  fails if they differ. The NCEI access CSV uses a longer name, so the check uses the station list.
+- **Completeness at refresh (snapshot 20261208T170542Z, winters 1996-97 to 2025-26)**: TMIN is
+  complete everywhere (Denver 29 of 30 winters). Snowfall fails the rule (fewer than 24 of 30
+  winters with 90% of days) at six main stations, which stay flagged `insufficient_data` for snow
+  days: Los Angeles 0 of 30, Miami 7, Seattle 17 (no snowfall 1996-2008), Denver 19 (none
+  1996-2005), Atlanta 21 (sparse 1996-2005) and Memphis 22 (none 1999-2006). Minneapolis passes
+  with 26 (no snowfall 2000-04) and Chicago with 28. Nearby stations checked with the same rule:
+  Denver-Stapleton USW00023062 (30 of 30), Memphis WFO USC00405956 (28) and UCLA USC00049152 (30)
+  pass and are in `hubs.toml` as alternatives, switched off; none within 40 km passes for
+  Seattle (Sand Point 18), Atlanta (Jonesboro 22) or Miami (Fort Lauderdale 2).
 - **Rationale**: airport stations have the longest, most complete records. IDs are from memory
   and MUST be checked against the NCEI station list during the refresh task; the refresh fails
   if a station name does not match the configured name.
@@ -167,7 +179,10 @@ for each main technology choice is written to be copied into the design document
 ## R10. Event areas (counties and NWS forecast zones)
 
 - **Decision**: each hub lists in `hubs.toml` the county (state FIPS + county FIPS) and the NWS
-  forecast zone names it matches. Every Storm Events record states its own area type
+  forecast zone names it matches. The county is the one containing the city center, not the
+  airport station's (spec D16: O'Hare, Kansas City Intl and Hartsfield-Jackson stations lie in
+  DuPage, Platte and Clayton counties); the zones are all zones in that county, with names taken
+  from a survey of every Storm Events year in the window. Every Storm Events record states its own area type
   (`CZ_TYPE`): a county record (`C`) matches on FIPS and a zone record (`Z`) matches on state and
   zone name, whatever the event type. We do not hard-code which event types are county-based,
   because NOAA sources disagree for "Flood" (the Storm Data directive lists it as county-based,

@@ -4,8 +4,13 @@
 # station's coordinates from NCEI ghcnd-stations.txt, and station_name must match NCEI exactly.
 # Event area (decision D16): the county containing the city center (county_fips, state + county
 # FIPS) for county records, and the NWS forecast zones in that county (zones, by name, as
-# written in NOAA Storm Events) for zone records. Zone names change over the years; the list
-# holds every name used in the window (verified at refresh, research.md R10).
+# written in NOAA Storm Events) for zone records. Zone names change over the years; each list
+# holds every name Storm Events used for that county's zones in 1996-2026 (surveyed 2026-12-08)
+# plus the current NWS names from the zone-county correlation file bp16ap26
+# (https://www.weather.gov/gis/ZoneCounty). Some are NOAA's own spellings, for example
+# "CENRTRAL COOK COUNTY" and "EST SAN GABRIEL MOUNTAINS". Not included: "HARRISON" (Harrison
+# County, not Harris). For Los Angeles and Seattle the county's zones include mountains and
+# valleys far from the city; this matches the county records, which cover the whole county.
 # hazards_not_applicable: hurricanes apply only to Miami and Houston (decision D7).
 
 [[hubs]]
@@ -17,7 +22,16 @@ lon = -87.9317
 station_id = "USW00094846"
 station_name = "CHICAGO OHARE INTL AP"
 county_fips = "17031"                  # Cook County
-zones = ["COOK", "NORTHERN COOK COUNTY", "CENTRAL COOK COUNTY", "SOUTHERN COOK COUNTY"]
+zones = [
+    "COOK",
+    "NORTHERN COOK COUNTY",
+    "CENTRAL COOK COUNTY",
+    "CENRTRAL COOK COUNTY",
+    "SOUTHERN COOK COUNTY",
+    "NORTHERN COOK",
+    "CENTRAL COOK",
+    "SOUTHERN COOK",
+]
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -64,8 +78,19 @@ lat = 39.8467
 lon = -104.6561
 station_id = "USW00003017"
 station_name = "DENVER INTL AP"
+# Alternative for snowfall (checked 2026-12-08): 20 km, in Denver; 30 of 30 winters pass the completeness rule (Denver Intl: 19 of 30, no snowfall 1996-2005).
+# Off until Northline approves; switching it on uses this station for every station measure.
+alternative_station_id = "USW00023062"
+alternative_station_name = "DENVER-STAPLETON"
+use_alternative_station = false
 county_fips = "08031"                  # Denver County
-zones = ["N DOUGLAS COUNTY BELOW 6000 FEET / DENVER / W ADAMS & ARAPAHOE COUNTIES / E BROOMFIELD COUNTY"]
+zones = [
+    "N DOUGLAS COUNTY BELOW 6000 FEET / DENVER / W ADAMS & ARAPAHOE COUNTIES / E BROOMFIELD COUNTY",
+    "N DOUGLAS COUNTY BELOW 6000 FEET / DENVER / W ADAMS & ARAPAHOE COUNTIES",
+    "DENVER METROPOLITAN AREA / E JEFFERSON / W ADAMS / DENVER / W ARAPAHOE / N DOUGLAS",
+    "DENVER METROPOLITAN AREA",
+    "NORTH DOUGLAS COUNTY BELOW 6000 FEET/DENVER/WEST ADAMS AND ARAPAHOE COUNTIES/EAST BROOMFIELD COUNTY",
+]
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -89,7 +114,11 @@ lon = -95.3608
 station_id = "USW00012960"
 station_name = "HOUSTON INTERCONTINENTAL AP"
 county_fips = "48201"                  # Harris County
-zones = ["HARRIS", "INLAND HARRIS", "COASTAL HARRIS"]
+zones = [
+    "HARRIS",
+    "INLAND HARRIS",
+    "COASTAL HARRIS",
+]
 hazards_not_applicable = []
 
 [[hubs]]
@@ -101,7 +130,18 @@ lon = -80.3169
 station_id = "USW00012839"
 station_name = "MIAMI INTL AP"
 county_fips = "12086"                  # Miami-Dade County
-zones = ["MIAMI-DADE", "COASTAL MIAMI-DADE COUNTY", "FAR SOUTH MIAMI-DADE COUNTY", "INLAND MIAMI-DADE", "METROPOLITAN MIAMI-DADE"]
+zones = [
+    "MIAMI-DADE",
+    "METROPOLITAN MIAMI-DADE",
+    "INLAND MIAMI-DADE",
+    "COASTAL MIAMI-DADE COUNTY",
+    "FAR SOUTH MIAMI-DADE COUNTY",
+    "COASTAL DADE",
+    "INLAND DADE",
+    "INLAND MIAMI-DADE COUNTY",
+    "METROPOLITAN MIAMI DADE",
+    "COASTAL MIAMI DADE COUNTY",
+]
 hazards_not_applicable = []
 
 [[hubs]]
@@ -112,6 +152,11 @@ lat = 35.0564
 lon = -89.9864
 station_id = "USW00013893"
 station_name = "MEMPHIS INTL AP"
+# Alternative for snowfall (checked 2026-12-08): 19 km; 28 of 30 winters pass (Memphis Intl: 22 of 30, no snowfall 1999-2006).
+# Off until Northline approves; switching it on uses this station for every station measure.
+alternative_station_id = "USC00405956"
+alternative_station_name = "MEMPHIS WFO"
+use_alternative_station = false
 county_fips = "47157"                  # Shelby County
 zones = ["SHELBY"]
 hazards_not_applicable = ["hurricane"]
@@ -124,8 +169,50 @@ lat = 33.9381
 lon = -118.3867
 station_id = "USW00023174"
 station_name = "LOS ANGELES INTL AP"
+# Alternative for snowfall (checked 2026-12-08): 16 km, in Los Angeles; 30 of 30 winters pass (LAX: 0 of 30, snowfall not reported).
+# Off until Northline approves; switching it on uses this station for every station measure.
+alternative_station_id = "USC00049152"
+alternative_station_name = "U C L A"
+use_alternative_station = false
 county_fips = "06037"                  # Los Angeles County
-zones = ["LOS ANGELES COUNTY BEACHES", "LOS ANGELES COUNTY SAN GABRIEL VALLEY"]
+zones = [
+    "LOS ANGELES COUNTY COASTS INCLUDING DOWNTOWN LOS ANGELES",
+    "LOS ANGELES COUNTY VALLEYS",
+    "LOS ANGELES COUNTY MOUNTAINS EXCLUDING THE SANTA MONICA RANGE",
+    "LOS ANGELES COUNTY MOUNTAINS",
+    "SANTA MONICA MOUNTAINS RECREATION AREA",
+    "SANTA MONICA MOUNTAINS",
+    "ANTELOPE VALLEY",
+    "X SW LOS ANGELES",
+    "C LOS ANGELES",
+    "X N LOS ANGELES",
+    "X SE LOS ANGELES",
+    "N LOS ANGELES T X N",
+    "SANTA CLARITA VALLEY",
+    "CATALINA ISLAND",
+    "CATALINA AND SANTA BARBARA ISLANDS",
+    "LOS ANGELES COUNTY SAN FERNANDO VALLEY",
+    "LOS ANGELES COUNTY SAN GABRIEL VALLEY",
+    "MALIBU COAST",
+    "LOS ANGELES COUNTY BEACHES",
+    "PALOS VERDES HILLS",
+    "LOS ANGELES COUNTY INLAND COAST INCLUDING DOWNTOWN LOS ANGELES",
+    "WESTERN SANTA MONICA MOUNTAINS",
+    "EASTERN SANTA MONICA MOUNTAINS",
+    "EST SANTA MONICA MOUNTAINS",
+    "CALABASAS AND AGOURA HILLS",
+    "WESTERN SAN FERNANDO VALLEY",
+    "EASTERN SAN FERNANDO VALLEY",
+    "EST SAN FERNANDO VALLEY",
+    "SANTA SUSANA MOUNTAINS",
+    "NORTHWESTERN LOS ANGELES COUNTY MOUNTAINS INCLUDING THE INTERSTATE 5 CORRIDOR",
+    "WESTERN SAN GABRIEL MOUNTAINS INCLUDING THE HIGHWAY 14 CORRIDOR",
+    "EASTERN SAN GABRIEL MOUNTAINS",
+    "EST SAN GABRIEL MOUNTAINS",
+    "WESTERN ANTELOPE VALLEY FOOTHILLS",
+    "EASTERN ANTELOPE VALLEY FOOTHILLS",
+    "EST ANTELOPE VALLEY FOOTHILLS",
+]
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -137,7 +224,25 @@ lon = -122.3144
 station_id = "USW00024233"
 station_name = "SEATTLE TACOMA AP"
 county_fips = "53033"                  # King County
-zones = ["CITY OF SEATTLE", "SEATTLE AND VICINITY"]
+zones = [
+    "SEATTLE METROPOLITAN AREA",
+    "W KING/X SE KITSAP",
+    "E KING/E PIERCE/E LEWIS",
+    "C KING/C PIERCE/X NE THURSTON/C LEWIS",
+    "SEATTLE/BREMERTON AREA",
+    "SEATTLE AND VICINITY",
+    "EAST PUGET SOUND LOWLANDS",
+    "CASCADES OF SNOHOMISH AND KING COUNTIES",
+    "CITY OF SEATTLE",
+    "CASCADES OF SNOHOMISH AND NORTHERN KING COUNTIES",
+    "CASCADES OF SOUTHERN KING COUNTY",
+    "FOOTHILLS AND VALLEYS OF SNOHOMISH AND NORTHERN KING COUNTIES",
+    "FOOTHILLS AND VALLEYS OF CENTRAL KING COUNTY",
+    "FOOTHILLS AND VALLEYS OF PIERCE AND SOUTHERN KING COUNTIES",
+    "SHORELINE / LYNNWOOD / SOUTH EVERETT AREA",
+    "EASTSIDE",
+    "LOWLANDS OF PIERCE AND SOUTHERN KING COUNTIES",
+]
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -149,7 +254,7 @@ lon = -84.4422
 station_id = "USW00013874"
 station_name = "ATLANTA HARTSFIELD-JACKSON INT"
 county_fips = "13121"                  # Fulton County
-zones = ["FULTON", "NORTH FULTON", "SOUTH FULTON"]
+zones = ["NORTH FULTON", "SOUTH FULTON"]
 hazards_not_applicable = ["hurricane"]
 
 # Northline's own Midwest list (confirmed 2026-12-08), not the Census states.
