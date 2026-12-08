@@ -18,6 +18,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from northline.config import Config
+from northline.engine.explain import Explanation, HubNotInView, UnknownHub, explain
 from northline.engine.meta import build_meta
 from northline.engine.ranking import AVAILABLE_GROUPS, RankingResult, rank
 from northline.engine.seasons import WINDOWS, WindowError, periods_for
@@ -54,6 +55,12 @@ class RankHubsInput(_Input):
     year: int | None = None
 
 
+class ExplainInput(RankHubsInput):
+    hub_id: str
+    other_hub_id: str | None = None
+    group: str = "winter"
+
+
 class DeclineInput(_Input):
     reason: Literal["off_topic", "investment", "forecast", "manipulation"]
     offer_evidence: list[str] = []
@@ -64,9 +71,9 @@ class ToolResult:
     name: str
     ok: bool
     output: dict[str, Any]  # what the model sees
-    kind: str = "error"  # ranking | meta | decline | error
+    kind: str = "error"  # ranking | explanation | meta | decline | error
     result: dict[str, Any] | None = None  # full structured result for the answer
-    query: dict[str, Any] | None = None  # the validated input, for rankings
+    query: dict[str, Any] | None = None  # the validated input, for results
     refusal_reason: str | None = None
     validation: str = "ok"
     summary: str = ""
@@ -79,6 +86,7 @@ class ToolResult:
 def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
     """Function tools in the Responses API format."""
     hubs = [h.id for h in cfg.hubs]
+    ranking_params = _ranking_properties(cfg)
     return [
         {
             "type": "function",
@@ -95,30 +103,26 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "sources and the snapshot. Use group 'winter' for winter weather questions.",
             "parameters": {
                 "type": "object",
-                "properties": {
-                    "group": {"type": "string", "enum": list(AVAILABLE_GROUPS), "description": "ranking group"},
-                    "region": {
-                        "type": "string",
-                        "enum": [r.id for r in cfg.regions],
-                        "description": "a configured region; omit for all hubs",
-                    },
-                    "exclude_hazards": {
-                        "type": "array",
-                        "items": {"type": "string", "enum": list(cfg.hazards)},
-                        "description": "hazards to leave out, for example ['snow']",
-                    },
-                    "window": {
-                        "type": "string",
-                        "enum": list(WINDOWS),
-                        "description": "history (default: the last 30 complete winters), last_winter, "
-                        "calendar_year or snow_season",
-                    },
-                    "year": {
-                        "type": "integer",
-                        "description": "only for calendar_year (the year) or snow_season (its start year)",
-                    },
-                },
+                "properties": ranking_params,
                 "required": ["group"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "type": "function",
+            "name": "explain_ranking",
+            "description": "Explain a hub's position in a ranking, or why one hub ranks above another, measure by "
+            "measure: each hub's figures, scaled values, the weights, each measure's contribution to the score "
+            "and the difference. Use the same ranking parameters as the ranking being discussed. A hub that is "
+            "not ranked in that view comes back with its reason instead of a position.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "hub_id": {"type": "string", "enum": hubs, "description": "the hub to explain"},
+                    "other_hub_id": {"type": "string", "enum": hubs, "description": "a second hub to compare with"},
+                    **ranking_params,
+                },
+                "required": ["hub_id"],
                 "additionalProperties": False,
             },
         },
@@ -140,6 +144,32 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             },
         },
     ]
+
+
+def _ranking_properties(cfg: Config) -> dict[str, Any]:
+    """The ranking parameters shared by rank_hubs and explain_ranking."""
+    return {
+        "group": {"type": "string", "enum": list(AVAILABLE_GROUPS), "description": "ranking group"},
+        "region": {
+            "type": "string",
+            "enum": [r.id for r in cfg.regions],
+            "description": "a configured region; omit for all hubs",
+        },
+        "exclude_hazards": {
+            "type": "array",
+            "items": {"type": "string", "enum": list(cfg.hazards)},
+            "description": "hazards to leave out, for example ['snow']",
+        },
+        "window": {
+            "type": "string",
+            "enum": list(WINDOWS),
+            "description": "history (default: the last 30 complete winters), last_winter, calendar_year or snow_season",
+        },
+        "year": {
+            "type": "integer",
+            "description": "only for calendar_year (the year) or snow_season (its start year)",
+        },
+    }
 
 
 # --------------------------------------------------------------------------- validation
@@ -246,6 +276,62 @@ def ranking_view(r: RankingResult) -> dict[str, Any]:
     }
 
 
+def _side_view(side) -> dict[str, Any]:
+    out = {"figure": _figure_view(side.figure)}
+    if side.scaled is not None:
+        out["scaled"] = "not applicable" if side.scaled == "not_applicable" else side.scaled
+        out["contribution"] = side.contribution
+    return out
+
+
+def _position_view(p) -> dict[str, Any]:
+    out: dict[str, Any] = {"hub_id": p.hub_id, "hub": p.hub_name, "status": p.status.replace("_", " ")}
+    if p.status == "ranked":
+        out.update({"rank": p.rank, "of_ranked": p.ranked_count, "score": p.score, "tied_with": p.tied_with})
+    else:
+        out["reason"] = p.not_ranked_reason
+    out["location"] = _location_view(p.location)
+    return out
+
+
+def explanation_view(e: Explanation) -> dict[str, Any]:
+    """The explanation as the model sees it: positions, per-measure lines and the statement."""
+    p = e.parameters_used
+    return {
+        "ranking": p["ranking"],
+        "region": p["region"]["name"],
+        "excluded_hazards": p["excluded_hazards"],
+        "time_windows": {
+            k: {"label": v["label"], "seasons" if k == "winter" else "years": v["periods"]}
+            for k, v in p["time_windows"].items()
+        },
+        "hub_a": _position_view(e.hub_a),
+        "hub_b": _position_view(e.hub_b) if e.hub_b else None,
+        "measures": [
+            {
+                "id": ln.measure_id,
+                "label": ln.label,
+                "weight": ln.weight,
+                "hub_a": _side_view(ln.hub_a),
+                **({"hub_b": _side_view(ln.hub_b)} if ln.hub_b else {}),
+                **({"difference": ln.difference} if ln.difference is not None else {}),
+            }
+            for ln in e.measures
+        ],
+        "score_difference": e.score_difference,
+        "higher_hub": e.higher_hub,
+        "tied": e.tied,
+        "tie_break": e.tie_break,
+        "drivers": e.drivers,
+        "statement": e.statement,
+        "method": e.method,
+        "completeness_rule": p["completeness_rule"],
+        "snapshot_id": e.snapshot_id,
+        "data_as_of": e.data_as_of,
+        "config_version": e.config_version,
+    }
+
+
 # ------------------------------------------------------------------------------ dispatch
 
 
@@ -274,6 +360,28 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 query=query,
                 summary=f"{len(result.rows)} ranked, {len(result.not_ranked)} not ranked: "
                 + ", ".join(row.hub_id for row in result.rows),
+            )
+        if name == "explain_ranking":
+            inp = _parse(ExplainInput, arguments)
+            assert isinstance(inp, ExplainInput)
+            _check_rank(cfg, inp)
+            try:
+                expl = explain(
+                    cfg, snapshot, inp.hub_id, inp.other_hub_id, inp.group, inp.region, inp.exclude_hazards,
+                    inp.window, inp.year,
+                )
+            except UnknownHub as exc:
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+            except HubNotInView as exc:
+                raise ToolInputError(exc.args[0], list(cfg.region(inp.region).hubs) if inp.region else None) from exc
+            return ToolResult(
+                name,
+                True,
+                explanation_view(expl),
+                kind="explanation",
+                result=expl.model_dump(mode="json"),
+                query=inp.model_dump(),
+                summary=expl.statement,
             )
         if name == "decline":
             inp = _parse(DeclineInput, arguments)

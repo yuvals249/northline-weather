@@ -87,3 +87,29 @@ def test_rendered_template_answer_and_escaping(make_ask_client):
     assert "<script>" not in html
     assert "built from the results by fixed rules" in html
     assert 'data-csv="/v1/rankings/winter.csv?region=midwest&amp;exclude=snow"' in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rendered_explanation_side_by_side(make_ask_client, d19_config_dir):
+    turns = [
+        ScriptedTurn(tool_calls=[("explain_ranking", {"hub_id": "alpha", "other_hub_id": "echo"})]),
+        ScriptedTurn(text=None),
+    ]
+    client, _, _ = make_ask_client(turns, config_dir=d19_config_dir)
+    answer = client.post("/v1/ask", json={"question": "Why is Alpha above Echo?"}, headers=T1).json()
+    data = answer["results"][0]["data"]
+    html = render(answer)
+    assert '<section class="explanation">' in html and data["statement"] in html
+    assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == data["query"]["measures"]
+    # D19: alpha's ice is "not applicable" in figure and scaled cells, contribution 0
+    ice = re.search(r'<tr data-measure="ice_storms">(.*?)</tr>', html).group(1)
+    assert ice.count('<span class="status">not applicable</span>') == 2 and "<td>0.0000</td>" in ice
+    # D18: echo is not ranked: its reason, no scaled value or contribution
+    echo = re.search(r'<li data-hub="echo">(.*?)</li>', html).group(1)
+    assert "not ranked - insufficient snowfall data" in echo and "rank " not in echo.split("not ranked")[0]
+    snow = re.search(r'<tr data-measure="snow_days">(.*?)</tr>', html).group(1)
+    assert '<span class="status">insufficient data</span>' in snow and snow.count("<td>-</td>") == 3
+    # D16 location for both hubs, sources and data as of
+    for h in (data["hub_a"], data["hub_b"]):
+        assert h["location"]["station_id"] in html and h["location"]["event_county"] in html
+    assert f"Data as of {data['data_as_of']}" in html and "–" not in html and "—" not in html

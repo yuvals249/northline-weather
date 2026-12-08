@@ -10,6 +10,8 @@ audit log.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -25,6 +27,7 @@ from northline.assistant.providers.base import LLMProvider, get_provider
 from northline.audit import AuditLog
 from northline.config import Config, load_config
 from northline.engine import seasons as seasons_mod
+from northline.engine.explain import Explanation, HubNotInView, UnknownHub, explain
 from northline.engine.meta import Meta, build_meta
 from northline.engine.ranking import AVAILABLE_GROUPS, RankingResult, UnknownGroup, UnknownHazard, UnknownRegion, rank
 from northline.snapshot import Snapshot, current_snapshot, open_snapshot
@@ -102,11 +105,17 @@ def create_app(
     ) -> Meta:
         return build_meta(cfg, snap)
 
-    def _ranking(cfg: Config, snap: Snapshot, group: str, region, exclude, window, year) -> RankingResult:
+    @contextmanager
+    def _engine_errors(cfg: Config, group: str, region: str | None = None) -> Iterator[None]:
+        """Unknown names give 404 with the valid values; a bad window or year gives 400."""
         if group not in AVAILABLE_GROUPS:
             raise _not_found(f"unknown ranking group {group!r}", list(AVAILABLE_GROUPS))
         try:
-            return rank(cfg, snap, group, region=region, exclude_hazards=exclude, window=window, year=year)
+            yield
+        except UnknownHub as exc:
+            raise _not_found(exc.args[0], [h.id for h in cfg.hubs]) from exc
+        except HubNotInView as exc:
+            raise _not_found(exc.args[0], list(cfg.region(region).hubs) if region else [h.id for h in cfg.hubs]) from exc
         except UnknownRegion as exc:
             raise _not_found(exc.args[0], [r.id for r in cfg.regions]) from exc
         except UnknownHazard as exc:
@@ -115,6 +124,10 @@ def create_app(
             raise _not_found(exc.args[0], list(AVAILABLE_GROUPS)) from exc
         except seasons_mod.WindowError as exc:
             raise HTTPException(status_code=400, detail={"error": str(exc), "valid": list(seasons_mod.WINDOWS)}) from exc
+
+    def _ranking(cfg: Config, snap: Snapshot, group: str, region, exclude, window, year) -> RankingResult:
+        with _engine_errors(cfg, group, region):
+            return rank(cfg, snap, group, region=region, exclude_hazards=exclude, window=window, year=year)
 
     # Registered before /v1/rankings/{group}, which would otherwise take "winter.csv" as a group.
     @app.get("/v1/rankings/{group}.csv", response_class=Response)
@@ -148,6 +161,22 @@ def create_app(
         user: str = Depends(current_user),
     ) -> RankingResult:
         return _ranking(cfg, snap, group, region, exclude, window, year)
+
+    @app.get("/v1/explain", response_model=Explanation)
+    def explain_route(
+        hub: str,
+        other: str | None = None,
+        group: str = "winter",
+        region: str | None = None,
+        exclude: list[str] = Query(default=[]),
+        window: str = "history",
+        year: int | None = None,
+        cfg: Config = Depends(get_cfg),
+        snap: Snapshot = Depends(get_snap),
+        user: str = Depends(current_user),
+    ) -> Explanation:
+        with _engine_errors(cfg, group, region):
+            return explain(cfg, snap, hub, other, group, region, exclude, window, year)
 
     @app.post("/v1/ask", response_model=Answer)
     def ask(

@@ -62,7 +62,44 @@ def ranking_text(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _windows(p: dict[str, Any]) -> str:
+    return "; ".join(
+        f"{w['label']} ({'winters' if period == 'winter' else 'calendar years'})"
+        for period, w in p["time_windows"].items()
+    )
+
+
+def explanation_text(e: dict[str, Any]) -> str:
+    p = e["parameters_used"]
+    lines = [
+        f"Explaining the {p['ranking']} ranking for {p['region']['name']}, {_windows(p)}"
+        + (f", without {', '.join(p['excluded_hazards'])}" if p["excluded_hazards"] else "")
+        + ".",
+        e["statement"],
+    ]
+    hubs = [e["hub_a"]] + ([e["hub_b"]] if e["hub_b"] else [])
+    for line in e["measures"]:
+        sides = [line["hub_a"]] + ([line["hub_b"]] if line["hub_b"] else [])
+        parts = []
+        for hub, side in zip(hubs, sides):
+            text = f"{hub['hub_name']} {_value(side['figure'])}"
+            if side["scaled"] is not None:
+                scaled = "not applicable" if side["scaled"] == "not_applicable" else f"{side['scaled']:.4f}"
+                text += f" (scaled {scaled}, contribution {side['contribution']:.4f})"
+            parts.append(text)
+        diff = f"; difference {line['difference']:+.4f}" if line["difference"] is not None else ""
+        lines.append(f"{line['label']}, weight {line['weight']:.4f}: {' vs '.join(parts)}{diff}.")
+    lines.append(
+        f"Figures are seasonal averages from NOAA GHCN-Daily and NOAA Storm Events; snapshot "
+        f"{e['snapshot_id']}, data as of {e['data_as_of']}."
+    )
+    return "\n".join(lines)
+
+
+_RENDER = {"ranking": ranking_text, "explanation": explanation_text}
+
+
 def answer_text(results: list[dict[str, Any]]) -> str:
     """The fixed narrative for an answer's results, or the no-result message."""
-    texts = [ranking_text(r["data"]) for r in results if r["kind"] == "ranking"]
+    texts = [_RENDER[r["kind"]](r["data"]) for r in results if r["kind"] in _RENDER]
     return "\n\n".join(texts) if texts else NO_RESULT_ANSWER

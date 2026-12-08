@@ -83,3 +83,24 @@ def test_real_ranking_is_deterministic(real):
     cfg, snap = real
     first = rank(cfg, snap, "winter", region="midwest").model_dump_json()
     assert all(rank(cfg, snap, "winter", region="midwest").model_dump_json() == first for _ in range(5))
+
+
+def test_why_is_chicago_above_kansas_city(real):
+    """US2 scenario 1 on real data: the explanation uses the ranking's figures and reproduces the order."""
+    from northline.engine.explain import explain
+
+    cfg, snap = real
+    r = rank(cfg, snap, "winter")
+    rows = {row.hub_id: row for row in r.rows}
+    e = explain(cfg, snap, "chicago", "kansas_city")
+    assert e.higher_hub == ("chicago" if rows["chicago"].rank < rows["kansas_city"].rank else "kansas_city")
+    for line in e.measures:
+        assert line.hub_a.figure == next(f for f in rows["chicago"].figures if f.measure_id == line.measure_id)
+        assert line.hub_b.figure == next(f for f in rows["kansas_city"].figures if f.measure_id == line.measure_id)
+        assert line.hub_a.figure.location.note  # D16: Chicago's station is outside its event county
+    total_a = sum(ln.weight * ln.hub_a.scaled for ln in e.measures)
+    total_b = sum(ln.weight * ln.hub_b.scaled for ln in e.measures)
+    assert (total_a > total_b) == (e.higher_hub == "chicago")
+    # Miami is not ranked in winter (D18): its reason, not a position
+    miami = explain(cfg, snap, "miami")
+    assert miami.hub_a.status == "not_ranked" and "insufficient snowfall data" in miami.hub_a.not_ranked_reason

@@ -126,6 +126,62 @@
     return html;
   }
 
+  function scaledText(side) {
+    if (side.scaled === null || side.scaled === undefined) return "-";
+    return side.scaled === "not_applicable" ? '<span class="status">not applicable</span>' : Number(side.scaled).toFixed(4);
+  }
+
+  function positionText(p) {
+    if (p.status === "ranked") return "rank " + p.rank + " of " + p.ranked_count + ", score " + Number(p.score).toFixed(4);
+    return "not ranked - " + esc(p.not_ranked_reason);
+  }
+
+  // Explanation (US2, decisions D18 and D19): each measure for both hubs side by side, with the
+  // weight, scaled value and contribution; a not-ranked hub shows its reason, never a position.
+  function renderExplanation(e) {
+    var p = e.parameters_used;
+    var hubs = [e.hub_a].concat(e.hub_b ? [e.hub_b] : []);
+    var windows = Object.keys(p.time_windows).map(function (k) {
+      return esc(p.time_windows[k].label) + " (" + (k === "winter" ? "winters" : "calendar years") + ")";
+    });
+    var html = '<section class="explanation">';
+    html += "<h3>Explaining the " + esc(p.ranking) + " ranking for " + esc(p.region.name) + "</h3>";
+    html += '<p class="params">Window: ' + windows.join("; ") +
+      (p.excluded_hazards.length ? "; excluded hazards: " + esc(p.excluded_hazards.join(", ")) : "") + "</p>";
+    html += '<p class="statement">' + esc(e.statement) + "</p>";
+    html += "<ul>" + hubs.map(function (h) {
+      return '<li data-hub="' + esc(h.hub_id) + '"><strong>' + esc(h.hub_name) + "</strong>: " + positionText(h) +
+        locationHtml(h.location) + "</li>";
+    }).join("") + "</ul>";
+    html += '<table class="explain-table"><thead><tr><th>Measure</th><th>Weight</th>';
+    hubs.forEach(function (h) {
+      html += "<th>" + esc(h.hub_name) + "</th><th>Scaled</th><th>Contribution</th>";
+    });
+    if (e.hub_b) html += "<th>Difference</th>";
+    html += "</tr></thead><tbody>";
+    e.measures.forEach(function (m) {
+      var sides = [m.hub_a].concat(m.hub_b ? [m.hub_b] : []);
+      html += '<tr data-measure="' + esc(m.measure_id) + '"><td title="' + esc(m.label) + '">' + esc(measureName(m.measure_id)) +
+        "</td><td>" + Number(m.weight).toFixed(4) + "</td>";
+      sides.forEach(function (s) {
+        html += "<td>" + figureCell(s.figure) + "</td><td>" + scaledText(s) + "</td><td>" +
+          (s.contribution === null || s.contribution === undefined ? "-" : Number(s.contribution).toFixed(4)) + "</td>";
+      });
+      if (e.hub_b) html += "<td>" + (m.difference === null ? "-" : (m.difference > 0 ? "+" : "") + Number(m.difference).toFixed(4)) + "</td>";
+      html += "</tr>";
+    });
+    html += "</tbody></table>";
+    if (e.tie_break) html += '<p class="tie">' + esc(e.tie_break) + "</p>";
+    html += '<div class="sources"><h3>Sources</h3><ul>';
+    e.measures.forEach(function (m) {
+      html += "<li>" + esc(measureName(m.measure_id)) + ": " + esc(m.source) + "</li>";
+    });
+    html += '</ul><p class="asof">Data as of ' + esc(e.data_as_of) + ", snapshot " + esc(e.snapshot_id) +
+      ", config " + esc(e.config_version) + "</p>";
+    html += '<p class="method">' + esc(e.method) + "</p></div></section>";
+    return html;
+  }
+
   function renderAnswer(a) {
     var html = '<article class="answer">';
     html += '<div class="narrative">' + a.narrative.split(/\n+/).map(function (p) {
@@ -138,12 +194,13 @@
     if (a.changed && a.changed.length) html += '<p class="meta">Changed from the previous answer: ' + esc(a.changed.join(", ")) + "</p>";
     (a.results || []).forEach(function (res) {
       if (res.kind === "ranking") html += renderRanking(res.data);
+      if (res.kind === "explanation") html += renderExplanation(res.data);
     });
     html += "</article>";
     return html;
   }
 
-  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderAnswer: renderAnswer };
+  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

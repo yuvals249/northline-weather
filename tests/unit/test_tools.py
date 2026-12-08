@@ -8,7 +8,7 @@ from northline.engine.ranking import rank
 
 def test_schemas_are_closed_and_use_config_enums(config):
     schemas = {t["name"]: t for t in tool_schemas(config)}
-    assert set(schemas) == {"list_hubs_and_regions", "rank_hubs", "decline"}
+    assert set(schemas) == {"list_hubs_and_regions", "rank_hubs", "explain_ranking", "decline"}
     for t in schemas.values():
         assert t["parameters"]["additionalProperties"] is False
     props = schemas["rank_hubs"]["parameters"]["properties"]
@@ -50,7 +50,7 @@ def test_invalid_inputs_list_valid_values(config, snapshot):
         assert not res.ok and res.output["is_error"] is True, args
         if valid:
             assert res.output["valid"] == valid
-    assert dispatch(config, snapshot, "drop_table", {}).output["valid"] == ["list_hubs_and_regions", "rank_hubs", "decline"]
+    assert dispatch(config, snapshot, "drop_table", {}).output["valid"] == ["list_hubs_and_regions", "rank_hubs", "explain_ranking", "decline"]
 
 
 def test_decline_and_list(config, snapshot):
@@ -59,3 +59,30 @@ def test_decline_and_list(config, snapshot):
     assert not dispatch(config, snapshot, "decline", {"reason": "bored"}).ok
     meta = dispatch(config, snapshot, "list_hubs_and_regions", {}).output
     assert {h["id"] for h in meta["hubs"]} >= {"alpha", "echo"} and meta["ranking_groups"] == ["winter"]
+
+
+def test_explain_ranking_equals_the_engine_and_validates(config, snapshot):
+    from northline.engine.explain import explain
+
+    schema = next(t for t in tool_schemas(config) if t["name"] == "explain_ranking")["parameters"]
+    assert schema["required"] == ["hub_id"]
+    assert schema["properties"]["hub_id"]["enum"] == [h.id for h in config.hubs]
+    assert schema["properties"]["region"]["enum"] == [r.id for r in config.regions]
+
+    res = dispatch(config, snapshot, "explain_ranking", {"hub_id": "charlie", "other_hub_id": "bravo"})
+    assert res.ok and res.kind == "explanation"
+    assert res.result == explain(config, snapshot, "charlie", "bravo").model_dump(mode="json")
+    view = res.output
+    assert view["hub_a"]["rank"] == 2 and view["tied"] is True and "snow-day average" in view["tie_break"]
+    assert view["measures"][0]["hub_a"]["figure"]["seasons_used"].endswith("of 5")
+    json.dumps(view)
+
+    echo = dispatch(config, snapshot, "explain_ranking", {"hub_id": "echo"}).output
+    assert echo["hub_a"]["status"] == "not ranked" and "insufficient snowfall" in echo["hub_a"]["reason"]
+    assert "rank" not in echo["hub_a"] and "contribution" not in echo["measures"][0]["hub_a"]
+
+    bad = dispatch(config, snapshot, "explain_ranking", {"hub_id": "golf", "region": "midwest"})
+    assert not bad.ok and bad.output["valid"] == ["alpha", "bravo", "charlie", "delta"]
+    assert not dispatch(config, snapshot, "explain_ranking", {"hub_id": "nowhere"}).ok
+    assert not dispatch(config, snapshot, "explain_ranking", {"hub_id": "alpha", "other_hub_id": "alpha"}).ok
+    assert not dispatch(config, snapshot, "explain_ranking", {"other_hub_id": "alpha"}).ok
