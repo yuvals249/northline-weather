@@ -400,6 +400,19 @@ reports pass or fail per case.
 - **FR-035**: Rankings and averages MUST exclude the in-progress season.
 - **FR-036**: Follow-up questions MUST use the same snapshot as the first answer in the
   conversation, and say so if a newer snapshot exists.
+- **FR-037**: The evaluation suite MUST include regression tests for the three failures Northline
+  described, built from their descriptions:
+  - **Blanks counted as zero (LA snow)**: a station whose snowfall values are blank for a period
+    yields "insufficient data" for that period, never zero snow, and is not ranked as the safest
+    hub on that basis; every zero snowfall figure reported for Los Angeles is backed by recorded
+    zero values, not by missing ones.
+  - **Two different top threes on the same afternoon**: two separate users in separate
+    conversations, asking for the winter ranking in different words, get the same parameters and
+    the same top three; if their wording leads to different parameters, both answers show the
+    parameters so the difference is visible.
+  - **A flood figure nobody could trace**: every flood figure in an answer lists the stored event
+    records it was counted from, and an answer containing a number that no lookup returned is
+    caught and fails the provenance check.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -455,13 +468,16 @@ reports pass or fail per case.
   the evaluation suite passes afterwards.
 - **SC-009**: A follow-up that changes one parameter returns the same result as a fresh question
   with that parameter changed, in 100% of evaluation-suite follow-up cases.
+- **SC-010**: All three regression tests in FR-037 (blanks counted as zero, different top threes,
+  untraceable flood figure) pass on every change, so the new tool demonstrably does not repeat the
+  problems Northline described.
 
 ## Assumptions
 
 ### Open with Northline (default applies until answered)
 
-These six topics are asked in the clarifying questions email to Northline, with a reply
-cutoff of 16:30 Israel time on 2026-12-08. The defaults are settings, not code, so a late
+These six topics were asked in the clarifying questions email sent to Northline at 14:29 Israel
+time on 2026-12-08, with a reply cutoff of 16:30 Israel time the same day. The defaults are settings, not code, so a late
 answer changes configuration only.
 
 - **Ranking basis**: the headline list is winter only, ranked by how often days cross published
@@ -484,7 +500,10 @@ answer changes configuration only.
   Dallas's position is explained from the data.
 - **Security (LLM providers)**: a commercial language model service that does not train on
   submitted data, used only through read-only lookups over the project's own stored data.
-- **Existing material (optional)**: proceed without last year's spreadsheet or the pilot output.
+- **Existing material (optional)**: last year's spreadsheet and the pilot output were requested
+  so the problems Northline described can be turned into tests (blanks counted as zero snow for
+  LA, two different top threes on the same afternoon, a flood figure nobody could trace).
+  Default: proceed without them and build those tests from Northline's descriptions (FR-037).
 
 ### Our assumptions (not asked)
 
@@ -492,7 +511,7 @@ These were removed from the email because the brief, an official source or our o
 answers them, and a different answer would not change what we build.
 
 - **Users and success**: the analysts ask questions and the committee uses the ranking (from the
-  brief: Dana and Priya). Success means Success Criteria SC-001 to SC-009.
+  brief: Dana and Priya). Success means Success Criteria SC-001 to SC-010.
 - **Heat by default**: heat is included in all-hazard views and can be switched off; Dana's
   "ok, and without heat?" implies it is included by default.
 - **Security, other than providers**: a simple sign-in for the demo; questions, answers, lookups
