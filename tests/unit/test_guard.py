@@ -98,3 +98,20 @@ def test_d28_dollar_amounts_come_only_from_damage_amounts():
         assert check_numbers(f"It cost {bad}.", allowed).failed_numbers == [bad], bad
     # a number that is only a count or score elsewhere is not a dollar amount
     assert check_numbers("$80,000", allowed_numbers({"value": 80000})).failed_numbers == ["$80,000"]
+
+
+def test_followup_claims_are_recognised():
+    from northline.assistant.guard import claimed_changes, followup_check
+
+    hazards = ["snow", "extreme_cold", "ice", "heat", "hurricane", "flood", "severe_storms"]
+    regions = {"midwest": "Midwest"}
+    got = claimed_changes(
+        "Without heat and excluding severe storms, ice storms removed, only the Midwest.", hazards, regions
+    )
+    assert [(k, v) for k, v, _ in got] == [("exclude", "ice"), ("exclude", "heat"), ("exclude", "severe_storms"), ("region", "midwest")]
+    assert claimed_changes("Heat was the main driver; the Midwest hubs lead.", hazards, regions) == []
+    q = {"exclude_hazards": ["heat"], "region": None}
+    assert followup_check("Without heat, Alpha leads.", q, hazards, regions) == "passed"
+    assert followup_check("Without snow, Alpha leads.", q, hazards, regions).startswith("failed: says 'without snow'")
+    assert followup_check("Midwest hubs only: Alpha.", q, hazards, regions).startswith("failed: says 'midwest hubs only'")
+    assert followup_check("Midwest hubs only: Alpha.", {"region": "midwest"}, hazards, regions) == "passed"

@@ -168,3 +168,26 @@ def test_rendered_damage_is_a_separate_labelled_panel(make_ask_client, config):
     echo = re.search(r'data-hub="echo" data-measure="snow_days">(.*?)</div>', panel, re.S).group(1)
     assert "insufficient data" in echo and "$" not in echo
     assert "Records not included: 1 (station days unknown 1)" in echo
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
+    turns = [
+        ScriptedTurn(tool_calls=[("rank_hubs", {"group": "all"})]), ScriptedTurn(text=None),
+        ScriptedTurn(tool_calls=[("rank_hubs", {"group": "all", "exclude_hazards": ["heat"]})]), ScriptedTurn(text=None),
+        ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter", "exclude_hazards": ["heat"]})]), ScriptedTurn(text=None),
+    ]
+    client, _, _ = make_ask_client(turns)
+    first = client.post("/v1/ask", json={"question": "Rank all hazards"}, headers=T1).json()
+    second = client.post("/v1/ask", json={"question": "without heat?", "conversation_id": first["conversation_id"]}, headers=T1).json()
+    html = render(second)
+    assert '<p class="meta changed">Changed from the previous answer: excluded hazards</p>' in html
+    assert second["rank_changes"]
+    for c in second["rank_changes"]:
+        assert f'<tr data-hub="{c["hub_id"]}" class="moved">' in html
+        before = "not ranked" if c["before"] is None else c["before"]
+        assert f'<span class="was">(was {before})</span>' in html
+    third = client.post("/v1/ask", json={"question": "winter, without heat", "conversation_id": first["conversation_id"]}, headers=T1).json()
+    html = render(third)
+    assert '<p class="note notice">Heat is not part of the winter ranking, so excluding it changes nothing.</p>' in html
+    assert "Not part of this ranking, so excluding them changes nothing: heat" in html
