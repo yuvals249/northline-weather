@@ -125,7 +125,9 @@ max_requests_per_question = 4
 ```
 
 Validation: every weight names a measure in its group; weights are non-negative and not all
-zero; thresholds have units; each measure has a `source`.
+zero; thresholds have units; each measure has a `source`; every measure in `[damage].measures`
+and every key in `[damage.notes]` and `[damage.station_days]` names a configured measure; event
+type lists are non-empty; `match_days_before` and `match_days_after` are non-negative integers.
 
 **Config version**: first 12 hex characters of SHA-256 over both files' bytes.
 
@@ -216,6 +218,12 @@ the above), `query`, `changed`, `refused` (bool) with `refusal_reason` (`off_top
 ## 4. Validation rules from requirements
 
 - A NULL `value` never counts toward a threshold count (FR-017).
+- "Season" in the completeness rule means the measure's period: a winter season (November to
+  March) for winter measures, a calendar year for heat days and the event-based non-winter
+  measures.
+- Hurricane coverage is the share of years in the window covered by the HURDAT2 file (its first
+  and last storm years), with the same note as event measures that a missing record cannot be
+  detected.
 - A season counts only if `valid_days / expected_days >= min_day_share_per_season`; a hub
   measure is `insufficient_data` if counted seasons / total seasons `< min_season_share`
   (FR-019).
@@ -239,7 +247,9 @@ the above), `query`, `changed`, `refused` (bool) with `refusal_reason` (`off_top
   names that `storm_id`; inside two windows it goes to the nearer hit date, ties to the earlier
   storm, and is flagged (D12).
 - A snow, cold or heat damage record counts only if its `begin_date` to `end_date` overlaps a day
-  counted for that measure at the hub's station, and names that day; if the hub's measure is
+  counted for that measure at the hub's station, and names that day (the earliest such day if
+  several); if it overlaps no counted day but at least one day with a NULL value, it is not
+  included with reason `station_days_unknown`, otherwise `no_counted_day`; if the hub's measure is
   `insufficient_data` the block is `insufficient_data`, and a record in a season that fails the
   completeness rule is not included with reason `station_days_unknown` (D13).
 - Event-based counts (ice storms, floods, severe storms) are distinct `begin_date` values per hub

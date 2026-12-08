@@ -141,7 +141,8 @@ tests/
 ├── unit/                    # seasons, measures, coverage, ranking, scaling, tie-break
 ├── contract/                # API responses match contracts/api.md
 ├── eval/                    # golden questions via scripted fake LLM, determinism, guardrails
-└── regression/              # FR-037: LA blanks, two top threes, untraceable flood figure
+├── regression/              # FR-037: LA blanks, two top threes, untraceable flood figure
+└── integration/             # checks on the committed real snapshot
 evals/live/                  # optional: fixed questions against the configured model
 docs/design.md               # design document deliverable (later)
 ```

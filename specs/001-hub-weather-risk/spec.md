@@ -514,7 +514,8 @@ reports pass or fail per case.
   not included, always shown with its label and never used in a score.
 - **Data Snapshot**: an immutable, versioned copy of all stored data with its "data as of" date,
   sources and coverage report.
-- **Coverage**: for a hub, measure and period, the share of days with valid data and whether it
+- **Coverage**: for a hub, measure and period, the share of days with valid data (station
+  measures) or of years with loaded source records (event and hurricane measures), and whether it
   meets the completeness rule.
 - **Configuration Version**: an identified set of settings (hubs, regions, thresholds, windows,
   weights, applicability, completeness rule).
