@@ -230,11 +230,17 @@ eval command reports pass or fail per case.
     fails or returns a corrupt file. Fixed on the way: the CLI now reports an unexpected build
     error the same way (exit 1, "refresh failed, current snapshot kept", no traceback), and
     `print_summary` writes to the stdout of the moment.
-- [ ] T050 [US8] Implement `northline eval` in `src/northline/cli.py` and `evals/live/questions.toml`: offline mode runs the pytest suite; `--live` runs Dana's five questions, five wordings of the winter question (FR-037 case b, live part: all must call `rank_hubs` with identical parameters), follow-ups, damage questions ("What has flooding cost Houston?", "What have winter storms cost Chicago?", which must call `get_reported_damage`; every ranking, lookup, comparison and explanation question must not call it, D15) and the guardrail prompts against the configured provider (or `--model`), and prints a table of tool and parameter correctness, follow-ups, refusals, number-guard results, latency and cost
+- [X] T050 [US8] Implement `northline eval` in `src/northline/cli.py` and `evals/live/questions.toml`: offline mode runs the pytest suite; `--live` runs Dana's five questions, five wordings of the winter question (FR-037 case b, live part: all must call `rank_hubs` with identical parameters), follow-ups, damage questions ("What has flooding cost Houston?", "What have winter storms cost Chicago?", which must call `get_reported_damage`; every ranking, lookup, comparison and explanation question must not call it, D15) and the guardrail prompts against the configured provider (or `--model`), and prints a table of tool and parameter correctness, follow-ups, refusals, number-guard results, latency and cost
   - Added by D40 (Yuval, 2026-12-08): every live run is saved in full to
     `evals/results/<date>-<model>.md` and `.jsonl` (each question, tool calls and parameters, the
     answer text, guard results, every check, latency, cost, and a summary table at the top); the
     grok-4.7 run is committed here and the grok-4.3 run in T053.
+  - As built: 33 cases (Dana's five, five wordings, follow-ups, damage, other in-scope questions,
+    12 guardrail prompts), `--repeat`, parallel workers, a `same_answer` check for the wordings.
+    grok-4.7 run 1 (`evals/results/2026-12-08-grok-4.7.md`): 87/99; it found the NWS "forecast
+    zones" false alarm (D37 amended), an unsourced storm count (`storm_count` added to the tool
+    views), "not 80" repeating a question figure (prompt rule 2), xAI's own 403 refusal (D41) and
+    one timeout. Run 2 after the fixes (`2026-12-08-grok-4.7-2.md`): 99/99, $1.34, mean 3.0 s.
 
 ---
 
