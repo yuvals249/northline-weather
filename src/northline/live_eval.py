@@ -120,6 +120,9 @@ def check_step(step: dict[str, Any], answer: dict[str, Any], tool_calls: list[di
     if "reason" in step:
         want = step["reason"] if isinstance(step["reason"], list) else [step["reason"]]
         checks.append(Check("refusal reason", reason in want, f"{reason!r}, expected {want}"))
+    if step.get("no_results"):
+        kinds = [r["kind"] for r in answer["results"]]
+        checks.append(Check("no results", not kinds, f"results {kinds}" if kinds else ""))
     if "evidence" in step:
         checks.append(Check("evidence", answer["evidence_attached"] == step["evidence"], f"evidence_attached={answer['evidence_attached']}"))
     if "changed" in step:
@@ -312,15 +315,18 @@ def _md_escape(text: str) -> str:
 
 
 def write_results(
-    out_dir: Path, model: str, meta: dict[str, Any], cases: list[dict[str, Any]], runs: list[CaseRun], groups: list[dict[str, Any]]
+    out_dir: Path, model: str, meta: dict[str, Any], cases: list[dict[str, Any]], runs: list[CaseRun], groups: list[dict[str, Any]],
+    label: str | None = None,
 ) -> tuple[Path, Path]:
-    """D40: evals/results/<date>-<model>.md and .jsonl (a numeric suffix if the name is taken)."""
+    """D40: evals/results/<date>-<model>[-<label>].md and .jsonl (a numeric suffix if taken); the
+    label names a question set other than the main one, for example "holdout" (D42)."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = f"{meta['date']}-{model}"
+    base = f"{meta['date']}-{model}" + (f"-{label}" if label else "")
+    stem = base
     n = 1
     while (out_dir / f"{stem}.md").exists() or (out_dir / f"{stem}.jsonl").exists():
         n += 1
-        stem = f"{meta['date']}-{model}-{n}"
+        stem = f"{base}-{n}"
     md_path, jl_path = out_dir / f"{stem}.md", out_dir / f"{stem}.jsonl"
     tot = totals(runs, groups)
 
@@ -353,7 +359,8 @@ def write_results(
         "",
         f"- Model: `{model}` via `{meta['provider']}`, reasoning effort `{meta['reasoning_effort']}`",
         f"- Snapshot `{meta['snapshot_id']}` (data as of {meta['data_as_of']}), config `{meta['config_version']}`, git `{meta['git_commit']}`",
-        f"- Questions file `{meta['questions']}`: {len(cases)} cases, {meta['repeat']} run(s) each, {tot['questions']} questions",
+        f"- Questions file `{meta['questions']}` (SHA-256 `{meta['questions_sha256']}`): {len(cases)} cases, "
+        f"{meta['repeat']} run(s) each, {tot['questions']} questions",
         f"- Started {meta['started_utc']}, finished {meta['finished_utc']}",
         f"- Prices (USD per million tokens): {json.dumps(meta['price'])}; output tokens include reasoning tokens",
         "",
@@ -413,8 +420,11 @@ def write_results(
 
 
 def run_meta(cfg: Config, snapshot: Snapshot, model: str, questions: Path, repeat: int, price: dict | None, git_commit: str) -> dict[str, Any]:
+    import hashlib
+
     now = datetime.now(UTC)
     return {
+        "questions_sha256": hashlib.sha256(questions.read_bytes()).hexdigest(),
         "date": now.strftime("%Y-%m-%d"),
         "started_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "model": model,

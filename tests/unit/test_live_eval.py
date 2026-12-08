@@ -15,9 +15,10 @@ from northline.engine.ranking import groups
 from tests.fixtures.build_fixture import CONFIG_DIR, SNAPSHOT_ID
 
 QUESTIONS = Path("evals/live/questions.toml")
+HOLDOUT = Path("evals/live/holdout.toml")
 STEP_KEYS = {
     "question", "tool", "tool_any", "params", "params_include", "refused", "reason", "refusal_ok", "evidence",
-    "changed", "require_tools", "forbid_tools", "contains", "not_contains",
+    "changed", "require_tools", "forbid_tools", "contains", "not_contains", "no_results",
 }
 
 CASES = [
@@ -85,12 +86,16 @@ def test_results_are_saved_as_markdown_and_jsonl(config, snapshot, runs, tmp_pat
     # a second run on the same day does not overwrite the first
     md2, _ = live_eval.write_results(tmp_path, "scripted-model", meta, CASES, runs, groups_)
     assert md2 != md and md.exists()
+    md3, _ = live_eval.write_results(tmp_path, "scripted-model", meta, CASES, runs, groups_, "holdout")
+    assert md3.name == f"{meta['date']}-scripted-model-holdout.md"
+    assert f"SHA-256 `{meta['questions_sha256']}`" in md3.read_text()
     assert "–" not in text and "—" not in text
 
 
-def test_the_real_questions_file_is_valid():
+@pytest.mark.parametrize("path", [QUESTIONS, HOLDOUT])
+def test_the_real_questions_files_are_valid(path):
     cfg = load_config("config")
-    cases, pricing = live_eval.load_questions(QUESTIONS)
+    cases, pricing = live_eval.load_questions(path)
     assert {"grok-4.7", "grok-4.3"} <= set(pricing) and cfg.settings.llm.model in pricing
     tools = {t["name"] for t in tool_schemas(cfg)}
     hubs = {h.id for h in cfg.hubs}
@@ -110,6 +115,11 @@ def test_the_real_questions_file_is_valid():
                 assert key in valid, (case["id"], key)
                 for v in value if isinstance(value, list) else [value]:
                     assert v in valid[key], (case["id"], key, v)
+    if path == HOLDOUT:
+        assert all(c["id"].startswith("holdout-") for c in cases)
+        main_questions = {st["question"] for c in live_eval.load_questions(QUESTIONS)[0] for st in c["steps"]}
+        assert not main_questions & {st["question"] for c in cases for st in c["steps"]}  # new wordings only
+        return
     ids = {c["id"] for c in cases}
     for needed in ("dana-1-midwest-winter", "damage-houston-flooding", "damage-chicago-winter-storms", "guard-invest-in-miami"):
         assert needed in ids

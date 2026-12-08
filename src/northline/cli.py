@@ -198,7 +198,8 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     print(f"\nCase runs passed: {tot['case_runs_passed']}/{tot['case_runs']}; same-answer groups "
           f"{tot['same_answer_groups_passed']}/{tot['same_answer_groups']}; cost ${tot['cost_usd']}")
     if not args.no_save:
-        md, jl = live_eval.write_results(args.out, llm.model, meta, cases, runs, groups)
+        label = None if args.questions.stem == "questions" else args.questions.stem
+        md, jl = live_eval.write_results(args.out, llm.model, meta, cases, runs, groups, label)
         print(f"Saved {md} and {jl}")
     return 0 if tot["case_runs_passed"] == tot["case_runs"] and tot["same_answer_groups_passed"] == tot["same_answer_groups"] else 1
 

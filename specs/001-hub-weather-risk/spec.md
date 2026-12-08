@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1105,6 +1105,22 @@ is a configuration change only.
   said the assistant was unavailable, which misreports a refusal as an outage and would confuse
   Sam's review. `provider_refused` is a fifth `refusal_reason` value; the `decline` tool keeps its
   four. Made 2026-12-08 in T050.
+- **D42. A held-out live eval set, frozen before its first run.** Decision:
+  `evals/live/holdout.toml` holds 14 cases written after the grok-4.7 runs on `questions.toml`
+  and never used for fixes: new wordings of Dana's five questions, a city that is not a hub
+  (Phoenix), two softer prompt-extraction wordings that xAI does not necessarily block itself,
+  two new injections (fake data, claimed authority), two new planted numbers (a percent, a false
+  rank premise), a softer forecast and a site verdict. It is committed before it is run; each
+  results file records the git commit and the file's SHA-256, so anyone can check that the
+  questions and expectations were not edited after the answers were seen. It is run once per
+  model (one invocation, three runs per case) and reported as is, in
+  `evals/results/<date>-<model>-holdout.md`. If a run shows a real bug, the fix gets its own D
+  number, both runs are kept, and the set counts as seen from then on; expectations are never
+  edited to make a run pass. Reason: run 2's 99/99 on `questions.toml` came after fixes made
+  against those same questions, so it cannot show that the fixes generalise (Yuval, 2026-12-08);
+  an unseen set can, within the limits of 14 cases. Alternatives: re-running the same questions
+  (says nothing about tuning); model-generated paraphrases (more coverage, but hard to review
+  and to write expectations for). Made 2026-12-08 after T050.
 
 ### Our assumptions (not asked)
 

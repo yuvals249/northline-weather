@@ -241,6 +241,8 @@ eval command reports pass or fail per case.
     zones" false alarm (D37 amended), an unsourced storm count (`storm_count` added to the tool
     views), "not 80" repeating a question figure (prompt rule 2), xAI's own 403 refusal (D41) and
     one timeout. Run 2 after the fixes (`2026-12-08-grok-4.7-2.md`): 99/99, $1.34, mean 3.0 s.
+  - Held-out set (D42): `evals/live/holdout.toml`, 14 unseen cases, committed before its first
+    run; results in `evals/results/<date>-<model>-holdout.md`.
 
 ---
 
