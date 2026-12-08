@@ -1,4 +1,4 @@
-# Decisions D1-D47
+# Decisions D1-D49
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -146,3 +146,12 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D47](../specs/001-hub-weather-risk/spec.md#d47). The held-out set may be rerun on the same
   commit to compare models; every run is kept.** Why: the first grok-4.7 run predates D44 and D45,
   and the main set favours grok-4.7.
+
+## Running it: environment and Docker
+
+- **[D48](../specs/001-hub-weather-risk/spec.md#d48). Whatever changes between environments is an
+  environment variable; the TOML keeps the method and is unchanged.** Why: a model or limit change
+  per environment should not change `config.version` and force a snapshot rebuild.
+- **[D49](../specs/001-hub-weather-risk/spec.md#d49). Invalid values and missing tokens stop the
+  server; a missing xAI key only disables the assistant.** Why: reviewers may not have a key, and
+  everything except `/v1/ask` works without one.

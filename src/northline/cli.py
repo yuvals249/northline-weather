@@ -6,17 +6,38 @@ import argparse
 import sys
 from pathlib import Path
 
-from northline.config import load_config
+from northline.config import Config, load_config
+from northline.env import EnvError, RuntimeEnv, api_key, apply_overrides, read_env
 
+# Code defaults, used when neither a flag nor a variable is set (D48).
 DEFAULT_CONFIG = Path("config")
 DEFAULT_SNAPSHOTS = Path("data/snapshots")
 DEFAULT_CACHE = Path("var/cache")
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8000
+
+
+def resolve(args: argparse.Namespace, env: RuntimeEnv) -> argparse.Namespace:
+    """Fill each unset flag from its variable, then from the code default: flag > variable > default."""
+    args.config = args.config or env.config or DEFAULT_CONFIG
+    args.snapshots = args.snapshots or env.snapshots or DEFAULT_SNAPSHOTS
+    if hasattr(args, "cache"):
+        args.cache = args.cache or env.cache_dir or DEFAULT_CACHE
+    if hasattr(args, "host"):
+        args.host = args.host or env.host or DEFAULT_HOST
+        args.port = args.port or env.port or DEFAULT_PORT
+    args.env = env
+    return args
+
+
+def _load(args: argparse.Namespace) -> Config:
+    return apply_overrides(load_config(args.config), args.env)
 
 
 def _cmd_refresh(args: argparse.Namespace) -> int:
     from northline.refresh.build import SourceFailed, build_snapshot, make_fetcher, print_summary
 
-    cfg = load_config(args.config)
+    cfg = _load(args)
     fetch = make_fetcher(None if args.no_cache else args.cache, use_cache=not args.no_cache)
     try:
         report = build_snapshot(cfg, args.snapshots, fetch)
@@ -122,7 +143,7 @@ def _cmd_rank(args: argparse.Namespace) -> int:
     from northline.engine.seasons import WindowError
     from northline.snapshot import current_snapshot, open_snapshot
 
-    cfg = load_config(args.config)
+    cfg = _load(args)
     snap_id = current_snapshot(args.snapshots)
     if snap_id is None:
         print(f"no data snapshot in {args.snapshots}; run 'northline refresh' first", file=sys.stderr)
@@ -141,13 +162,47 @@ def _cmd_rank(args: argparse.Namespace) -> int:
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:
-    import os
-
+    """Start the API after the startup checks (D49): no tokens stops it; no xAI key only disables
+    the assistant, so the structured endpoints, rankings and CSV still work."""
     import uvicorn
 
-    os.environ["NORTHLINE_CONFIG"] = str(args.config)
-    os.environ["NORTHLINE_SNAPSHOTS"] = str(args.snapshots)
-    uvicorn.run("northline.api.app:app_from_env", factory=True, host=args.host, port=args.port)
+    from northline.api.app import create_app
+
+    env: RuntimeEnv = args.env
+    if not env.tokens:
+        print(
+            "configuration error: NORTHLINE_TOKENS is not set; serve needs at least one user:token pair "
+            "(see .env.example)",
+            file=sys.stderr,
+        )
+        return 2
+    cfg = _load(args)
+    llm = cfg.settings.llm
+    try:
+        app = create_app(config_dir=args.config, snapshots_root=args.snapshots, env=env)
+    except (OSError, RuntimeError) as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    snap = app.state.snapshot
+    print(
+        f"northline serve: config {args.config} (version {cfg.version}); snapshots {args.snapshots}, "
+        f"serving {snap.snapshot_id} (data as of {snap.data_as_of}{', pinned' if app.state.snapshot_pinned else ''}); "
+        f"audit log {app.state.audit.directory}",
+        file=sys.stderr,
+    )
+    print(
+        f"northline serve: model {llm.model} at {llm.base_url}, timeout {llm.timeout_seconds:g} s; "
+        f"{cfg.settings.limits.max_questions_per_user_per_day} questions per user per day; "
+        f"{len(set(env.tokens.values()))} user(s) can sign in",
+        file=sys.stderr,
+    )
+    if llm.provider == "xai" and not api_key(llm.api_key_env):
+        print(
+            f"warning: {llm.api_key_env} is not set, so the assistant is disabled: POST /v1/ask answers that it "
+            "is unavailable. Rankings, figures, explanations, comparisons, damage, changes and the CSV export work.",
+            file=sys.stderr,
+        )
+    uvicorn.run(app, host=args.host, port=args.port)
     return 0
 
 
@@ -164,10 +219,13 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     from northline.assistant.providers.xai_responses import XAIResponsesProvider
     from northline.snapshot import current_snapshot, open_snapshot
 
-    cfg = load_config(args.config)
+    cfg = _load(args)
     llm = cfg.settings.llm.model_copy(update={"model": args.model}) if args.model else cfg.settings.llm
     if llm.provider != "xai":
         print(f"the live eval needs a real provider; [llm].provider is {llm.provider!r}", file=sys.stderr)
+        return 2
+    if not api_key(llm.api_key_env):
+        print(f"{llm.api_key_env} is not set; the live eval needs it (uv run --env-file .env ...)", file=sys.stderr)
         return 2
     sid = current_snapshot(args.snapshots)
     if sid is None:
@@ -206,12 +264,14 @@ def _cmd_eval(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="northline", description="Northline hub weather risk assistant")
-    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="configuration directory")
-    parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS, help="snapshots directory")
+    parser.add_argument("--config", type=Path, help="configuration directory (NORTHLINE_CONFIG; default config)")
+    parser.add_argument(
+        "--snapshots", type=Path, help="snapshots directory (NORTHLINE_SNAPSHOTS; default data/snapshots)"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("refresh", help="build a new data snapshot from NOAA (needs internet)")
-    p.add_argument("--cache", type=Path, default=DEFAULT_CACHE, help="download cache directory")
+    p.add_argument("--cache", type=Path, help="download cache directory (NORTHLINE_CACHE_DIR; default var/cache)")
     p.add_argument("--no-cache", action="store_true", help="download everything again")
     p.set_defaults(func=_cmd_refresh)
 
@@ -237,15 +297,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_eval)
 
     p = sub.add_parser("serve", help="run the API")
-    p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--host", help="address to listen on (NORTHLINE_HOST; default 127.0.0.1)")
+    p.add_argument("--port", type=int, help="port to listen on (NORTHLINE_PORT; default 8000)")
     p.set_defaults(func=_cmd_serve)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        env = read_env()
+    except EnvError as exc:  # names the variable, never its value
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    for name in env.unknown:
+        print(f"warning: unknown variable {name} ignored (see .env.example for the variables in use)", file=sys.stderr)
+    return args.func(resolve(args, env))
 
 
 if __name__ == "__main__":

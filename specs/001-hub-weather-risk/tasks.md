@@ -259,8 +259,22 @@ eval command reports pass or fail per case.
 - [X] T053 Run the quickstart.md validation end to end and the live eval for `grok-4.7` (default) and `grok-4.3`; record results in research.md R19 and, if the evidence supports it, propose (do not apply without Yuval's approval) changing the default model in `config/settings.toml`
   - Done 2026-12-08: quickstart 16 of 16 live checks plus the offline suite, the config-only test and an invalid-key run (quickstart's provider-failure row corrected: the question box says the assistant is unavailable, the structured endpoints keep working). Live, 35 cases x 3: grok-4.7 105/105 (`2026-12-08-grok-4.7-3.md`), grok-4.3 98/105 (`2026-12-08-grok-4.3.md`). (added by D47) Held-out on the same commit: 38/42 each. Proposal in R19: keep grok-4.7; no config change.
 - [ ] T054 Collect the AI session exports for the submission in `docs/ai-sessions/` with an index file (the cloud session export comes from Yuval)
-- [ ] T055 Optional, if time allows: container file and free-tier deployment notes in `docs/deploy.md`
+- [ ] T055 Optional, if time allows: container file and free-tier deployment notes in `docs/deploy.md` (changed by D50 and D51: the container file and Docker Compose are built in T059 and T060; the deployment is the third improvement)
 - [ ] T056 Open the pull request from `001-hub-weather-risk` to `main` with a full description (summary, how to run, test results, decisions, known limitations); merge with a merge commit (no squash) only after Yuval approves
+
+---
+
+## Phase 13: Improvement 1 - Configuration from the environment and Docker Compose
+
+Branch `002-config-docker`, created from `001-hub-weather-risk` after T053 and merged back after
+review. Decisions D48 to D51. T054 and T056 stay last, so they include this work.
+
+- [X] T057 Read every environment-specific setting through one module, `src/northline/env.py` (D48): the 13 variables, flag > variable > TOML or code default, `[llm]` and `[limits]` overrides that never change `config.version`; startup checks in `northline serve` and `eval --live` (D49); tests in `tests/unit/test_env.py`, and a clean environment for every test in `tests/conftest.py`
+- [ ] T058 Add `.env.example` (every variable, a short comment and a placeholder, no values) and let `.gitignore` keep it; offline checks in `tests/unit/test_packaging.py` that it matches the code's list
+- [ ] T059 Add the image: two-stage `Dockerfile` (uv, no dev dependencies, non-root, healthcheck on `/healthz`, one worker) and `.dockerignore` that keeps `.env`, data and the audit log out of the build (D50)
+- [ ] T060 Add `compose.yaml`: secrets through `env_file`, snapshots and config mounted read-only, the audit log on a named volume, the port published on 127.0.0.1 only (D51); offline checks of the Dockerfile and compose file
+- [ ] T061 Add the Docker smoke test `tests/docker/test_compose_smoke.py` (skipped by default, `uv run pytest -m docker`): build and start with a throwaway env file, check `/healthz`, sign-in, the disabled assistant, the audit volume, the non-root user and that the image has no `.env`; run it
+- [ ] T062 Update README.md (three-step Docker path for reviewers without an xAI key, the variables), quickstart.md, design.md (built and not built, architecture, storage) and CLAUDE.md
 
 ---
 

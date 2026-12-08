@@ -1,7 +1,10 @@
-"""Shared test fixtures: fixture config, fixture snapshot, API client, and a network block.
+"""Shared test fixtures: fixture config, fixture snapshot, API client, a network block and a
+clean environment.
 
 The network block (autouse) makes any connection to a non-local address fail loudly, so the
-offline suite proves the system answers with every external source unreachable (SC-003).
+offline suite proves the system answers with every external source unreachable (SC-003). The
+clean environment (autouse) removes every variable in `northline.env.VARIABLES` and any other
+NORTHLINE_* name, so a developer's shell or `--env-file` never changes a test (D48).
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from northline.config import load_config
+from northline.env import VARIABLES
 from northline.snapshot import open_snapshot
 from tests.fixtures.build_fixture import CONFIG_DIR, build_fixture
 
@@ -48,6 +52,14 @@ def _guarded_create_connection(address, *args, **kwargs):
 def block_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
     monkeypatch.setattr(socket, "create_connection", _guarded_create_connection)
+
+
+@pytest.fixture(autouse=True)
+def clean_environment(monkeypatch):
+    import os
+
+    for name in {v.name for v in VARIABLES} | {n for n in os.environ if n.startswith("NORTHLINE_")}:
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(scope="session")
