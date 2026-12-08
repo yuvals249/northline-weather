@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -818,6 +818,16 @@ is a configuration change only.
   short-label field in config would change `config.version`, and the committed snapshot must
   carry the current config version, so a display-only change would force a 33 MB snapshot
   rebuild. Made 2026-12-08 after the Phase 4 review.
+- **D23. Explanation arithmetic.** Decision: an explanation shows, per measure, the weight and
+  the scaled value exactly as the ranking shows them (4 decimals), and the contribution as their
+  product rounded to 4 decimals; the difference is the first hub's contribution minus the
+  second's. The sum of a hub's contributions can differ from its score in the last decimal,
+  and the method text says so. A hub outside the region view returns 404 with the hubs in that
+  view; a tie names the tie-break and, when snow days are in the view, both snow-day averages.
+  Reason: FR-010 asks that applying the stated rule to the shown figures reproduces the order,
+  so the shown numbers must be the ones a reader multiplies, even if this leaves a rounding
+  difference against the score, which is computed from unrounded values. Made 2026-12-08 while
+  implementing T034.
 
 ### Our assumptions (not asked)
 
