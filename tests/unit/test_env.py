@@ -84,6 +84,9 @@ def test_a_placeholder_left_from_env_example_stops_startup(var):
         ("NORTHLINE_HOST", "0.0.0.0 SECRETVALUE"),
         ("NORTHLINE_TOKENS", "SECRETVALUE-without-a-colon"),
         ("NORTHLINE_TOKENS", "user:"),
+        ("NORTHLINE_TOKENS", "user:t\u00f6k-SECRETVALUE"),
+        ("NORTHLINE_TOKENS", "user:\u05d8\u05d5\u05e7\u05df-SECRETVALUE"),
+        ("NORTHLINE_TOKENS", "user:has SECRETVALUE space"),
     ],
 )
 def test_an_invalid_value_names_the_variable_never_the_value(name, value):

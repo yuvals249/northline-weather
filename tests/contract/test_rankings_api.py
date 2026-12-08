@@ -3,6 +3,8 @@
 import csv
 import io
 
+import pytest
+
 from northline.api.csv_export import COLUMNS
 from tests.fixtures.build_fixture import EXPECTED
 
@@ -69,6 +71,19 @@ def test_sign_in_required(api_client):
     assert api_client.get("/v1/rankings/winter").status_code == 401
     assert api_client.get("/v1/rankings/winter", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert api_client.get("/v1/meta").status_code == 401
+
+
+@pytest.mark.parametrize("token", [b"caf\xe9", b"token-one\xa0", "caf\u00e9".encode()])
+def test_a_non_ascii_token_gets_the_json_401_never_a_500(api_client, token):
+    """T063: hmac.compare_digest raised on non-ASCII text, so such a header got a plain-text 500,
+    which the demo page read as "server could not be reached"."""
+    for path in ("/v1/meta", "/v1/rankings/winter.csv"):
+        resp = api_client.get(path, headers={"Authorization": b"Bearer " + token})
+        assert resp.status_code == 401
+        assert resp.headers["content-type"] == "application/json"
+        assert resp.json() == {"error": "sign in with a valid bearer token"}
+    resp = api_client.post("/v1/ask", json={"question": "x"}, headers={"Authorization": b"Bearer " + token})
+    assert resp.status_code == 401 and resp.json()["error"] == "sign in with a valid bearer token"
 
 
 def test_unknown_region_and_group_list_valid_values(api_client):

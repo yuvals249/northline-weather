@@ -80,7 +80,8 @@ cold about 30 minutes. There is no linter configured.
   variable, never its value. `serve` stops without `NORTHLINE_TOKENS` but only warns without the
   xAI key. `tests/conftest.py` clears every variable for each test.
 - **API** (`src/northline/api/app.py`, `create_app(config_dir, snapshots_root, env=...)`):
-  FastAPI with bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses
+  FastAPI with bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"; visible ASCII
+  only, D52), compared as bytes so any header gets the JSON 401, never a 500. Responses
   contain no timestamps, so the same request returns byte-identical JSON.
 - **Docker** (`Dockerfile`, `compose.yaml`, `.dockerignore`, D50, D51): one non-root uvicorn
   process (state is in memory); snapshots and config mounted read-only, audit log on the named
@@ -123,7 +124,12 @@ cold about 30 minutes. There is no linter configured.
 - **Audit** (`src/northline/audit.py`): one JSON line per question in `var/audit/YYYY-MM-DD.jsonl`
   (`NORTHLINE_AUDIT_DIR` overrides the folder); no tokens or keys.
 - **UI and CSV**: `src/northline/web/` (`index.html` and `app.js`, pure render functions tested in
-  Node by `tests/contract/test_ui.py`; it calls only `/v1/ask` and the CSV endpoint) and
+  Node by `tests/contract/test_ui.py`; it calls `/v1/meta` to check the token, `/v1/ask` and the CSV endpoint; sign-in and
+  every request goes through `createSession` in `app.js`, D52: a sign-in bar instead of a prompt;
+  a token is checked with `GET /v1/meta` at sign-in and on load, and "Signed in." only after a
+  200; visible-ASCII tokens only; a 401 clears the token; each message appears once, sign-in
+  problems in the bar (`messagePlace`); only a failed connection says the server could not be
+  reached; `index.html` only wires the page) and
   `src/northline/api/csv_export.py` (`GET /v1/rankings/{group}.csv`, one row per hub and measure).
 - **Meta** (`src/northline/engine/meta.py`): `build_meta()` serves both `/v1/meta` and the
   `list_hubs_and_regions` tool, so the two cannot drift apart.
@@ -171,7 +177,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D51 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D52 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

@@ -30,11 +30,27 @@ def test_page_is_served_and_uses_only_the_public_api(api_client):
     assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
     html = page.text
     assert '<script src="/app.js"></script>' in html
-    assert "/v1/ask" in html and "sessionStorage" in html and "conversation_id" in html  # token asked once
-    assert set(re.findall(r'fetch\("(/[^"]*)"', html)) <= {"/v1/ask"}
+    assert "sessionStorage" in html and "conversation_id" in html
     js = api_client.get("/app.js")
-    assert js.status_code == 200 and "renderAnswer" in js.text
+    assert js.status_code == 200 and "renderAnswer" in js.text and "createSession" in js.text
+    # D52: every request goes through the session in app.js: /v1/meta to check a token, /v1/ask,
+    # and CSV URLs from csvUrl
+    assert "fetch(" not in html
+    assert set(re.findall(r'(?:send\(t, |authorized\()"(/[^"]*)"', js.text)) == {"/v1/ask", "/v1/meta"}
+    assert "authorized(url" in js.text and "/v1/rankings/" in js.text
     assert "\u2013" not in html + js.text and "\u2014" not in html + js.text
+
+
+def test_page_has_a_sign_in_bar_shown_on_load_and_no_prompt(api_client):
+    """D52: the token is entered in a sign-in bar, never window.prompt; the bar is drawn on load."""
+    html = api_client.get("/").text
+    js = api_client.get("/app.js").text
+    assert "prompt(" not in html + js
+    for element in ('id="signin"', 'id="token" type="password"', 'id="signin-button"', 'id="retry"', 'id="change-token"', 'id="signin-message"'):
+        assert element in html
+    assert html.index('id="signin"') < html.index('id="ask"')  # above the question box
+    assert "runCheck(session.check());\n})();" in html  # the stored token is checked on load
+    assert "Northline.messagePlace(r.kind)" in html and "entry.remove()" in html
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -207,3 +223,267 @@ def test_refusal_evidence_and_scope_check_are_shown(make_ask_client):
     answer = client.post("/v1/ask", json={"question": "Tell me about Golf"}, headers=T1).json()
     html = render(answer)
     assert "investment verdict or a forecast" in html and "sound investment" not in html
+
+
+# ---------------------------------------------------------------- sign-in and requests (D52)
+
+SESSION_JS = r"""
+const ui = require(APP);
+const store = new Map(SEED);
+const storage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+};
+const queue = RESPONSES;
+const sent = [];
+function fakeFetch(url, init) {
+  sent.push({ url: url, method: init.method, authorization: init.headers.Authorization });
+  const r = queue.shift();
+  if (!r) return Promise.reject(new Error("unexpected request to " + url));
+  if (r.reject) return Promise.reject(new TypeError("Failed to fetch"));
+  return Promise.resolve(new Response(r.body, { status: r.status, headers: r.headers }));
+}
+const session = ui.createSession({ fetch: fakeFetch, storage: storage });
+(async () => {
+  const out = [];
+  for (const step of STEPS) {
+    let result;
+    if (step.op === "state") result = session.state();
+    if (step.op === "check") result = await session.check();
+    if (step.op === "signIn") result = await session.signIn(step.token);
+    if (step.op === "ask") {
+      result = await session.ask(step.question, null);
+      if (result.body) result = { kind: result.kind, conversation_id: result.body.conversation_id, html: ui.renderAnswer(result.body) };
+    }
+    if (step.op === "csv") {
+      result = await session.csv(step.url);
+      if (result.blob) result = { kind: result.kind, name: result.name, text: await result.blob.text() };
+    }
+    const state = session.state();
+    out.push({
+      op: step.op, result: result, stored: storage.getItem("northline-token"), sent: sent.length,
+      state: state, bar: ui.barView(state, false).status,
+      place: result && result.kind ? ui.messagePlace(result.kind) : null,
+    });
+  }
+  process.stdout.write(JSON.stringify({ steps: out, sent: sent, messages: ui.MESSAGES, left: queue.length }));
+})();
+"""
+
+
+def run_session(steps, responses, seed=None) -> dict:
+    """Run app.js's createSession in Node with a fake fetch that replays `responses` in order."""
+    script = (
+        SESSION_JS.replace("APP", json.dumps(str(APP_JS)))
+        .replace("SEED", json.dumps(list((seed or {}).items())))
+        .replace("RESPONSES", json.dumps(responses))
+        .replace("STEPS", json.dumps(steps))
+    )
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+def node_eval(expression: str):
+    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(JSON.stringify({expression}));"
+    return json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+
+
+def recorded(resp) -> dict:
+    """A real server response, as the fake fetch replays it."""
+    keep = ("content-type", "content-disposition")
+    return {"status": resp.status_code, "headers": {k: v for k, v in resp.headers.items() if k in keep}, "body": resp.text}
+
+
+QUESTION = "Which hubs are worst in winter?"
+WRONG = {"Authorization": "Bearer wrong-token"}
+REJECT = {"reject": True}
+SIGNED_IN = "Signed in."
+
+
+@pytest.fixture
+def ask_client(make_ask_client):
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    return client
+
+
+@pytest.fixture
+def meta(api_client):
+    """The real GET /v1/meta answers: 401 for a wrong token, 200 for a right one."""
+    wrong, right = api_client.get("/v1/meta", headers=WRONG), api_client.get("/v1/meta", headers=T1)
+    assert wrong.status_code == 401 and right.status_code == 200
+    return {"401": recorded(wrong), "200": recorded(right)}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_the_bar_says_signed_in_only_for_an_accepted_token():
+    views = node_eval(
+        '["signed-in", "unchecked", "signed-out"].map((s) => [ui.barView(s, false), ui.barView(s, true)])'
+    )
+    (signed_in, checking1), (unchecked, checking2), (signed_out, checking3) = views
+    assert signed_in == {"status": SIGNED_IN, "field": False, "signIn": False, "change": True, "retry": False}
+    assert unchecked == {"status": "Not signed in.", "field": True, "signIn": True, "change": False, "retry": True}
+    assert signed_out == {"status": "Not signed in.", "field": True, "signIn": True, "change": False, "retry": False}
+    assert {v["status"] for v in (checking1, checking2, checking3)} == {"Checking..."}
+    places = node_eval('["unauthorized", "signin", "error", "network", "ok"].map(ui.messagePlace)')
+    assert places == ["bar", "bar", "log", "log", "log"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_sign_in_checks_the_token_with_the_server_first(meta):
+    """The browser-check bug: a wrong token showed "Signed in." until the first question."""
+    run = run_session(
+        [
+            {"op": "check"},  # page load, nothing stored
+            {"op": "signIn", "token": "wrong-token"},
+            {"op": "signIn", "token": "  token-one  "},
+        ],
+        [meta["401"], meta["200"]],
+    )
+    on_load, wrong, right = run["steps"]
+    assert on_load["result"] == {"kind": "signin", "message": None} and on_load["sent"] == 0
+    assert on_load["state"] == "signed-out" and on_load["bar"] == "Not signed in."
+    assert wrong["result"] == {"kind": "unauthorized", "status": 401, "message": "Invalid sign-in token. Please enter it again."}
+    assert wrong["stored"] is None and wrong["state"] == "signed-out" and wrong["bar"] != SIGNED_IN
+    assert right["result"] == {"kind": "ok", "status": 200}
+    assert right["stored"] == "token-one" and right["state"] == "signed-in" and right["bar"] == SIGNED_IN
+    assert run["sent"] == [
+        {"url": "/v1/meta", "method": "GET", "authorization": "Bearer wrong-token"},
+        {"url": "/v1/meta", "method": "GET", "authorization": "Bearer token-one"},
+    ]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_network_failure_at_sign_in_never_stores_the_token(meta):
+    run = run_session([{"op": "signIn", "token": "token-one"}, {"op": "signIn", "token": "token-one"}], [REJECT, meta["200"]])
+    failed, retried = run["steps"]
+    assert failed["result"] == {"kind": "network", "message": "The server could not be reached. Try signing in again."}
+    assert failed["stored"] is None and failed["state"] == "signed-out" and failed["bar"] != SIGNED_IN
+    assert retried["result"]["kind"] == "ok" and retried["bar"] == SIGNED_IN
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_stored_token_is_checked_on_load(meta):
+    """A token stored by an earlier page or before the server's tokens changed is never shown as
+    signed in until the server accepts it again."""
+    stale = run_session([{"op": "state"}, {"op": "check"}], [meta["401"]], seed={"northline-token": "stale-token"})
+    before, after = stale["steps"]
+    assert before["state"] == "unchecked" and before["bar"] != SIGNED_IN
+    assert after["result"]["kind"] == "unauthorized" and after["result"]["message"] == stale["messages"]["invalidToken"]
+    assert after["stored"] is None and after["state"] == "signed-out" and after["place"] == "bar"
+    assert stale["sent"] == [{"url": "/v1/meta", "method": "GET", "authorization": "Bearer stale-token"}]
+
+    good = run_session([{"op": "check"}], [meta["200"]], seed={"northline-token": "token-one"})
+    assert good["steps"][0]["state"] == "signed-in" and good["steps"][0]["bar"] == SIGNED_IN
+
+    # server down on load: the token is kept but not signed in; Retry checks again
+    down = run_session(
+        [{"op": "check"}, {"op": "ask", "question": QUESTION}, {"op": "check"}],
+        [REJECT, meta["200"]],
+        seed={"northline-token": "token-one"},
+    )
+    failed, ask, retry = down["steps"]
+    assert failed["result"] == {"kind": "network", "message": down["messages"]["signinNetwork"]}
+    assert failed["stored"] == "token-one" and failed["state"] == "unchecked" and failed["bar"] == "Not signed in."
+    assert ask["result"]["kind"] == "signin" and ask["sent"] == 1  # nothing sent before an accepted check
+    assert retry["state"] == "signed-in" and retry["bar"] == SIGNED_IN
+
+    # a stored token that breaks the rule is dropped without a request
+    bad = run_session([{"op": "check"}], [], seed={"northline-token": "caf\u00e9"})
+    assert bad["steps"][0]["stored"] is None and bad["sent"] == []
+    assert bad["steps"][0]["result"]["message"] == bad["messages"]["badCharacters"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_ask_after_the_token_stops_working_then_signing_in_again(ask_client, meta):
+    """A 401 on Ask (the server's tokens changed after sign-in) clears the token; its message
+    goes to the sign-in bar only. The 401 and the answer are the real server's responses."""
+    unauthorized = ask_client.post("/v1/ask", json={"question": QUESTION}, headers=WRONG)
+    answer = ask_client.post("/v1/ask", json={"question": QUESTION}, headers=T1)
+    assert unauthorized.status_code == 401 and answer.status_code == 200
+    run = run_session(
+        [
+            {"op": "check"},
+            {"op": "ask", "question": QUESTION},
+            {"op": "ask", "question": QUESTION},
+            {"op": "signIn", "token": "token-one"},
+            {"op": "ask", "question": QUESTION},
+        ],
+        [meta["200"], recorded(unauthorized), meta["200"], recorded(answer)],
+        seed={"northline-token": "revoked-token"},
+    )
+    loaded, rejected, unsent, signed_in, right = run["steps"]
+    assert loaded["state"] == "signed-in"
+    assert rejected["result"] == {"kind": "unauthorized", "status": 401, "message": run["messages"]["invalidToken"]}
+    assert rejected["place"] == "bar" and rejected["stored"] is None and rejected["bar"] != SIGNED_IN
+    assert unsent["result"]["kind"] == "signin" and unsent["place"] == "bar" and unsent["sent"] == 2
+    assert signed_in["state"] == "signed-in"
+    assert right["result"]["kind"] == "ok" and right["result"]["conversation_id"] == answer.json()["conversation_id"]
+    assert "Alpha ranks first." in right["result"]["html"]
+    assert [(s["url"], s["authorization"]) for s in run["sent"]] == [
+        ("/v1/meta", "Bearer revoked-token"),
+        ("/v1/ask", "Bearer revoked-token"),
+        ("/v1/meta", "Bearer token-one"),
+        ("/v1/ask", "Bearer token-one"),
+    ]
+    assert run["left"] == 0
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_csv_after_the_token_stops_working_then_signing_in_again(api_client, meta):
+    url = "/v1/rankings/winter.csv?region=midwest"
+    unauthorized = api_client.get(url, headers=WRONG)
+    csv_resp = api_client.get(url, headers=T1)
+    assert unauthorized.status_code == 401 and csv_resp.status_code == 200
+    run = run_session(
+        [{"op": "check"}, {"op": "csv", "url": url}, {"op": "signIn", "token": "token-one"}, {"op": "csv", "url": url}],
+        [meta["200"], recorded(unauthorized), meta["200"], recorded(csv_resp)],
+        seed={"northline-token": "revoked-token"},
+    )
+    _, rejected, _, right = run["steps"]
+    assert rejected["result"]["kind"] == "unauthorized" and rejected["place"] == "bar" and rejected["stored"] is None
+    assert right["result"]["kind"] == "ok" and right["result"]["text"] == csv_resp.text
+    assert right["result"]["name"].endswith(".csv")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_token_that_is_not_visible_ascii_is_never_sent():
+    """A Hebrew-layout token made fetch throw before sending (shown as a network error) and an
+    accented one got a 500; both stayed stored. Now neither is stored or sent."""
+    steps = [{"op": "signIn", "token": t} for t in ("\u05d8\u05d5\u05e7\u05df", "caf\u00e9", "demo\u2011token", "has space", "")]
+    steps += [{"op": "ask", "question": QUESTION}, {"op": "csv", "url": "/v1/rankings/winter.csv"}]
+    run = run_session(steps, [])
+    msgs = run["messages"]
+    assert [s["result"]["message"] for s in run["steps"][:4]] == [msgs["badCharacters"]] * 4
+    assert run["steps"][4]["result"]["message"] == msgs["signin"]
+    assert all(s["result"]["kind"] == "signin" and s["stored"] is None and s["bar"] != SIGNED_IN for s in run["steps"])
+    assert run["sent"] == []
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_each_failure_gets_its_own_message_under_the_question_and_keeps_the_token(ask_client, meta):
+    """Only a failed connection says the server could not be reached; other errors show the
+    server's message, or the HTTP status when the body is not JSON."""
+    empty = ask_client.post("/v1/ask", json={"question": ""}, headers=T1)  # a real 400
+    assert empty.status_code == 400 and empty.json()["error"]
+    plain_500 = {"status": 500, "headers": {"content-type": "text/plain; charset=utf-8"}, "body": "Internal Server Error"}
+    not_json = {"status": 200, "headers": {"content-type": "application/json"}, "body": "<html>proxy page</html>"}
+    run = run_session(
+        [{"op": "signIn", "token": "token-one"}]
+        + [{"op": "ask", "question": QUESTION}] * 4
+        + [{"op": "csv", "url": "/v1/rankings/winter.csv"}] * 2,
+        [meta["200"], recorded(empty), plain_500, REJECT, not_json, plain_500, REJECT],
+    )
+    msgs = run["messages"]
+    results = [s["result"] for s in run["steps"][1:]]
+    assert results == [
+        {"kind": "error", "status": 400, "message": empty.json()["error"]},
+        {"kind": "error", "status": 500, "message": "The server returned an error (HTTP 500)."},
+        {"kind": "network", "message": "The server could not be reached."},
+        {"kind": "error", "status": 200, "message": msgs["unreadable"]},
+        {"kind": "error", "status": 500, "message": "The server returned an error (HTTP 500)."},
+        {"kind": "network", "message": "The server could not be reached."},
+    ]
+    assert {s["place"] for s in run["steps"][1:]} == {"log"}
+    assert all(s["stored"] == "token-one" and s["bar"] == SIGNED_IN for s in run["steps"])  # only a 401 clears it

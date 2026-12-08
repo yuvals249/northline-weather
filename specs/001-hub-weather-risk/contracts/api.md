@@ -59,7 +59,7 @@ windows. A missing or unknown token gives `401`.
 | Method and path | Auth | Purpose |
 |-----------------|------|---------|
 | `GET /healthz` | none | liveness, current snapshot ID, `data_as_of`, config version |
-| `GET /` and `GET /app.js` | none | demo UI (static page and its script; it calls `/v1/ask` and the CSV export with the user's token) |
+| `GET /` and `GET /app.js` | none | demo UI (static page and its script; it calls `/v1/meta` to check the user's token at sign-in and on load (D52), then `/v1/ask` and the CSV export with it) |
 
 Data refresh is not an HTTP endpoint: it runs from the CLI (`northline refresh`) by an operator,
 so no API caller can trigger network access to NOAA.

@@ -424,7 +424,164 @@
     return html;
   }
 
-  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  // ---- Sign-in and requests (D52) -------------------------------------------------------
+  // `createSession({ fetch, storage })` holds the token (in sessionStorage on the page) and
+  // sends the page's requests: GET /v1/meta to check a token, /v1/ask and the CSV export. A
+  // token counts as signed in only after the server accepted it in this page view: at sign-in,
+  // or when the page loads with a stored token. Every request outcome is one of:
+  //   ok           the response, ready to use
+  //   signin       no accepted token: nothing was sent, the sign-in bar should open
+  //   unauthorized a 401: the stored token was cleared, the sign-in bar should open
+  //   error        any other non-200 status, with the server's message when it sent one
+  //   network      the request or its response failed in transit
+  // Only `network` says the server could not be reached.
+
+  var TOKEN_KEY = "northline-token";
+  var MESSAGES = {
+    signin: "Sign in with your token first.",
+    invalidToken: "Invalid sign-in token. Please enter it again.",
+    badCharacters: "The token can contain only English letters, digits and symbols, with no spaces. Check your keyboard layout.",
+    network: "The server could not be reached.",
+    signinNetwork: "The server could not be reached. Try signing in again.",
+    unreadable: "The server returned an answer that could not be read.",
+  };
+
+  // Visible ASCII only: the same rule as NORTHLINE_TOKENS at startup. A character above U+00FF
+  // makes fetch throw before sending, and anything else non-ASCII cannot match a token anyway.
+  function tokenProblem(token) {
+    if (!token) return MESSAGES.signin;
+    return /^[\x21-\x7e]+$/.test(token) ? null : MESSAGES.badCharacters;
+  }
+
+  function errorOutcome(status, contentType, text) {
+    if (status === 401) return { kind: "unauthorized", status: status, message: MESSAGES.invalidToken };
+    var body = null;
+    if ((contentType || "").indexOf("application/json") === 0) {
+      try { body = JSON.parse(text); } catch (e) { body = null; }
+    }
+    var message = body && typeof body.error === "string" && body.error
+      ? body.error
+      : "The server returned an error (HTTP " + status + ").";
+    return { kind: "error", status: status, message: message };
+  }
+
+  // Where the page shows an Ask or CSV outcome's message, exactly once: sign-in problems in the
+  // sign-in bar, everything else under the question.
+  function messagePlace(kind) {
+    return kind === "unauthorized" || kind === "signin" ? "bar" : "log";
+  }
+
+  // The sign-in bar for a session state ("signed-in", "unchecked": a stored token the server
+  // has not accepted yet, "signed-out"), or while a check runs. "Signed in." only when accepted.
+  function barView(state, checking) {
+    if (checking) return { status: "Checking...", field: false, signIn: false, change: false, retry: false };
+    if (state === "signed-in") return { status: "Signed in.", field: false, signIn: false, change: true, retry: false };
+    return { status: "Not signed in.", field: true, signIn: true, change: false, retry: state === "unchecked" };
+  }
+
+  function createSession(deps) {
+    var accepted = false;  // the stored token was accepted by the server in this page view
+    function token() { return deps.storage.getItem(TOKEN_KEY); }
+    function signOut() {
+      accepted = false;
+      deps.storage.removeItem(TOKEN_KEY);
+    }
+    function network() { return { kind: "network", message: MESSAGES.network }; }
+
+    // Send with token `t`; a 401 clears the stored token only when `t` is the stored one.
+    // `read(resp)` turns a 200 response into its outcome.
+    function send(t, url, init, read) {
+      var headers = Object.assign({}, init.headers || {}, { Authorization: "Bearer " + t });
+      return deps.fetch(url, Object.assign({}, init, { headers: headers })).then(function (resp) {
+        if (resp.status !== 200) {
+          return resp.text().then(function (text) {
+            var out = errorOutcome(resp.status, resp.headers.get("Content-Type"), text);
+            if (out.kind === "unauthorized" && t === token()) signOut();
+            return out;
+          }, network);
+        }
+        return read(resp).then(null, network);
+      }, network);
+    }
+
+    function readOk(resp) {
+      return resp.text().then(function () { return { kind: "ok", status: 200 }; });
+    }
+
+    // A request that needs an accepted token.
+    function authorized(url, init, read) {
+      if (!accepted) return Promise.resolve({ kind: "signin", message: MESSAGES.signin });
+      return send(token(), url, init, read);
+    }
+
+    // Check a token with GET /v1/meta (read-only, not audited, not counted in the daily limit).
+    function verify(t) {
+      return send(t, "/v1/meta", { method: "GET" }, readOk).then(function (r) {
+        if (r.kind === "network") return { kind: "network", message: MESSAGES.signinNetwork };
+        return r;
+      });
+    }
+
+    return {
+      state: function () {
+        if (accepted) return "signed-in";
+        return token() && !tokenProblem(token()) ? "unchecked" : "signed-out";
+      },
+      // On page load and on Retry: check the stored token. A 401 clears it; a network failure
+      // or another error keeps it unchecked, never signed in.
+      check: function () {
+        var t = token();
+        var problem = tokenProblem(t);
+        if (problem) {
+          if (t) signOut();  // a stored token that breaks the rule is never sent
+          return Promise.resolve({ kind: "signin", message: t ? problem : null });
+        }
+        return verify(t).then(function (r) {
+          accepted = r.kind === "ok";
+          return r;
+        });
+      },
+      // Store the token only after the server accepted it.
+      signIn: function (raw) {
+        var t = (raw || "").trim();
+        var problem = tokenProblem(t);
+        if (problem) return Promise.resolve({ kind: "signin", message: problem });
+        return verify(t).then(function (r) {
+          if (r.kind === "ok") {
+            deps.storage.setItem(TOKEN_KEY, t);
+            accepted = true;
+          }
+          return r;
+        });
+      },
+      signOut: signOut,
+      ask: function (question, conversationId) {
+        return authorized("/v1/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: question, conversation_id: conversationId }),
+        }, function (resp) {
+          return resp.text().then(function (text) {
+            try {
+              return { kind: "ok", status: 200, body: JSON.parse(text) };
+            } catch (e) {
+              return { kind: "error", status: 200, message: MESSAGES.unreadable };
+            }
+          });
+        });
+      },
+      csv: function (url) {
+        return authorized(url, { method: "GET" }, function (resp) {
+          var name = (resp.headers.get("Content-Disposition") || "").split("filename=")[1] || "ranking.csv";
+          return resp.blob().then(function (blob) {
+            return { kind: "ok", status: 200, blob: blob, name: name.replace(/"/g, "") };
+          });
+        });
+      },
+    };
+  }
+
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);
