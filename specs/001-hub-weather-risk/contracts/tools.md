@@ -15,11 +15,13 @@ result listing valid values. There are no tools that write data, fetch URLs or r
 | `compare_hubs` | `hub_ids` (2+), `hazards`, `window?` | figures per hub and hazard | `GET /v1/compare` |
 | `explain_ranking` | `hub_id`, `other_hub_id?`, ranking parameters | `Explanation` | `GET /v1/explain` |
 | `get_changes` | `hub_id?` | `ChangeReport` or "no earlier snapshot" | `GET /v1/changes` |
+| `decline` | `reason` (`off_topic` / `investment` / `forecast` / `manipulation`), `offer_evidence?` (hub IDs) | fixed refusal text for the reason; sets `refused` on the answer | none (records the refusal) |
 
 ## Rules enforced by code, not by the prompt
 
-- The first request of a turn uses `tool_choice: "auto"`; an in-scope question or follow-up that
-  produced no tool call is re-asked once with `tool_choice: "required"`.
+- The first request of a turn uses `tool_choice: "auto"`; a turn that produced no tool call is
+  re-asked once with `tool_choice: "required"`, where `decline` is a valid choice, so refusals are
+  recorded by code (`refused`, `refusal_reason`) rather than inferred from the wording.
 - For a follow-up, code compares the new tool input with the previous query and shows the changed
   parameters; a narrative that claims a change the tool input does not contain fails the
   follow-up check and is replaced by the template.
