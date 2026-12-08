@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image: D50.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1255,6 +1255,32 @@ is a configuration change only.
   regular Debian security support in June 2026 and is now on Debian LTS; moving to Debian 13
   (trixie) is a one-line change, proposed to Yuval and not applied. Made 2026-12-09 (Yuval) in
   T059.
+- <a id="d51"></a>**D51. Docker Compose runs the image with secrets from an env file, the data and
+  config mounted read-only, the audit log on a named volume, and the port on this machine only.**
+  Decision: `compose.yaml` has one service, `app`, built from the `Dockerfile` (D50).
+  - Secrets and settings come from `env_file` (`.env`, or the file named by
+    `NORTHLINE_ENV_FILE`, which the smoke test uses for a throwaway file). The compose file
+    names no secret, so nothing secret is interpolated or printed by it.
+  - Its `environment:` block fixes the listening address (`0.0.0.0`), port 8000 and the
+    container paths. It takes precedence over `env_file`, so the path and host values in `.env`
+    apply only to local `uv run`.
+  - The port is published as `127.0.0.1:${NORTHLINE_PORT:-8000}:8000`, so the service is not
+    exposed to the network by default.
+  - `./config` and `./data/snapshots` are bind-mounted read-only. A snapshot published by a
+    `refresh` on the host is picked up without a restart, as before (FR-036). The audit log is
+    the named volume `audit`, which survives `docker compose down` and belongs to the image's
+    non-root user.
+  - The root filesystem is read-only (with `/tmp` in memory), `no-new-privileges` is set and
+    every Linux capability is dropped. `refresh` stays a host command.
+
+  Reason: data, config and secrets change independently of the code, so none is in the image;
+  a host bind mount for the audit log fails on Linux when the host folder's owner differs from
+  uid 10001, which a named volume avoids; localhost-only publishing is the safe default for a
+  demo with token sign-in. Known limitations: `env_file` values are visible to anyone who can run
+  `docker inspect` on the machine (Compose `secrets:` files avoid that, but would need the app to
+  read `*_FILE` variables); bind mounts need the repository checked out, which the hosted
+  deployment will revisit. Alternatives: the snapshot baked into the image; a bind-mounted audit
+  folder; publishing on every interface. Made 2026-12-09 (Yuval) in T060.
 
 ### Our assumptions (not asked)
 

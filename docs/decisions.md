@@ -1,4 +1,4 @@
-# Decisions D1-D50
+# Decisions D1-D51
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -158,3 +158,7 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D50](../specs/001-hub-weather-risk/spec.md#d50). The image holds the code and locked
   dependencies only, runs as a non-root user, and runs one server process.** Why: conversations
   and daily limits are in memory, and data, config and secrets stay outside the image.
+- **[D51](../specs/001-hub-weather-risk/spec.md#d51). Docker Compose takes secrets from an env
+  file, mounts the data and config read-only, keeps the audit log on a named volume and publishes
+  on 127.0.0.1 only.** Why: data, config and secrets change without the code, and a demo with
+  token sign-in should not be exposed by default.

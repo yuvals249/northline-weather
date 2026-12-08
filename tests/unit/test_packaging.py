@@ -79,3 +79,32 @@ def test_the_image_runs_as_a_non_root_user_with_a_healthcheck_on_healthz():
     assert "HEALTHCHECK" in text and "/healthz" in text
     assert 'CMD ["northline", "serve"]' in text
     assert "--no-dev" in text and "--frozen" in text
+
+
+# -------------------------------------------------------------------- compose (D51)
+
+COMPOSE = ROOT / "compose.yaml"
+
+
+def test_compose_takes_secrets_from_an_env_file_and_never_interpolates_them():
+    text = COMPOSE.read_text()
+    assert "path: ${NORTHLINE_ENV_FILE:-.env}" in text and "required: true" in text
+    for v in VARIABLES:
+        if v.secret:
+            assert "${" + v.name not in text and f"{v.name}:" not in text, f"{v.name} must come only from env_file"
+
+
+def test_compose_publishes_on_localhost_only_and_mounts_data_read_only():
+    text = COMPOSE.read_text()
+    ports = re.findall(r'^\s+- "([^"]+)"', text, flags=re.M)
+    assert ports and all(p.startswith("127.0.0.1:") for p in ports)
+    assert "- ./config:/app/config:ro" in text
+    assert "- ./data/snapshots:/app/data/snapshots:ro" in text
+    assert "- audit:/app/var/audit" in text and re.search(r"^volumes:\n  audit:", text, flags=re.M)
+
+
+def test_compose_sets_the_container_paths_to_where_it_mounts_them():
+    text = COMPOSE.read_text()
+    assert "NORTHLINE_HOST: 0.0.0.0" in text
+    assert "NORTHLINE_CONFIG: /app/config" in text and "NORTHLINE_SNAPSHOTS: /app/data/snapshots" in text
+    assert "NORTHLINE_AUDIT_DIR: /app/var/audit" in text
