@@ -1,8 +1,10 @@
-"""FastAPI service: structured endpoints over the engine (contracts/api.md, Principle VIII).
+"""FastAPI service: structured endpoints over the engine and `POST /v1/ask` (contracts/api.md,
+Principle VIII).
 
-Config and the current snapshot are loaded read-only at startup. Every response with figures
-carries snapshot_id, data_as_of and config_version, and contains no timestamps, so the same
-request against the same snapshot and config returns byte-identical JSON (SC-001).
+Config and the current snapshot are loaded read-only at startup. Structured responses carry
+snapshot_id, data_as_of and config_version and contain no timestamps, so the same request
+against the same snapshot and config returns byte-identical JSON (SC-001). The only write is the
+audit log.
 """
 
 from __future__ import annotations
@@ -12,15 +14,24 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 
 from northline.api.auth import current_user, load_tokens
 from northline.api.models import Health
-from northline.engine.meta import Meta, build_meta
+from northline.assistant.guard import DailyLimiter, LimitReached, QuestionError, check_question
+from northline.assistant.loop import Answer, ConversationStore, UnknownConversation, timed_ask
+from northline.assistant.providers.base import LLMProvider, get_provider
+from northline.audit import AuditLog
 from northline.config import Config, load_config
 from northline.engine import seasons as seasons_mod
+from northline.engine.meta import Meta, build_meta
 from northline.engine.ranking import AVAILABLE_GROUPS, RankingResult, UnknownGroup, UnknownHazard, UnknownRegion, rank
 from northline.snapshot import Snapshot, current_snapshot, open_snapshot
 
+class AskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = ""
+    conversation_id: str | None = None
 
 
 def _not_found(error: str, valid: list[str]) -> HTTPException:
@@ -31,6 +42,8 @@ def create_app(
     config_dir: str | Path = "config",
     snapshots_root: str | Path = "data/snapshots",
     snapshot_id: str | None = None,
+    provider: LLMProvider | None = None,
+    audit_dir: str | Path | None = None,
 ) -> FastAPI:
     cfg = load_config(config_dir)
     snapshot_id = snapshot_id or os.environ.get("NORTHLINE_SNAPSHOT") or current_snapshot(snapshots_root)
@@ -46,12 +59,21 @@ def create_app(
     app.state.config = cfg
     app.state.snapshot = snap
     app.state.tokens = load_tokens()
+    app.state.provider = provider  # created from config on first use when not given (tests pass one)
+    app.state.conversations = ConversationStore()
+    app.state.limiter = DailyLimiter(cfg.settings.limits.max_questions_per_user_per_day)
+    app.state.audit = AuditLog(audit_dir or os.environ.get("NORTHLINE_AUDIT_DIR", "var/audit"))
 
     def get_cfg(request: Request) -> Config:
         return request.app.state.config
 
     def get_snap(request: Request) -> Snapshot:
         return request.app.state.snapshot
+
+    def get_llm(request: Request) -> LLMProvider:
+        if request.app.state.provider is None:
+            request.app.state.provider = get_provider(request.app.state.config)
+        return request.app.state.provider
 
     @app.exception_handler(HTTPException)
     async def _http_error(request: Request, exc: HTTPException):  # flat JSON errors, as in the contract
@@ -68,17 +90,7 @@ def create_app(
     ) -> Meta:
         return build_meta(cfg, snap)
 
-    @app.get("/v1/rankings/{group}", response_model=RankingResult)
-    def rankings(
-        group: str,
-        region: str | None = None,
-        exclude: list[str] = Query(default=[]),
-        window: str = "history",
-        year: int | None = None,
-        cfg: Config = Depends(get_cfg),
-        snap: Snapshot = Depends(get_snap),
-        user: str = Depends(current_user),
-    ) -> RankingResult:
+    def _ranking(cfg: Config, snap: Snapshot, group: str, region, exclude, window, year) -> RankingResult:
         if group not in AVAILABLE_GROUPS:
             raise _not_found(f"unknown ranking group {group!r}", list(AVAILABLE_GROUPS))
         try:
@@ -91,6 +103,64 @@ def create_app(
             raise _not_found(exc.args[0], list(AVAILABLE_GROUPS)) from exc
         except seasons_mod.WindowError as exc:
             raise HTTPException(status_code=400, detail={"error": str(exc), "valid": list(seasons_mod.WINDOWS)}) from exc
+
+    @app.get("/v1/rankings/{group}", response_model=RankingResult)
+    def rankings(
+        group: str,
+        region: str | None = None,
+        exclude: list[str] = Query(default=[]),
+        window: str = "history",
+        year: int | None = None,
+        cfg: Config = Depends(get_cfg),
+        snap: Snapshot = Depends(get_snap),
+        user: str = Depends(current_user),
+    ) -> RankingResult:
+        return _ranking(cfg, snap, group, region, exclude, window, year)
+
+    @app.post("/v1/ask", response_model=Answer)
+    def ask(
+        body: AskRequest,
+        request: Request,
+        cfg: Config = Depends(get_cfg),
+        snap: Snapshot = Depends(get_snap),
+        user: str = Depends(current_user),
+    ) -> Answer:
+        try:
+            question = check_question(cfg, body.question)
+        except QuestionError as exc:
+            raise HTTPException(status_code=400, detail={"error": str(exc)}) from exc
+        state = request.app.state
+        try:
+            conv = state.conversations.get_or_create(body.conversation_id, user, snap)
+        except UnknownConversation as exc:
+            raise HTTPException(status_code=404, detail={"error": "unknown conversation; start a new one"}) from exc
+        try:
+            state.limiter.take(user)
+        except LimitReached as exc:
+            raise HTTPException(status_code=429, detail={"error": str(exc)}) from exc
+        outcome, latency_ms = timed_ask(cfg, get_llm(request), conv, question)
+        a = outcome.answer
+        state.audit.write(
+            {
+                "user_id": user,
+                "conversation_id": a.conversation_id,
+                "question": question,
+                "narrative": a.narrative,
+                "narrative_source": a.narrative_source,
+                "tool_calls": outcome.tool_calls,
+                "guard": a.guard.model_dump(),
+                "refused": a.refused,
+                "refusal_reason": a.refusal_reason,
+                "provider_error": outcome.provider_error,
+                "provider": a.provider,
+                "model": a.model,
+                "usage": {**vars(outcome.usage), "model_requests": outcome.model_requests},
+                "snapshot_id": a.snapshot_id,
+                "config_version": a.config_version,
+                "latency_ms": latency_ms,
+            }
+        )
+        return a
 
     return app
 

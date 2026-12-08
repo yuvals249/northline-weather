@@ -80,3 +80,46 @@ def api_client(config, snapshots_root, monkeypatch):
     app = create_app(config_dir=CONFIG_DIR, snapshots_root=snapshots_root)
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture
+def make_ask_client(snapshots_root, monkeypatch, tmp_path):
+    """Build an API client whose LLM is a scripted provider: make_ask_client(turns, config_dir=None).
+
+    Returns (client, provider, audit_dir). Audit lines go to a temporary folder.
+    """
+    from fastapi.testclient import TestClient
+
+    from northline.api.app import create_app
+    from northline.assistant.providers.scripted import ScriptedProvider
+
+    monkeypatch.setenv("NORTHLINE_TOKENS", "analyst1:token-one,analyst2:token-two")
+    clients = []
+
+    def make(turns, config_dir=None):
+        provider = ScriptedProvider(turns)
+        audit_dir = tmp_path / f"audit{len(clients)}"
+        app = create_app(
+            config_dir=config_dir or CONFIG_DIR, snapshots_root=snapshots_root, provider=provider, audit_dir=audit_dir
+        )
+        client = TestClient(app)
+        clients.append(client)
+        return client, provider, audit_dir
+
+    yield make
+    for c in clients:
+        c.close()
+
+
+@pytest.fixture
+def d19_config_dir(tmp_path) -> Path:
+    """The fixture config with ice marked not applicable at alpha, to show D19 in every output."""
+    import shutil
+
+    cfg_dir = tmp_path / "config_d19"
+    shutil.copytree(CONFIG_DIR, cfg_dir)
+    hubs = cfg_dir / "hubs.toml"
+    text = hubs.read_text()
+    assert text.count('hazards_not_applicable = ["hurricane"]') >= 1
+    hubs.write_text(text.replace('hazards_not_applicable = ["hurricane"]', 'hazards_not_applicable = ["hurricane", "ice"]', 1))
+    return cfg_dir
