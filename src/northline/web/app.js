@@ -410,7 +410,11 @@
       }
       html += '<p class="meta">This text was built from the results by fixed rules' + why + ".</p>";
     }
-    (a.notices || []).forEach(function (n) { html += '<p class="note notice">' + esc(n) + "</p>"; });
+    // D54: the server puts the newer-snapshot sentence in the narrative too, so a notice the
+    // narrative already says is not printed again
+    (a.notices || []).forEach(function (n) {
+      if (a.narrative.indexOf(n) === -1) html += '<p class="note notice">' + esc(n) + "</p>";
+    });
     if (a.changed && a.changed.length) {
       html += '<p class="meta changed">Changed from the previous answer: ' + esc(a.changed.map(function (k) {
         return PARAM_NAMES[k] || k;

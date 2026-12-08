@@ -223,6 +223,36 @@ def test_d54_model_sentence_is_shown_once(make_ask_client):
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
+@pytest.mark.parametrize("text", ["Alpha ranks first.", None], ids=["model-text", "template"])
+def test_d54_newer_snapshot_sentence_is_shown_once(text, snapshots_root, tmp_path, monkeypatch):
+    """The server adds the newer-snapshot sentence to the narrative (FR-036) and also lists it in
+    notices; the page printed it twice. On both paths it is now shown once."""
+    from fastapi.testclient import TestClient
+
+    from northline.api.app import create_app
+    from northline.assistant.providers.scripted import ScriptedProvider
+    from tests.fixtures.build_fixture import CONFIG_DIR, SNAPSHOT_ID
+
+    monkeypatch.setenv("NORTHLINE_TOKENS", "analyst1:token-one")
+    root = tmp_path / "snapshots"
+    shutil.copytree(snapshots_root / SNAPSHOT_ID, root / SNAPSHOT_ID)
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text=text)] * 2
+    app = create_app(config_dir=CONFIG_DIR, snapshots_root=root, provider=ScriptedProvider(turns), audit_dir=tmp_path / "a")
+    with TestClient(app) as client:
+        first = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+        newer = "20261201T000000Z"
+        shutil.copytree(root / SNAPSHOT_ID, root / newer)
+        manifest = json.loads((root / newer / "manifest.json").read_text())
+        manifest["snapshot_id"] = newer
+        (root / newer / "manifest.json").write_text(json.dumps(manifest))
+        follow = client.post("/v1/ask", json={"question": "same again", "conversation_id": first["conversation_id"]}, headers=T1).json()
+    assert follow["narrative_source"] == ("model" if text else "template")
+    (sentence,) = follow["notices"]
+    assert follow["narrative"].count(sentence) == 1  # API clients still get it in the narrative
+    assert render(follow).count(f"a newer snapshot {newer} exists") == 1
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
     turns = [
         ScriptedTurn(tool_calls=[("rank_hubs", {"group": "all"})]), ScriptedTurn(text=None),
