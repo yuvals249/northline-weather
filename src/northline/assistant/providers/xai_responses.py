@@ -82,10 +82,12 @@ def parse_response(resp: Any) -> ProviderTurn:
     usage = Usage()
     if getattr(resp, "usage", None) is not None:
         details = getattr(resp.usage, "output_tokens_details", None)
+        in_details = getattr(resp.usage, "input_tokens_details", None)
         usage = Usage(
             input_tokens=resp.usage.input_tokens or 0,
             output_tokens=resp.usage.output_tokens or 0,
             reasoning_tokens=(getattr(details, "reasoning_tokens", 0) or 0) if details else 0,
+            cached_tokens=(getattr(in_details, "cached_tokens", 0) or 0) if in_details else 0,
         )
     text = "\n".join(t for t in texts if t).strip() or None
     return ProviderTurn(text, calls, items, usage)

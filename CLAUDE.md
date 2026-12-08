@@ -27,6 +27,8 @@ uv run northline rank hurricane                 # one hazard alone (D26)
 uv run northline rank winter --json             # full RankingResult JSON
 NORTHLINE_TOKENS="analyst1:demo-token" uv run northline serve   # API on 127.0.0.1:8000
 uv run northline refresh                        # rebuild the snapshot from NOAA (needs internet)
+uv run northline eval                           # offline eval: the pytest suite
+uv run --env-file .env northline eval --live --repeat 3   # live eval on xAI; saves evals/results/ (D40)
 ```
 
 `refresh` caches downloads in `var/cache/` (gitignored); with a warm cache it takes about 12 s,
@@ -70,7 +72,9 @@ cold about 30 minutes. There is no linter configured.
 - **API** (`src/northline/api/app.py`, `create_app(config_dir, snapshots_root)`): FastAPI with
   bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses contain no
   timestamps, so the same request returns byte-identical JSON.
-- **CLI** (`src/northline/cli.py`): `refresh`, `rank`, `serve`.
+- **CLI** (`src/northline/cli.py`): `refresh`, `rank`, `serve`, `eval` (offline: pytest; `--live`:
+  `src/northline/live_eval.py` runs `evals/live/questions.toml` against the model and saves the
+  full results to `evals/results/`, D40).
 - **Assistant** (`src/northline/assistant/`), behind `POST /v1/ask`:
   - `providers/`: the `LLMProvider` protocol (`base.py`), the xAI Responses adapter
     (`xai_responses.py`: `store=false`, the full history is resent each turn, the key comes only
@@ -144,7 +148,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D39 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D40 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

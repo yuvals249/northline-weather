@@ -24,12 +24,14 @@ class ToolCall:
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
-    reasoning_tokens: int = 0
+    reasoning_tokens: int = 0  # part of output_tokens
+    cached_tokens: int = 0  # part of input_tokens, billed at the cached-input price
 
     def add(self, other: "Usage") -> None:
         self.input_tokens += other.input_tokens
         self.output_tokens += other.output_tokens
         self.reasoning_tokens += other.reasoning_tokens
+        self.cached_tokens += other.cached_tokens
 
 
 @dataclass

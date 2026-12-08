@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1079,6 +1079,18 @@ is a configuration change only.
   ranking uses, and the two published rankings are the ones the committee sees. Comparing with
   one configuration keeps the difference to the data, which is what a refresh changes. Made
   2026-12-08 in T048.
+- **D40. Every live eval run is saved in the repository.** Decision: `northline eval --live`
+  writes `evals/results/<date>-<model>.md` (a summary table with the pass rate per case, then
+  every question with its tool calls and parameters, the final answer text, the guard results,
+  every check, latency, tokens and cost) and a matching `.jsonl` (one run line with the totals,
+  then one line per question), with a numeric suffix if the name is taken; `--no-save` only
+  prints. The grok-4.7 run of T050 and the grok-4.3 run of T053 are committed. Cost uses the
+  per-token prices in `evals/live/questions.toml` (from xAI's model pages, research.md R6; output
+  tokens include reasoning tokens, cached input tokens are billed at the cached price). A case
+  passes a run only if every check of every step passes; `--repeat N` gives the pass rate over
+  N runs. Reason: requested by Yuval on 2026-12-08 so reviewers can read the actual questions and
+  answers, not only a table; R19's comparison kept its raw results outside the repository, which
+  left nothing to check it against. Made 2026-12-08 in T050.
 
 ### Our assumptions (not asked)
 

@@ -302,7 +302,8 @@ for each main technology choice is written to be copied into the design document
     including Dana's five examples, five wordings of the winter question (the live part of
     FR-037 case b: all must resolve to the same parameters), follow-ups and guardrail prompts,
     against the configured model, and checks the tool parameters chosen, refusals and the number
-    guard.
+    guard. As built (T050): 33 cases in `evals/live/questions.toml`, `--repeat N` for a pass rate
+    per case, and every run saved in full to `evals/results/` (D40).
 - **Rationale**: the offline suite proves the deterministic core and guards on every change
   without cost or network; the live eval checks the model's tool choices.
 - **Alternatives**: LLM-as-judge grading (non-deterministic; not needed when answers are checked

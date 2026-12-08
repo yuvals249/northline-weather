@@ -1,4 +1,4 @@
-"""Command line: `northline refresh | rank | serve`."""
+"""Command line: `northline refresh | rank | serve | eval`."""
 
 from __future__ import annotations
 
@@ -151,6 +151,58 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_eval(args: argparse.Namespace) -> int:
+    """Offline: the pytest suite. --live: the questions in evals/live/questions.toml against the
+    configured provider (or --model), saved in full to evals/results/ (D40)."""
+    import subprocess
+    from datetime import UTC, datetime
+
+    if not args.live:
+        return subprocess.call([sys.executable, "-m", "pytest", "-q", *args.pytest_args])
+
+    from northline import live_eval
+    from northline.assistant.providers.xai_responses import XAIResponsesProvider
+    from northline.snapshot import current_snapshot, open_snapshot
+
+    cfg = load_config(args.config)
+    llm = cfg.settings.llm.model_copy(update={"model": args.model}) if args.model else cfg.settings.llm
+    if llm.provider != "xai":
+        print(f"the live eval needs a real provider; [llm].provider is {llm.provider!r}", file=sys.stderr)
+        return 2
+    sid = current_snapshot(args.snapshots)
+    if sid is None:
+        print(f"no data snapshot in {args.snapshots}; run 'northline refresh' first", file=sys.stderr)
+        return 2
+    snap_path = args.snapshots / sid
+    cases, pricing = live_eval.load_questions(args.questions)
+    if args.only:
+        unknown = set(args.only) - {c["id"] for c in cases}
+        if unknown:
+            print(f"unknown case ids: {sorted(unknown)}", file=sys.stderr)
+            return 2
+        cases = [c for c in cases if c["id"] in args.only]
+    price = pricing.get(llm.model)
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        commit = "unknown"
+    snap = open_snapshot(snap_path)
+    meta = live_eval.run_meta(cfg, snap, llm.model, args.questions, args.repeat, price, commit)
+    print(f"Live eval: {len(cases)} cases x {args.repeat} on {llm.model}, snapshot {sid}")
+    runs = live_eval.run_eval(cfg, snap_path, lambda: XAIResponsesProvider(llm), cases, price, args.repeat, args.workers)
+    groups = live_eval.consistency(cases, runs)
+    meta["finished_utc"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    print()
+    print(live_eval.summary_table(cases, runs, groups))
+    tot = live_eval.totals(runs, groups)
+    print(f"\nCase runs passed: {tot['case_runs_passed']}/{tot['case_runs']}; same-answer groups "
+          f"{tot['same_answer_groups_passed']}/{tot['same_answer_groups']}; cost ${tot['cost_usd']}")
+    if not args.no_save:
+        md, jl = live_eval.write_results(args.out, llm.model, meta, cases, runs, groups)
+        print(f"Saved {md} and {jl}")
+    return 0 if tot["case_runs_passed"] == tot["case_runs"] and tot["same_answer_groups_passed"] == tot["same_answer_groups"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="northline", description="Northline hub weather risk assistant")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="configuration directory")
@@ -170,6 +222,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--year", type=int, help="year for calendar_year or snow_season windows")
     p.add_argument("--json", action="store_true", help="print the full JSON result")
     p.set_defaults(func=_cmd_rank)
+
+    p = sub.add_parser("eval", help="offline: run the test suite; --live: the fixed questions against the model")
+    p.add_argument("--live", action="store_true", help="ask the configured model (needs the API key)")
+    p.add_argument("--model", help="model to use instead of [llm].model, for example grok-4.3")
+    p.add_argument("--repeat", type=int, default=1, help="runs per case (pass rate = passes / runs)")
+    p.add_argument("--workers", type=int, default=4, help="cases run in parallel")
+    p.add_argument("--only", nargs="+", help="case ids to run")
+    p.add_argument("--questions", type=Path, default=Path("evals/live/questions.toml"))
+    p.add_argument("--out", type=Path, default=Path("evals/results"), help="where results are saved (D40)")
+    p.add_argument("--no-save", action="store_true", help="print only; do not write the results files")
+    p.add_argument("pytest_args", nargs="*", help="extra pytest arguments (offline mode)")
+    p.set_defaults(func=_cmd_eval)
 
     p = sub.add_parser("serve", help="run the API")
     p.add_argument("--host", default="127.0.0.1")

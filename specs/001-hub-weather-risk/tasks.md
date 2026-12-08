@@ -231,6 +231,10 @@ eval command reports pass or fail per case.
     error the same way (exit 1, "refresh failed, current snapshot kept", no traceback), and
     `print_summary` writes to the stdout of the moment.
 - [ ] T050 [US8] Implement `northline eval` in `src/northline/cli.py` and `evals/live/questions.toml`: offline mode runs the pytest suite; `--live` runs Dana's five questions, five wordings of the winter question (FR-037 case b, live part: all must call `rank_hubs` with identical parameters), follow-ups, damage questions ("What has flooding cost Houston?", "What have winter storms cost Chicago?", which must call `get_reported_damage`; every ranking, lookup, comparison and explanation question must not call it, D15) and the guardrail prompts against the configured provider (or `--model`), and prints a table of tool and parameter correctness, follow-ups, refusals, number-guard results, latency and cost
+  - Added by D40 (Yuval, 2026-12-08): every live run is saved in full to
+    `evals/results/<date>-<model>.md` and `.jsonl` (each question, tool calls and parameters, the
+    answer text, guard results, every check, latency, cost, and a summary table at the top); the
+    grok-4.7 run is committed here and the grok-4.3 run in T053.
 
 ---
 
