@@ -113,3 +113,19 @@ def test_rendered_explanation_side_by_side(make_ask_client, d19_config_dir):
     for h in (data["hub_a"], data["hub_b"]):
         assert h["location"]["station_id"] in html and h["location"]["event_county"] in html
     assert f"Data as of {data['data_as_of']}" in html and "–" not in html and "—" not in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rendered_lookup_shows_window_coverage_and_alternatives(make_ask_client):
+    args = {"hub_id": "alpha", "measures": ["snow_days", "ice_storms"], "window": "calendar_year", "year": 2024}
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("get_hub_figures", args)]), ScriptedTurn(text=None)])
+    answer = client.post("/v1/ask", json={"question": "Snow days and ice storms at Alpha in 2024?"}, headers=T1).json()
+    data = answer["results"][0]["data"]
+    html = render(answer)
+    assert '<section class="figures">' in html
+    assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == ["snow_days", "ice_storms"]
+    snow = re.search(r'<tr data-measure="snow_days">(.*?)</tr>', html).group(1)
+    assert "calendar year 2024 (2024-01-01 to 2024-12-31)" in snow and "346 of 366 days with data, 20 missing" in snow
+    assert data["location"]["station_id"] in html and data["location"]["event_county"] in html
+    for option in data["alternatives"]:
+        assert option["description"] in html

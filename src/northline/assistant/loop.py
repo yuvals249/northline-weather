@@ -36,7 +36,7 @@ class GuardInfo(BaseModel):
 
 
 class ResultItem(BaseModel):
-    kind: Literal["ranking", "explanation"]
+    kind: Literal["ranking", "explanation", "figures"]
     data: dict[str, Any]
 
 
@@ -143,7 +143,7 @@ def ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -
                     {"type": "function_call_output", "call_id": call.id, "output": json.dumps(res.output, sort_keys=True)}
                 )
                 model_views.append(res.output)
-                if res.kind in ("ranking", "explanation") and res.result is not None:
+                if res.kind in ("ranking", "explanation", "figures") and res.result is not None:
                     results.append({"kind": res.kind, "data": res.result})
                     query = {"tool": call.name, **(res.query or {})}
                 if res.kind == "decline":

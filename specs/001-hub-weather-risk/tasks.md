@@ -138,8 +138,8 @@ values reproduces the order; "why is Chicago above Kansas City?" works through `
 **Independent Test**: Denver snow days for calendar 2025 equal a direct count over the snapshot;
 missing days are reported, not counted as no snow.
 
-- [ ] T035 [P] [US3] Write `tests/unit/test_lookup.py` and `tests/eval/test_ask_lookup.py`: a hub figure for `calendar_year` 2025, `last_winter` and `snow_season` equals a direct SQL count on the fixture; missing days are reported in coverage; the scripted answer to "How many snow days did Denver have last year?" states calendar 2025 and offers winter 2025-26
-- [ ] T036 [US3] Implement `GET /v1/hubs/{hub_id}/figures` in `src/northline/api/app.py`, the `get_hub_figures` tool in `src/northline/assistant/tools.py`, and window handling for `calendar_year`, `last_winter` and `snow_season` in `src/northline/engine/measures.py`
+- [X] T035 [P] [US3] Write `tests/unit/test_lookup.py` and `tests/eval/test_ask_lookup.py`: a hub figure for `calendar_year` 2025, `last_winter` and `snow_season` equals a direct SQL count on the fixture; missing days are reported in coverage; the scripted answer to "How many snow days did Denver have last year?" states calendar 2025 and offers winter 2025-26
+- [X] T036 [US3] Implement `GET /v1/hubs/{hub_id}/figures` in `src/northline/api/app.py`, the `get_hub_figures` tool in `src/northline/assistant/tools.py`, and window handling for `calendar_year`, `last_winter` and `snow_season` in `src/northline/engine/measures.py`
 
 ---
 

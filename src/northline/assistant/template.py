@@ -96,7 +96,41 @@ def explanation_text(e: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-_RENDER = {"ranking": ranking_text, "explanation": explanation_text}
+def _coverage(fig: dict[str, Any]) -> str:
+    c = fig["coverage"]
+    if c is None:
+        return ""
+    if c["valid_days"] is not None:
+        text = f"{c['valid_days']} of {c['expected_days']} days with data, {c['missing_days']} missing (not counted as 0)"
+    else:
+        text = f"Storm Events loaded for {c['years_loaded']} of {c['years_expected']} years"
+    if fig["period"]["seasons"] > 1:
+        text += f", {c['seasons_used']} of {c['seasons_total']} seasons pass the completeness rule"
+    return text
+
+
+def lookup_text(lk: dict[str, Any]) -> str:
+    loc = lk["location"]
+    windows = sorted({f["period"]["description"] for f in lk["figures"]})
+    lines = [f"{lk['hub_name']}, {'; '.join(windows)}:"]
+    for f in lk["figures"]:
+        value = _value(f)
+        if f["value"] is not None:
+            value += f" {f['unit']}"
+        cov = _coverage(f)
+        lines.append(f"- {f['definition']['label']}: {value}" + (f"; {cov}" if cov else "") + ".")
+    lines.append(
+        f"Station {loc['station_id']} {loc['station_name']} ({loc['station_county']}); storm events: "
+        f"{loc['event_county']}." + (f" {loc['note']}" if loc["note"] else "")
+    )
+    if lk["alternatives"]:
+        lines.append("Also available: " + "; ".join(o["description"] for o in lk["alternatives"]) + ".")
+    datasets = sorted({f["source"]["dataset"] for f in lk["figures"]})
+    lines.append(f"Source: {', '.join(datasets)}; snapshot {lk['snapshot_id']}, data as of {lk['data_as_of']}.")
+    return "\n".join(lines)
+
+
+_RENDER = {"ranking": ranking_text, "explanation": explanation_text, "figures": lookup_text}
 
 
 def answer_text(results: list[dict[str, Any]]) -> str:

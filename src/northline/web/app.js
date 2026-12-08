@@ -182,6 +182,43 @@
     return html;
   }
 
+  function coverageText(f) {
+    var c = f.coverage;
+    if (!c) return "";
+    var text = c.valid_days !== null && c.valid_days !== undefined
+      ? c.valid_days + " of " + c.expected_days + " days with data, " + c.missing_days + " missing"
+      : "Storm Events loaded for " + c.years_loaded + " of " + c.years_expected + " years";
+    if (f.period.seasons > 1) text += "; " + c.seasons_used + "/" + c.seasons_total + " seasons";
+    return esc(text);
+  }
+
+  // Lookup (US3): one hub's figures for one window, with the exact dates, coverage (missing days
+  // are shown, never counted as 0) and the other windows that can be asked for.
+  function renderFigures(lk) {
+    var html = '<section class="figures"><h3>' + esc(lk.hub_name) + "</h3>" + locationHtml(lk.location);
+    html += '<table class="figures-table"><thead><tr><th>Measure</th><th>Value</th><th>Window</th><th>Coverage</th>' +
+      "<th>Source</th></tr></thead><tbody>";
+    lk.figures.forEach(function (f) {
+      var value = f.value === null || f.value === undefined
+        ? '<span class="status">' + esc(STATUS[f.status] || f.status) + "</span>"
+        : esc(Number(f.value).toFixed(2) + " " + f.unit + (f.status === "no_events_recorded" ? "*" : ""));
+      var src = f.source.dataset + (f.source.station_id ? ", station " + f.source.station_id : "") +
+        (f.source.area ? ", " + f.source.area : "");
+      html += '<tr data-measure="' + esc(f.measure_id) + '"><td title="' + esc(f.definition.label) + '">' +
+        esc(measureName(f.measure_id)) + "</td><td>" + value + "</td><td>" + esc(f.period.description) + "</td><td>" +
+        coverageText(f) + "</td><td>" + esc(src) + "</td></tr>";
+    });
+    html += "</tbody></table>";
+    if (lk.alternatives.length) {
+      html += '<p class="alternatives">Also available: ' + lk.alternatives.map(function (o) {
+        return esc(o.description);
+      }).join("; ") + "</p>";
+    }
+    html += '<p class="asof">Data as of ' + esc(lk.data_as_of) + ", snapshot " + esc(lk.snapshot_id) +
+      ", config " + esc(lk.config_version) + "</p></section>";
+    return html;
+  }
+
   function renderAnswer(a) {
     var html = '<article class="answer">';
     html += '<div class="narrative">' + a.narrative.split(/\n+/).map(function (p) {
@@ -195,12 +232,13 @@
     (a.results || []).forEach(function (res) {
       if (res.kind === "ranking") html += renderRanking(res.data);
       if (res.kind === "explanation") html += renderExplanation(res.data);
+      if (res.kind === "figures") html += renderFigures(res.data);
     });
     html += "</article>";
     return html;
   }
 
-  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderAnswer: renderAnswer };
+  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

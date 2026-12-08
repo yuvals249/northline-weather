@@ -8,7 +8,7 @@ from northline.engine.ranking import rank
 
 def test_schemas_are_closed_and_use_config_enums(config):
     schemas = {t["name"]: t for t in tool_schemas(config)}
-    assert set(schemas) == {"list_hubs_and_regions", "rank_hubs", "explain_ranking", "decline"}
+    assert set(schemas) == {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "explain_ranking", "decline"}
     for t in schemas.values():
         assert t["parameters"]["additionalProperties"] is False
     props = schemas["rank_hubs"]["parameters"]["properties"]
@@ -50,7 +50,7 @@ def test_invalid_inputs_list_valid_values(config, snapshot):
         assert not res.ok and res.output["is_error"] is True, args
         if valid:
             assert res.output["valid"] == valid
-    assert dispatch(config, snapshot, "drop_table", {}).output["valid"] == ["list_hubs_and_regions", "rank_hubs", "explain_ranking", "decline"]
+    assert dispatch(config, snapshot, "drop_table", {}).output["valid"] == ["list_hubs_and_regions", "rank_hubs", "get_hub_figures", "explain_ranking", "decline"]
 
 
 def test_decline_and_list(config, snapshot):
@@ -86,3 +86,35 @@ def test_explain_ranking_equals_the_engine_and_validates(config, snapshot):
     assert not dispatch(config, snapshot, "explain_ranking", {"hub_id": "nowhere"}).ok
     assert not dispatch(config, snapshot, "explain_ranking", {"hub_id": "alpha", "other_hub_id": "alpha"}).ok
     assert not dispatch(config, snapshot, "explain_ranking", {"other_hub_id": "alpha"}).ok
+
+
+def test_get_hub_figures_equals_the_engine_and_validates(config, snapshot):
+    from northline.engine.measures import available_measures, lookup
+
+    schema = next(t for t in tool_schemas(config) if t["name"] == "get_hub_figures")["parameters"]
+    assert schema["required"] == ["hub_id", "measures"]
+    assert schema["properties"]["measures"]["items"]["enum"] == available_measures(config)
+    assert "hurricanes" not in available_measures(config)  # built with the other hazards (T040)
+
+    args = {"hub_id": "alpha", "measures": ["snow_days", "ice_storms"], "window": "calendar_year", "year": 2023}
+    res = dispatch(config, snapshot, "get_hub_figures", args)
+    assert res.ok and res.kind == "figures"
+    assert res.result == lookup(config, snapshot, "alpha", ["snow_days", "ice_storms"], "calendar_year", 2023).model_dump(mode="json")
+    snow, ice = res.output["figures"]
+    assert snow["coverage"]["days_in_window"] == 365 and snow["window"].startswith("calendar year 2023")
+    assert ice["event_records"] == 2 and "missing event report" in ice["coverage"]["note"]
+    json.dumps(res.output)
+
+    echo = dispatch(config, snapshot, "get_hub_figures", {"hub_id": "echo", "measures": ["snow_days"], "window": "last_winter"})
+    assert echo.output["figures"][0]["value"] == "insufficient data"  # a word, never 0
+
+    for bad in (
+        {"hub_id": "nowhere", "measures": ["snow_days"]},
+        {"hub_id": "alpha", "measures": []},
+        {"hub_id": "alpha", "measures": ["hurricanes"]},
+        {"hub_id": "alpha", "measures": ["snow_days"], "year": 2024},
+        {"hub_id": "alpha", "measures": ["snow_days"], "window": "calendar_year", "year": 1900},
+        {"hub_id": "alpha"},
+    ):
+        res = dispatch(config, snapshot, "get_hub_figures", bad)
+        assert not res.ok and res.output["is_error"], bad

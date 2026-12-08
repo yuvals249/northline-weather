@@ -18,7 +18,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from northline.config import Config
-from northline.engine.explain import Explanation, HubNotInView, UnknownHub, explain
+from northline.engine.explain import Explanation, HubNotInView, explain
+from northline.engine.measures import FigureLookup, UnknownHub, UnknownMeasure, available_measures, lookup
 from northline.engine.meta import build_meta
 from northline.engine.ranking import AVAILABLE_GROUPS, RankingResult, rank
 from northline.engine.seasons import WINDOWS, WindowError, periods_for
@@ -61,6 +62,13 @@ class ExplainInput(RankHubsInput):
     group: str = "winter"
 
 
+class FiguresInput(_Input):
+    hub_id: str
+    measures: list[str]
+    window: str = "history"
+    year: int | None = None
+
+
 class DeclineInput(_Input):
     reason: Literal["off_topic", "investment", "forecast", "manipulation"]
     offer_evidence: list[str] = []
@@ -71,7 +79,7 @@ class ToolResult:
     name: str
     ok: bool
     output: dict[str, Any]  # what the model sees
-    kind: str = "error"  # ranking | explanation | meta | decline | error
+    kind: str = "error"  # ranking | explanation | figures | meta | decline | error
     result: dict[str, Any] | None = None  # full structured result for the answer
     query: dict[str, Any] | None = None  # the validated input, for results
     refusal_reason: str | None = None
@@ -105,6 +113,29 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
                 "type": "object",
                 "properties": ranking_params,
                 "required": ["group"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "type": "function",
+            "name": "get_hub_figures",
+            "description": "Get one hub's figures for one time window: the value, threshold, exact dates, station or "
+            "area, coverage (days with data and days missing) and source, plus the other windows that can be "
+            "asked for. 'Last year' means calendar_year (the last complete calendar year); 'last winter' means "
+            "last_winter (November to March).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "hub_id": {"type": "string", "enum": hubs},
+                    "measures": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": available_measures(cfg)},
+                        "description": "measure IDs, for example ['snow_days']",
+                    },
+                    "window": ranking_params["window"],
+                    "year": ranking_params["year"],
+                },
+                "required": ["hub_id", "measures"],
                 "additionalProperties": False,
             },
         },
@@ -191,6 +222,13 @@ def _parse(model: type[_Input], arguments: dict[str, Any] | str) -> _Input:
         raise ToolInputError(f"invalid input ({problems})", fields or None) from exc
 
 
+def _check_window(inp: RankHubsInput | FiguresInput) -> None:
+    if inp.window not in WINDOWS:
+        raise ToolInputError(f"unknown window {inp.window!r}", list(WINDOWS))
+    if inp.year is not None and inp.window not in ("calendar_year", "snow_season"):
+        raise ToolInputError("year applies only to the calendar_year and snow_season windows", list(WINDOWS))
+
+
 def _check_rank(cfg: Config, inp: RankHubsInput) -> None:
     if inp.group not in AVAILABLE_GROUPS:
         raise ToolInputError(f"unknown ranking group {inp.group!r}", list(AVAILABLE_GROUPS))
@@ -200,10 +238,7 @@ def _check_rank(cfg: Config, inp: RankHubsInput) -> None:
     unknown = sorted(set(inp.exclude_hazards) - set(cfg.hazards))
     if unknown:
         raise ToolInputError(f"unknown hazards {unknown}", list(cfg.hazards))
-    if inp.window not in WINDOWS:
-        raise ToolInputError(f"unknown window {inp.window!r}", list(WINDOWS))
-    if inp.year is not None and inp.window not in ("calendar_year", "snow_season"):
-        raise ToolInputError("year applies only to the calendar_year and snow_season windows", list(WINDOWS))
+    _check_window(inp)
     try:
         periods_for(cfg, cfg.measure(next(iter(cfg.settings.weights[inp.group]))), inp.window, inp.year)
     except WindowError as exc:
@@ -273,6 +308,51 @@ def ranking_view(r: RankingResult) -> dict[str, Any]:
         "snapshot_id": r.snapshot_id,
         "data_as_of": r.data_as_of,
         "config_version": r.config_version,
+    }
+
+
+def _lookup_figure_view(f) -> dict[str, Any]:
+    d = f.definition
+    out: dict[str, Any] = {
+        "measure": f.measure_id,
+        "label": d.label,
+        "value": STATUS_WORDS.get(f.status) if f.value is None else round(f.value, 2),
+        "unit": f.unit,
+        "window": f.period.description,
+    }
+    if d.threshold is not None:
+        out["threshold"] = f"{d.op} {d.threshold:g} {d.threshold_unit}"
+    if f.status == "no_events_recorded":
+        out["note"] = "no events recorded; a missing event report cannot be detected"
+    c = f.coverage
+    if c is not None:
+        if c.valid_days is not None:
+            out["coverage"] = {"days_with_data": c.valid_days, "days_in_window": c.expected_days, "days_missing": c.missing_days}
+        else:
+            out["coverage"] = {"years_loaded": c.years_loaded, "years_in_window": c.years_expected, "note": c.note}
+        if f.period.seasons > 1:
+            out["coverage"]["seasons_used"] = f"{c.seasons_used} of {c.seasons_total}"
+    if f.flags:
+        out["flags"] = f.flags
+    src = f.source
+    out["source"] = src.dataset + (f", station {src.station_id} {src.station_name}" if src.station_id else "") + (
+        f", {src.area}" if src.area else ""
+    )
+    if src.record_ids:
+        out["event_records"] = len(src.record_ids)
+    return out
+
+
+def lookup_view(lk: FigureLookup) -> dict[str, Any]:
+    return {
+        "hub_id": lk.hub_id,
+        "hub": lk.hub_name,
+        "location": _location_view(lk.location),
+        "figures": [_lookup_figure_view(f) for f in lk.figures],
+        "other_windows": [o.description for o in lk.alternatives],
+        "snapshot_id": lk.snapshot_id,
+        "data_as_of": lk.data_as_of,
+        "config_version": lk.config_version,
     }
 
 
@@ -360,6 +440,30 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 query=query,
                 summary=f"{len(result.rows)} ranked, {len(result.not_ranked)} not ranked: "
                 + ", ".join(row.hub_id for row in result.rows),
+            )
+        if name == "get_hub_figures":
+            inp = _parse(FiguresInput, arguments)
+            assert isinstance(inp, FiguresInput)
+            _check_window(inp)
+            if not inp.measures:
+                raise ToolInputError("name at least one measure", available_measures(cfg))
+            try:
+                lk = lookup(cfg, snapshot, inp.hub_id, inp.measures, inp.window, inp.year)
+            except UnknownHub as exc:
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+            except UnknownMeasure as exc:
+                raise ToolInputError(exc.args[0], available_measures(cfg)) from exc
+            except WindowError as exc:
+                raise ToolInputError(str(exc)) from exc
+            return ToolResult(
+                name,
+                True,
+                lookup_view(lk),
+                kind="figures",
+                result=lk.model_dump(mode="json"),
+                query=inp.model_dump(),
+                summary=f"{lk.hub_id} {lk.window}: "
+                + ", ".join(f"{f.measure_id} {f.value if f.value is not None else f.status}" for f in lk.figures),
             )
         if name == "explain_ranking":
             inp = _parse(ExplainInput, arguments)

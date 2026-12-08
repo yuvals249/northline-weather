@@ -104,3 +104,22 @@ def test_why_is_chicago_above_kansas_city(real):
     # Miami is not ranked in winter (D18): its reason, not a position
     miami = explain(cfg, snap, "miami")
     assert miami.hub_a.status == "not_ranked" and "insufficient snowfall data" in miami.hub_a.not_ranked_reason
+
+
+def test_denver_snow_days_last_year_equals_a_direct_count(real):
+    """US3 scenario 1 on real data: calendar 2025 at Denver's station, missing days reported."""
+    from northline.engine.measures import lookup
+
+    cfg, snap = real
+    lk = lookup(cfg, snap, "denver", ["snow_days"], "calendar_year")
+    (f,) = lk.figures
+    hub = cfg.hub("denver")
+    hits, valid = snap.conn.execute(
+        "SELECT SUM(CASE WHEN value >= 1.0 THEN 1 ELSE 0 END), COUNT(value) FROM daily_obs"
+        " WHERE station_id = ? AND element = 'SNOW' AND date BETWEEN '2025-01-01' AND '2025-12-31'",
+        (hub.station_id,),
+    ).fetchone()
+    assert lk.query.year == 2025 and f.period.description == "calendar year 2025 (2025-01-01 to 2025-12-31)"
+    assert (f.coverage.valid_days, f.coverage.missing_days) == (valid, 365 - valid)
+    assert f.status == "ok" and f.value == hits
+    assert "winter 2025-26 (2025-11-01 to 2026-03-31)" in [o.description for o in lk.alternatives]
