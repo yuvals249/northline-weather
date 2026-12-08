@@ -249,7 +249,8 @@ for each main technology choice is written to be copied into the design document
   and `narrative` (LLM text, a few sentences). A number guard extracts every number in the
   narrative and accepts it only if it appears in the tool results, the query parameters or the
   question (with formatting and rounding variants). If any number fails, the narrative is
-  replaced by a deterministic template built from the results, and the event is logged.
+  replaced by a deterministic template built from the results, and the event is logged. The
+  exact variants and the treatment of identifiers are fixed in spec.md D21.
 - **Rationale**: answers Priya's untraceable figure directly (FR-013, FR-037) and keeps the
   ranking identical even if the wording varies.
 - **Alternatives**: trusting the system prompt alone (not testable); no narrative at all (loses

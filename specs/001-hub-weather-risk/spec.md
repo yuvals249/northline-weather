@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -799,6 +799,18 @@ is a configuration change only.
   must not count as 0 snow days (Rob's point), and placing it last among equals is a fixed,
   stated rule. Made 2026-12-08 while implementing D18 (in "without snow" the fixture hub with
   no snowfall data ties at 0 with two others).
+- **D21. Exact number guard rules.** Decision: a number in the model's text passes only if,
+  rounded half up to the number of decimals it is written with, it equals a number in the
+  tool output the model received, the query parameters or the question (so 10.75 may be
+  written 10.8 or 11, and 0.9 may be written 90% or 90 percent); signs are ignored, because a
+  hyphen is usually a range such as 2025-26; ordinals such as "3rd" are checked as numbers;
+  a token that mixes letters and digits (a station ID, a snapshot ID, the config hash) is an
+  identifier, not a figure, so it is neither checked nor a source of allowed numbers. The tool
+  output carries the number of seasons in the window, so "the last 30 winters" passes. Reason:
+  R13 says "with formatting and rounding variants" without fixing them; while testing, the
+  config hash `cc5cc63ea099` let a planted "99" through, because the digits inside it were read
+  as numbers. Rounding is allowed in one direction only (the model may round a figure, never
+  invent precision). Made 2026-12-08 while implementing T028.
 
 ### Our assumptions (not asked)
 
