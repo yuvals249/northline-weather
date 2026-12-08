@@ -76,24 +76,34 @@ id = "ice_storms"
 hazard = "ice"
 group = "winter"
 event_types = ["Ice Storm"]
-source = "NOAA Storm Events 'Ice Storm' (NWS classification); our decision D4"
+unit = "event days"                 # decision D14: distinct days with a record, not records
+source = "NOAA Storm Events 'Ice Storm' (NWS classification); our decisions D4 and D14"
 
 # ... snow_days_measurable (0.1 in, reported only), heat_days (TMAX >= 100 F, D6),
 # hurricanes (HURDAT2, 64 kt, 50 nmi, D7), floods (Flood, Flash Flood, Coastal Flood,
-# Storm Surge/Tide, D8), severe_storms (Tornado, Hail, Thunderstorm Wind, D9)
+# Storm Surge/Tide, D8), severe_storms (Tornado, Hail, Thunderstorm Wind, D9);
+# floods and severe_storms are also counted in event days (D14)
 
 [weights.winter]                    # our decision D5: equal weights
 snow_days = 1.0
 cold_days = 1.0
 ice_storms = 1.0
 
-[damage]                            # our decisions D11 and D12; shown separately, never in a score
-measures = ["ice_storms", "floods", "severe_storms", "hurricanes"]
+[damage]                            # decisions D11 to D13, D15; separate, only when asked, never in a score
+measures = ["snow_days", "cold_days", "ice_storms", "heat_days", "floods", "severe_storms", "hurricanes"]
 label = "Damage reported for the hub's county or zone (NOAA Storm Events). Community-wide, not Northline's costs, not adjusted for inflation."
 
 [damage.notes]                      # shown with the label for that measure
 floods = "Flood totals include flooding and storm surge caused by hurricanes and tropical storms."
 hurricanes = "Only hurricane and tropical storm records during storms counted as hurricane hits for this hub; each amount names its storm. Storm surge and flooding from the same storms are under floods."
+snow_days = "Only NWS winter records whose dates overlap a day counted as a snow day at the hub's station; each amount names its day. Records on other days are not included."
+cold_days = "Only NWS cold records whose dates overlap a day counted as a cold day at the hub's station; each amount names its day. Records on other days are not included."
+heat_days = "Only NWS heat records whose dates overlap a day counted as a heat day at the hub's station; each amount names its day. Records on other days are not included."
+
+[damage.station_days]               # decision D13: match = overlap with a counted station day
+snow_days = ["Winter Storm", "Heavy Snow", "Blizzard", "Lake-Effect Snow", "Winter Weather", "Sleet"]
+cold_days = ["Cold/Wind Chill", "Extreme Cold/Wind Chill"]
+heat_days = ["Heat", "Excessive Heat"]   # names confirmed at refresh
 
 [damage.hurricanes]                 # decision D12
 event_types = ["Hurricane (Typhoon)", "Hurricane", "Tropical Storm"]   # names confirmed at refresh
@@ -125,7 +135,7 @@ zero; thresholds have units; each measure has a `source`.
 |-------|---------|-------|
 | `stations` | `station_id` PK, `name`, `lat`, `lon`, `first_date`, `last_date` | From NCEI metadata |
 | `daily_obs` | `station_id`, `date`, `element` (`SNOW`/`TMIN`/`TMAX`), `value` (US units, NULL if missing or QC-failed), `raw_value`, `qflag`, `mflag` | PK (`station_id`, `date`, `element`). One row per calendar day in the window, including days with no report (value NULL), so coverage is a simple count |
-| `events` | `event_id` PK (Storm Events ID), `event_type`, `begin_date`, `end_date`, `state`, `cz_type` (C/Z), `cz_fips`, `cz_name`, `hub_id`, `source_file`, `damage_property_usd` (REAL, NULL = not reported), `damage_crops_usd` (REAL, NULL = not reported) | Matched by each record's own `cz_type` (C on county FIPS, Z on state and zone name). Hurricane and tropical storm records (types in `[damage.hurricanes]`) are stored for damage matching only and feed no count. Narrative columns are not stored. Damage strings ("25.00K", "1.2M", "0.5B") are parsed to US dollars; blank or unparseable stays NULL, never 0 (FR-011a) |
+| `events` | `event_id` PK (Storm Events ID), `event_type`, `begin_date`, `end_date`, `state`, `cz_type` (C/Z), `cz_fips`, `cz_name`, `hub_id`, `source_file`, `damage_property_usd` (REAL, NULL = not reported), `damage_crops_usd` (REAL, NULL = not reported) | Matched by each record's own `cz_type` (C on county FIPS, Z on state and zone name). Hurricane and tropical storm records (`[damage.hurricanes]`) and winter, cold and heat records (`[damage.station_days]`) are stored for damage matching only and feed no count. Event-based counts use distinct `begin_date` values per hub and measure (D14). Narrative columns are not stored. Damage strings ("25.00K", "1.2M", "0.5B") are parsed to US dollars; blank or unparseable stays NULL, never 0 (FR-011a) |
 | `event_years` | `year`, `source_file`, `loaded` (bool), `rows_matched` | One row per year in the window; the basis of event coverage |
 | `hurricane_hits` | `storm_id`, `storm_name`, `year`, `hub_id`, `closest_nmi`, `max_wind_kt_within_radius`, `hit_time` | Derived at refresh from HURDAT2; PK (`storm_id`, `hub_id`) |
 | `coverage_report` | `hub_id`, `measure_id`, `season`, `valid_days`, `expected_days`, `share` | Written at refresh for the manifest and the change report |
@@ -169,16 +179,20 @@ the score difference; `ranking_query` it explains.
 ### DamageReport
 
 `hub_id`, `measure_id`, `period`, `label` (the configured label, always present), `note` (from
-`[damage.notes]`, if any), `status` (`ok` | `not_applicable`, the latter for hurricanes at hubs
-where they do not apply), `events_matched`, and for each of `property` and `crops`:
+`[damage.notes]`, if any), `status` (`ok` | `not_applicable` for hurricanes at hubs where they
+do not apply | `insufficient_data` when the station days needed for matching are unknown),
+`events_matched`, `records_not_included` (count, with reasons `outside_window` |
+`no_counted_day` | `station_days_unknown`; always 0 for ice storms, floods and severe storms),
+and for each of `property` and `crops`:
 `reported_total_usd` (sum of reported amounts, or null shown as "not reported" when no event
 has one), `events_reported`, `events_not_reported`, `events` (each `event_id`, `date`,
-`event_type`, `amount_usd` or null for "not reported", and for hurricanes `storm_id`,
-`storm_name`, `hit_date` and a `flags` entry `matched_two_hits` when it fell in two windows);
+`event_type`, `amount_usd` or null for "not reported", for hurricanes `storm_id`,
+`storm_name`, `hit_date` and a `flags` entry `matched_two_hits` when it fell in two windows, and
+for snow, cold and heat the `matched_day`);
 `source` (dataset, area, source files, and for hurricanes HURDAT2 and the match window),
-`snapshot_id`, `data_as_of`, `config_version`. Only for the measures in `[damage].measures`;
-for a station measure (snow, cold, heat days) the result says damage is not included for that
-measure and why. Never part of `RankingResult`, `Explanation` or any score.
+`snapshot_id`, `data_as_of`, `config_version`. Only for the measures in `[damage].measures`.
+Never part of `RankingResult`, `Explanation`, `Figure`, comparison results or any score; in
+`/v1/ask` answers it appears only when the question asks about cost, losses or damage (D15).
 
 ### ChangeReport
 
@@ -224,3 +238,12 @@ the above), `query`, `changed`, `refused` (bool) with `refusal_reason` (`off_top
   `match_days_before` before to `match_days_after` after a `hurricane_hits` date for that hub; it
   names that `storm_id`; inside two windows it goes to the nearer hit date, ties to the earlier
   storm, and is flagged (D12).
+- A snow, cold or heat damage record counts only if its `begin_date` to `end_date` overlaps a day
+  counted for that measure at the hub's station, and names that day; if the hub's measure is
+  `insufficient_data` the block is `insufficient_data`, and a record in a season that fails the
+  completeness rule is not included with reason `station_days_unknown` (D13).
+- Event-based counts (ice storms, floods, severe storms) are distinct `begin_date` values per hub
+  and measure, not records; `record_ids` still lists every record (D14).
+- Every block reports `records_not_included` (FR-011a).
+- A block with no matched records (for example snow damage at a hub with no counted snow days)
+  says "no matching records", never $0.

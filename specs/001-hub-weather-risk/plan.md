@@ -18,7 +18,8 @@ Tool inputs are validated by our own models, and if the model fails or declines,
 renders the results instead (no fallback model). A number check rejects any figure
 in the narrative that no tool returned. A FastAPI service exposes everything (with and without
 the LLM) so the planning portal can use it later. Reported damage from NOAA event records is
-shown in a separate labelled block and never enters a score. A single static HTML page is the demo UI. An
+shown in a separate labelled block, only when the question asks about cost, losses or
+damage, and never enters a score. A single static HTML page is the demo UI. An
 offline pytest suite (engine, determinism, provenance, guardrails, the three pilot regression
 tests) plus an optional live LLM eval show it still works after a change.
 
@@ -59,7 +60,7 @@ years x 3 elements (about 0.4 M daily rows) plus filtered event records; snapsho
 | Principle | How the design meets it | Status |
 |-----------|-------------------------|--------|
 | I. Deterministic rankings, LLM as interface | All figures and orders come from `engine/` pure functions over the snapshot; the UI renders the ranking table from tool output, not from LLM text; tie-break fixed in code | Pass |
-| II. Every number traces to a source | Every figure is a `Figure` object with dataset, station or area, period, coverage, snapshot and config version; event counts carry record IDs; number guard blocks untraced numbers in the narrative | Pass |
+| II. Every number traces to a source | Every figure is a `Figure` object with dataset, station or area, period, coverage, snapshot and config version; event-day counts carry every record ID; number guard blocks untraced numbers in the narrative | Pass |
 | III. Data collected ahead, stored locally | `northline refresh` is the only code with network access to NOAA; answers read a committed snapshot; a failed refresh leaves the current snapshot | Pass |
 | IV. Missing data is never zero | Missing or QC-failed values are stored as NULL; counts use only valid days; coverage per hub, measure and season; completeness rule from config flags hubs | Pass |
 | V. Follow-ups keep context | Conversation keeps message history and last query; answers show parameters and a diff against the previous query; snapshot pinned per conversation | Pass |

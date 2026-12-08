@@ -64,15 +64,15 @@ day; see the next session, which takes precedence where the two differ.
 ### Session 2026-12-08 (Northline's answers, from Ofek)
 
 - Q: What is the ranking basis? -> A: Frequency. A public loss source, if one exists, should be
-  shown separately (our decision D11: damage reported in NOAA Storm Events records, in a separate
-  labelled block, never in any score). Whether winter dominates is
+  shown separately (our decisions D11 to D13 and D15: damage reported in NOAA Storm Events
+  records, in a separate labelled block, only when asked, never in any score). Whether winter dominates is
   our choice (D1). Northline has no closure or delay records.
 - Q: Which winter thresholds does Northline use? -> A: None formally; our choice (D2 to D5).
 - Q: Which hubs, and which are Midwest? -> A: 12 hubs, the 11 named plus Atlanta; city level is
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 and D12.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -182,7 +182,9 @@ confirm "not applicable" is shown instead of zero.
 
 1. **Given** stored hurricane and flood records, **When** an analyst asks "Miami vs Houston for
    hurricanes and flooding", **Then** the system shows, for each hub, hurricane counts and flood
-   event counts (for the hub's county or NWS forecast zone) over the stated window, with the definition and source of each.
+   event days (for the hub's county or NWS forecast zone) over the stated window, with the
+   definition and source of each, and no damage figures, because the question is about
+   frequency (D15).
 2. **Given** a hazard configured as not applicable to a hub, **When** that hub is included,
    **Then** the system shows "not applicable" for that hazard and excludes it from that hub's
    score.
@@ -197,6 +199,10 @@ confirm "not applicable" is shown instead of zero.
    shows only the damage recorded during the storms counted as hits, each amount naming its
    storm and listing its event IDs, and says that surge and flooding from the same storms appear
    under floods.
+5. **Given** snow days at Chicago's station and NWS winter storm records for Chicago's zones,
+   **When** an analyst asks what winter storms have cost Chicago, **Then** the system shows only
+   the damage from winter records that overlap a counted snow day (D13), each amount listing its
+   event IDs and matched day, and shows how many records were not included.
 
 ---
 
@@ -327,9 +333,15 @@ reports pass or fail per case.
   $0; if every matched event is blank, the total is "not reported". A damage field reported as
   zero is shown as $0 with its event ID.
 - A question asks about losses for a measure counted from station data (snow days, cold days,
-  heat days): the system says that damage is not included for that measure and why (the station
-  data has no damage, and NOAA's winter storm, cold and heat event records use different
-  definitions from the day counts), instead of showing $0.
+  heat days): the damage comes from NWS winter, cold or heat records that overlap a counted day
+  at the hub's station (D13); records on other days are not included and their number is shown.
+  If the station's days are unknown (insufficient data, for example LA's snowfall blanks), the
+  block says "insufficient data", never "not reported" or $0.
+- One ice storm is recorded in two of a hub's forecast zones on the same day, or one storm
+  produces several hail reports in the hub's county: it counts as one event day (D14), and every
+  record's event ID is still listed and its damage still summed.
+- A ranking or frequency question ("Which Midwest hubs get hit worst in winter?"): the answer
+  shows no damage; damage appears only when cost, losses or damage are asked about (D15).
 - A question asks about hurricane losses: hurricane and tropical storm damage does exist in NOAA
   Storm Events; the system includes only records matched to storms counted as hurricane hits
   for the hub (D12) and says so, so the damage and the hit count describe the same storms. For a
@@ -366,9 +378,9 @@ reports pass or fail per case.
   same ranking and figures every time, for every user. Ties MUST be broken by the higher
   snow-day average, then alphabetically by hub name, and shown as tied.
 - **FR-008**: The headline ranking MUST be winter only, combining the configured winter
-  measures (by default snow days, extreme cold days and recorded ice storms), each counted as
+  measures (by default snow days, extreme cold days and ice storm days), each counted as
   how often its threshold is crossed and averaged over the seasons that meet the completeness
-  rule in the history window.
+  rule in the history window. Measures from event records are counted as event days (D14).
 - **FR-008a**: Each hub's score MUST be the weighted average of its measures, each scaled by
   dividing by the highest hub's figure for that measure; the scaled values and weights MUST be
   shown with the result.
@@ -380,14 +392,21 @@ reports pass or fail per case.
   figures reproduces the order.
 - **FR-011**: Monetary figures MUST be limited to damage reported in NOAA Storm Events records
   matched to a hub, shown only in a separate block labelled as damage reported for the hub's
-  county or zone, community-wide, not Northline's costs and not adjusted for inflation. For
-  hurricanes, only hurricane and tropical storm records matched to a storm counted as a
-  hurricane hit for that hub are included (D12). The system MUST NOT present any amount as
-  Northline's cost.
+  county or zone, community-wide, not Northline's costs and not adjusted for inflation. Every
+  damage block MUST describe the same events or storms as a count the system shows: the records
+  behind an event-day count (ice storms, floods, severe storms), hurricane and tropical storm
+  records matched to a counted hurricane hit (D12), or NWS winter, cold and heat records that
+  overlap a counted snow, cold or heat day at the hub's station (D13). The system MUST NOT
+  present any amount as Northline's cost.
 - **FR-011a**: Reported damage MUST NOT enter any score, ranking or explanation; every amount
   MUST list the event IDs it was summed from, and every hurricane damage amount MUST also name
-  the HURDAT2 storm it was matched to; each event ID MUST appear in at most one damage block; a
-  blank damage field MUST be shown as "not reported" and MUST NOT be counted or shown as $0.
+  the HURDAT2 storm or station day it was matched to; each event ID MUST appear in at most one
+  damage block; each block MUST show how many records of its types were not included; a blank
+  damage field MUST be shown as "not reported" and MUST NOT be counted or shown as $0; where
+  the station days needed for matching are unknown (insufficient data), the block MUST say
+  "insufficient data", never "not reported" or $0.
+- **FR-011b**: Answers MUST show damage only when the question asks about cost, losses or damage;
+  ranking, lookup, comparison and explanation answers MUST stay on frequency (D15).
 
 **Provenance**
 
@@ -489,10 +508,10 @@ reports pass or fail per case.
 - **Event Record**: a recorded hazard event (for example a flood or hurricane) with date, type,
   location or area and source, and for NOAA Storm Events records the reported property and crop
   damage, each either an amount or "not reported".
-- **Reported Damage**: for a hub, event measure and period, the reported damage amounts with the
-  event IDs behind them (and, for hurricanes, the HURDAT2 storm each was matched to) and the
-  count of events with no damage reported, always shown with its label and never used in a
-  score.
+- **Reported Damage**: for a hub, measure and period, the reported damage amounts with the event
+  IDs behind them (and, for hurricanes, the HURDAT2 storm, or for snow, cold and heat, the
+  station day each was matched to), the count of events with no damage reported and of records
+  not included, always shown with its label and never used in a score.
 - **Data Snapshot**: an immutable, versioned copy of all stored data with its "data as of" date,
   sources and coverage report.
 - **Coverage**: for a hub, measure and period, the share of days with valid data and whether it
@@ -546,7 +565,8 @@ choice is recorded under "Decisions left to us" below.
 
 - **Ranking basis**: rank by frequency (how often days and events cross thresholds). If a public
   source for losses exists, Northline would like it shown separately; this is done with damage
-  reported in NOAA Storm Events records, in a separate labelled block (D11, FR-011). Northline has no closure or
+  reported in NOAA Storm Events records, in a separate labelled block, shown only when cost,
+  losses or damage are asked about (D11 to D13, D15, FR-011 to FR-011b). Northline has no closure or
   delay records, so only public weather data is used.
 - **Hubs**: 12 hubs: Chicago, Minneapolis, Kansas City, Columbus (Ohio), Denver, Dallas,
   Houston, Miami, Memphis, Los Angeles, Seattle and Atlanta, the 12th hub not named in the brief.
@@ -585,8 +605,8 @@ is a configuration change only.
   0°F count uses.
 - **D4. Ice storm = an NWS "Ice Storm" event record for the hub's area.** Reason: station data
   does not measure ice, and the NWS classifies ice storms by its own local warning criteria for ice
-  accretion, so we use NOAA's classification instead of inventing a threshold; every count lists
-  its event IDs.
+  accretion, so we use NOAA's classification instead of inventing a threshold; counted as ice
+  storm days (D14), and every count lists its event IDs.
 - **D5. Equal winter weights** (snow days, cold days, ice storms 1:1:1). Reason: Northline gave no
   basis for favouring one; equal weights are the easiest to defend to Finance, and they are shown
   with every ranking.
@@ -601,10 +621,10 @@ is a configuration change only.
   checked against HURDAT2 when data is loaded. Hurricane damage follows the same storms (D12).
 - **D8. Floods = NWS Storm Events types Flood, Flash Flood, Coastal Flood and Storm Surge/Tide**
   for the hub's county or forecast zones. Reason: these are all the flood types the database
-  records; the coastal types matter for Miami and Houston; every count lists its event IDs, which
-  answers the "flood figure nobody could trace" problem.
-- **D9. Severe storms = Tornado, Hail and Thunderstorm Wind**, a separate hazard, ranked on its own
-  and kept out of the winter list. Reason: these are the NWS severe convective storm types; keeping
+  records; the coastal types matter for Miami and Houston; counted as flood days (D14); every
+  count lists its event IDs, which answers the "flood figure nobody could trace" problem.
+- **D9. Severe storms = Tornado, Hail and Thunderstorm Wind**, a separate hazard counted as severe
+  storm days (D14), ranked on its own and kept out of the winter list. Reason: these are the NWS severe convective storm types; keeping
   them separate stops them diluting the winter list, and they are a likely reason Dallas ranks
   high.
 - **D10. Dallas is explained against the all-hazards list.** Decision: "Why does Dallas keep
@@ -614,23 +634,25 @@ is a configuration change only.
   question most likely refers to a list that includes heat and severe storms, and stating which
   list is explained avoids the "two different lists" confusion Northline described.
 - **D11. Losses = damage reported in NOAA Storm Events records, shown separately.** Decision: the
-  property and crop damage fields of the Storm Events records behind each event-based count
-  (ice storms, floods, severe storms) and of the hurricane and tropical storm records matched to
-  hurricane hits (D12) are shown only in a separate block labelled "Damage reported for the
+  property and crop damage fields of the Storm Events records behind each event-day count
+  (ice storms, floods, severe storms), of the hurricane and tropical storm records matched to
+  hurricane hits (D12) and of the winter, cold and heat records matched to station days (D13)
+  are shown only in a separate block labelled "Damage reported for the
   hub's county or zone (NOAA Storm Events). Community-wide, not Northline's costs, not adjusted
   for inflation." The flood block adds that flood totals include flooding and storm surge caused
   by hurricanes and tropical storms. Every amount lists the event IDs it was summed from; each
-  event ID appears in at most one block, so nothing is counted twice; a blank field is "not
-  reported", never $0; damage never enters any score, ranking or explanation. The rule
+  event ID appears in at most one block, so nothing is counted twice; every block shows how
+  many records of its types were not included; a blank field is "not reported", never $0;
+  damage never enters any score, ranking or explanation, and appears in answers only when cost,
+  losses or damage are asked about (D15). The rule
   throughout is that a damage block describes the same events or storms as its count. Reason:
   Northline asked for public loss figures shown separately. NOAA event damage was chosen over
   the FEMA National Risk Index because every amount traces to individual event records, like
   every other figure in the tool, while the Risk Index is a modelled estimate of expected annual
   loss for the whole county that cannot be traced to events. Limitations: the amounts are NWS
   estimates made at the time, often left blank, cover the whole county or forecast zone rather
-  than the hub, and are in nominal dollars. Snow, cold and heat days are counted from station
-  data, which has no damage; NOAA's winter storm, cold and heat event records do carry damage but
-  use different definitions from the day counts, so they are not included.
+  than the hub, and are in nominal dollars; matched blocks (D12, D13) leave out records that do
+  not match a counted storm or day, and show how many.
 - **D12. Hurricane damage = only the storms counted as hits.** Decision: Storm Events hurricane
   and tropical storm records for the hub's forecast zones count toward hurricane damage only if
   they begin between 1 day before and 2 days after the date of a HURDAT2 hit for that hub
@@ -643,6 +665,38 @@ is a configuration change only.
   about the same storms. The window allows for hurricane or tropical storm conditions starting
   before the center's closest approach and lasting after it, while staying short enough that two
   different storms are very unlikely to fall inside it.
+- **D13. Snow, cold and heat damage = NWS records on the counted days.** Decision: NWS winter
+  records (Winter Storm, Heavy Snow, Blizzard, Lake-Effect Snow, Winter Weather, Sleet) count
+  toward snow damage, cold records (Cold/Wind Chill, Extreme Cold/Wind Chill) toward cold damage,
+  and heat records (Heat, Excessive Heat) toward heat damage, only if the record's dates overlap
+  a day counted as a snow, cold or heat day at the hub's station. Each amount lists its event IDs
+  and the matched day; each block shows how many records were not included; if the station's
+  days are unknown (the measure is insufficient data, or the record falls in a season that fails
+  the completeness rule), the block or record is "insufficient data", never $0. Ice Storm stays
+  only in the ice storm block; Frost/Freeze is not used (it is about crops at temperatures well
+  above our 0°F cold day). Reason: winter is the core of the brief and Northline asked for
+  public losses shown separately, so leaving winter damage out would be the most visible gap.
+  NWS records follow regional warning criteria (a winter storm in Memphis needs far less snow
+  than one in Minneapolis), so showing their own count next to our snow days would create two
+  counts that rank hubs differently; tying the damage to the days we already count keeps one
+  count and one story per hazard, the same rule as D12. Limitations: a zone record can be dropped
+  when the storm hit the zone but the airport stayed under the threshold; cold records often
+  follow wind chill and heat records the heat index, so some do not overlap a counted day (for
+  example, Miami's heat damage will be thin under the 100°F heat day of D6).
+- **D14. Event-based measures count event days.** Decision: ice storms, floods and severe storms
+  are counted as event days per hub and measure: distinct dates on which at least one matching
+  record began. All event IDs are still listed and damage still sums every record. Reason:
+  Storm Events writes one record per forecast zone, and a severe storm can file many hail reports
+  in one county, so counting records would inflate hubs with more zones (Chicago has three) and
+  change as zones were split over the years. Days match the station measures (snow, cold and heat
+  days) and do not depend on how each NWS office groups its records. A day with records of two
+  types in the same measure (for example Flood and Flash Flood) is one flood day.
+- **D15. Damage only when asked.** Decision: answers include damage only when the question asks
+  about cost, losses or damage; ranking, lookup, comparison and explanation answers stay on
+  frequency, and the structured ranking, figure, comparison and explanation results never contain
+  damage. Investment and forecast refusals offer frequency figures as evidence, not damage. Reason: Ofek said to start from frequency and the brief asks for clear, defensible
+  answers; putting dollars next to every ranking would distract from the frequency ranking and
+  invite reading damage as a ranking input.
 
 ### Our assumptions (not asked)
 
