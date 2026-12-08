@@ -1,0 +1,84 @@
+"""Demo UI (T031): the page is served, and its renderer shows what the results say.
+
+`src/northline/web/app.js` holds pure functions from API results to HTML; this test runs them
+in Node on a real `/v1/ask` answer and checks decisions D16, D18 and D19 in the output.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from northline.assistant.providers.scripted import ScriptedTurn
+
+T1 = {"Authorization": "Bearer token-one"}
+APP_JS = Path(__file__).resolve().parents[2] / "src" / "northline" / "web" / "app.js"
+NODE = shutil.which("node")
+
+
+def render(answer: dict) -> str:
+    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(ui.renderAnswer({json.dumps(answer)}));"
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30)
+    return out.stdout
+
+
+def test_page_is_served_and_uses_only_the_public_api(api_client):
+    page = api_client.get("/")
+    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    html = page.text
+    assert '<script src="/app.js"></script>' in html
+    assert "/v1/ask" in html and "sessionStorage" in html and "conversation_id" in html  # token asked once
+    assert set(re.findall(r'fetch\("(/[^"]*)"', html)) <= {"/v1/ask"}
+    js = api_client.get("/app.js")
+    assert js.status_code == 200 and "renderAnswer" in js.text
+    assert "–" not in html + js.text and "—" not in html + js.text
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_client, d19_config_dir):
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns, config_dir=d19_config_dir)
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    data = answer["results"][0]["data"]
+    html = render(answer)
+
+    assert "Alpha ranks first." in html
+    # ranking table rows come from results, in order
+    assert re.findall(r'<tr data-hub="([a-z]+)"', html) == [r["hub_id"] for r in data["rows"]]
+    # D16: station, station county and event county for every hub, with the note where they differ
+    for entry in data["rows"] + data["not_ranked"]:
+        loc = entry["location"]
+        assert loc["station_id"] in html and loc["station_county"] in html and loc["event_county"] in html
+    alpha_loc = data["rows"][0]["location"] if data["rows"][0]["hub_id"] == "alpha" else None
+    alpha_loc = alpha_loc or next(r["location"] for r in data["rows"] if r["hub_id"] == "alpha")
+    assert alpha_loc["note"] and alpha_loc["note"] in html
+    # D18: the not-ranked hub is listed below the table with its reason and its figures
+    (echo,) = data["not_ranked"]
+    section = html.split('<div class="not-ranked">', 1)[1]
+    assert f'data-hub="{echo["hub_id"]}"' in section and echo["reason"] in section
+    assert '<span class="status">insufficient data</span>' in section
+    assert 'data-hub="echo"' not in html.split('<div class="not-ranked">', 1)[0]  # not given a rank
+    # D19: alpha's ice is shown as "not applicable", never as 0
+    alpha_row = re.search(r'<tr data-hub="alpha">(.*?)</tr>', html).group(1)
+    assert '<span class="status">not applicable</span>' in alpha_row
+    ice = next(f for f in next(r for r in data["rows"] if r["hub_id"] == "alpha")["figures"] if f["measure_id"] == "ice_storms")
+    assert ice["value"] is None and ice["status"] == "not_applicable"
+    # parameters used, sources, data as of, CSV download for the same query
+    assert "Parameters used" in html and "Sources" in html and f"Data as of {data['data_as_of']}" in html
+    assert 'data-csv="/v1/rankings/winter.csv"' in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rendered_template_answer_and_escaping(make_ask_client):
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter", "region": "midwest", "exclude_hazards": ["snow"]})]),
+             ScriptedTurn(text="<script>alert(1)</script> 99 days")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Midwest without snow?"}, headers=T1).json()
+    html = render(answer)
+    assert answer["narrative_source"] == "template"  # 99 is not in any result
+    assert "<script>" not in html
+    assert "built from the results by fixed rules" in html
+    assert 'data-csv="/v1/rankings/winter.csv?region=midwest&amp;exclude=snow"' in html

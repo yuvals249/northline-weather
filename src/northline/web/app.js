@@ -1,0 +1,138 @@
+// Rendering for the demo UI. Pure functions from API results to HTML strings, so they can be
+// tested without a browser (tests/contract/test_ui.py runs them in Node). Every figure shown
+// here comes from the structured `results`; the narrative is shown as text only.
+// Decisions D16, D18, D19: each hub shows its station and counties; not-ranked hubs are listed
+// with their reason; "insufficient data" and "not applicable" are words, never 0.
+(function (root) {
+  "use strict";
+
+  var STATUS = {
+    insufficient_data: "insufficient data",
+    not_applicable: "not applicable",
+    no_events_recorded: "no events recorded",
+  };
+
+  function esc(value) {
+    return String(value === null || value === undefined ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function figureCell(f) {
+    if (f.value === null || f.value === undefined) {
+      var word = STATUS[f.status] || f.status;
+      var cov = f.coverage ? " (" + f.coverage.seasons_used + "/" + f.coverage.seasons_total + ")" : "";
+      return '<span class="status">' + esc(word) + "</span>" + esc(cov);
+    }
+    var text = Number(f.value).toFixed(2);
+    if (f.status === "no_events_recorded") text += "*";
+    if (f.coverage) text += " (" + f.coverage.seasons_used + "/" + f.coverage.seasons_total + ")";
+    return esc(text);
+  }
+
+  function locationHtml(loc) {
+    var html =
+      '<div class="where">Station ' + esc(loc.station_id) + " " + esc(loc.station_name) +
+      " (" + esc(loc.station_county) + "); storm events: " + esc(loc.event_county) + "</div>";
+    if (loc.note) html += '<div class="note">' + esc(loc.note) + "</div>";
+    return html;
+  }
+
+  function csvUrl(q) {
+    var parts = [];
+    if (q.region) parts.push("region=" + encodeURIComponent(q.region));
+    (q.exclude_hazards || []).forEach(function (h) {
+      parts.push("exclude=" + encodeURIComponent(h));
+    });
+    if (q.window && q.window !== "history") parts.push("window=" + encodeURIComponent(q.window));
+    if (q.year !== null && q.year !== undefined) parts.push("year=" + encodeURIComponent(q.year));
+    return "/v1/rankings/" + encodeURIComponent(q.hazard_group) + ".csv" + (parts.length ? "?" + parts.join("&") : "");
+  }
+
+  function renderRanking(r) {
+    var p = r.parameters_used;
+    var measures = r.query.measures;
+    var windows = Object.keys(p.time_windows).map(function (k) {
+      var w = p.time_windows[k];
+      return esc(w.label) + " (" + (k === "winter" ? "winters" : "calendar years") + ")";
+    });
+    var html = '<section class="ranking">';
+    html += '<div class="params"><h3>Parameters used</h3><ul>';
+    html += "<li>Ranking: " + esc(p.ranking) + "</li>";
+    html += "<li>Region: " + esc(p.region.name) + " (" + esc(p.region.hubs.join(", ")) + ")" +
+      (p.region.source ? ", source: " + esc(p.region.source) : "") + "</li>";
+    html += "<li>Window: " + windows.join("; ") + "</li>";
+    html += "<li>Measures and weights: " + p.measures.map(function (m) {
+      return esc(m.label) + " (" + Number(m.weight).toFixed(4) + ")";
+    }).join(", ") + "</li>";
+    if (p.excluded_hazards.length) html += "<li>Excluded hazards: " + esc(p.excluded_hazards.join(", ")) + "</li>";
+    html += "<li>Completeness rule (" + esc(p.completeness_rule.source) + "): a season counts with at least " +
+      Math.round(p.completeness_rule.min_day_share_per_season * 100) + "% of days; a hub needs at least " +
+      Math.round(p.completeness_rule.min_season_share * 100) + "% of seasons</li>";
+    html += "</ul></div>";
+
+    html += '<table class="rank-table"><thead><tr><th>#</th><th>Hub</th><th>Score</th>';
+    measures.forEach(function (m) {
+      html += "<th>" + esc(m) + "</th>";
+    });
+    html += "<th>Notes</th></tr></thead><tbody>";
+    r.rows.forEach(function (row) {
+      html += '<tr data-hub="' + esc(row.hub_id) + '"><td>' + row.rank + "</td><td>" + esc(row.hub_name) +
+        locationHtml(row.location) + "</td><td>" + Number(row.score).toFixed(4) + "</td>";
+      row.figures.forEach(function (f) {
+        html += "<td>" + figureCell(f) + "</td>";
+      });
+      var notes = row.tied_with.length ? "tied with " + row.tied_with.join(", ") : "";
+      html += "<td>" + esc(notes) + "</td></tr>";
+    });
+    html += "</tbody></table>";
+
+    if (r.not_ranked.length) {
+      html += '<div class="not-ranked"><h3>Not ranked</h3><p>A hub is ranked only when every measure has ' +
+        "sufficient data; missing data is never read as 0.</p><ul>";
+      r.not_ranked.forEach(function (nr) {
+        html += '<li data-hub="' + esc(nr.hub_id) + '"><strong>' + esc(nr.hub_name) + "</strong>: not ranked - " +
+          esc(nr.reason) + ". Figures: " + nr.figures.map(function (f) {
+            return esc(f.measure_id) + " " + figureCell(f);
+          }).join("; ") + locationHtml(nr.location) + "</li>";
+      });
+      html += "</ul></div>";
+    }
+
+    html += '<div class="sources"><h3>Sources</h3><ul>';
+    p.measures.forEach(function (m) {
+      html += "<li>" + esc(m.id) + ": " + esc(m.source) + "</li>";
+    });
+    html += "</ul><p>* no events recorded in the window; a missing event report cannot be detected. " +
+      "(n/m) = seasons meeting the completeness rule / seasons in the window.</p>";
+    html += '<p class="asof">Data as of ' + esc(r.data_as_of) + ", snapshot " + esc(r.snapshot_id) +
+      ", config " + esc(r.config_version) + "</p>";
+    html += '<p class="method">' + esc(r.method) + "</p></div>";
+    html += '<button type="button" class="csv" data-csv="' + esc(csvUrl(r.query)) + '">Download CSV</button>';
+    html += "</section>";
+    return html;
+  }
+
+  function renderAnswer(a) {
+    var html = '<article class="answer">';
+    html += '<div class="narrative">' + a.narrative.split(/\n+/).map(function (p) {
+      return "<p>" + esc(p) + "</p>";
+    }).join("") + "</div>";
+    if (a.narrative_source === "template") {
+      html += '<p class="meta">This text was built from the results by fixed rules' +
+        (a.guard && a.guard.replaced ? " (the model's text named a number not found in the results)" : "") + ".</p>";
+    }
+    if (a.changed && a.changed.length) html += '<p class="meta">Changed from the previous answer: ' + esc(a.changed.join(", ")) + "</p>";
+    (a.results || []).forEach(function (res) {
+      if (res.kind === "ranking") html += renderRanking(res.data);
+    });
+    html += "</article>";
+    return html;
+  }
+
+  var api = { esc: esc, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderAnswer: renderAnswer };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.Northline = api;
+})(this);

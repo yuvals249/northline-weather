@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northline hub weather risk</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 1100px; padding: 1.5rem; color: #1d2430; }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  form { display: flex; gap: .5rem; margin: 1rem 0; }
+  input[type=text] { flex: 1; padding: .55rem .7rem; font: inherit; border: 1px solid #b8c0cc; border-radius: 6px; }
+  button { padding: .5rem .9rem; font: inherit; border: 1px solid #8a94a6; border-radius: 6px; background: #f4f6f9; cursor: pointer; }
+  .answer { border-top: 1px solid #dde2ea; padding-top: 1rem; margin-top: 1rem; }
+  .question { font-weight: 600; margin-top: 1.25rem; }
+  .meta, .where, .note, .asof, .method { color: #5a6475; font-size: .85rem; }
+  .note { color: #8a5a00; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .9rem; }
+  th, td { border-bottom: 1px solid #e3e7ee; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  .status { font-style: italic; }
+  .params ul, .sources ul, .not-ranked ul { margin: .25rem 0; padding-left: 1.2rem; }
+  h3 { font-size: .95rem; margin: .75rem 0 .25rem; }
+  .error { color: #a40000; }
+</style>
+</head>
+<body>
+<h1>Northline hub weather risk</h1>
+<p class="meta">Answers come from stored NOAA data with a fixed ranking method. The table and figures are
+computed by the system; the text above them is written by a language model and checked against them.</p>
+<form id="ask">
+  <input id="question" type="text" maxlength="500" placeholder="Which Midwest hubs get hit worst in winter?" autocomplete="off">
+  <button type="submit">Ask</button>
+  <button type="button" id="new">New conversation</button>
+</form>
+<div id="log"></div>
+<script src="/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var conversationId = null;
+  var log = document.getElementById("log");
+
+  function token() {
+    var t = sessionStorage.getItem("northline-token");
+    if (!t) {
+      t = window.prompt("Demo sign-in token:");
+      if (t) sessionStorage.setItem("northline-token", t.trim());
+    }
+    return t;
+  }
+
+  function add(html) {
+    var div = document.createElement("div");
+    div.innerHTML = html;
+    log.appendChild(div);
+    div.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  document.getElementById("new").addEventListener("click", function () {
+    conversationId = null;
+    log.innerHTML = "";
+  });
+
+  document.getElementById("ask").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var input = document.getElementById("question");
+    var q = input.value.trim();
+    if (!q) return;
+    add('<p class="question">' + Northline.esc(q) + "</p>");
+    input.value = "";
+    fetch("/v1/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token() },
+      body: JSON.stringify({ question: q, conversation_id: conversationId }),
+    }).then(function (resp) {
+      return resp.json().then(function (body) { return { status: resp.status, body: body }; });
+    }).then(function (r) {
+      if (r.status === 401) sessionStorage.removeItem("northline-token");
+      if (r.status !== 200) {
+        add('<p class="error">' + Northline.esc(r.body.error || "request failed") + "</p>");
+        return;
+      }
+      conversationId = r.body.conversation_id;
+      add(Northline.renderAnswer(r.body));
+    }).catch(function () {
+      add('<p class="error">The server could not be reached.</p>');
+    });
+  });
+
+  // CSV download with the sign-in header (a plain link cannot send it).
+  log.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("button.csv");
+    if (!btn) return;
+    fetch(btn.getAttribute("data-csv"), { headers: { "Authorization": "Bearer " + token() } })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("download failed");
+        var name = (resp.headers.get("Content-Disposition") || "").split("filename=")[1] || "ranking.csv";
+        return resp.blob().then(function (blob) { return { blob: blob, name: name.replace(/"/g, "") }; });
+      })
+      .then(function (f) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(f.blob);
+        a.download = f.name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      })
+      .catch(function () { add('<p class="error">The CSV could not be downloaded.</p>'); });
+  });
+})();
+</script>
+</body>
+</html>

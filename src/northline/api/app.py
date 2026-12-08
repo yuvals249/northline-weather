@@ -1,5 +1,4 @@
-"""FastAPI service: structured endpoints over the engine and `POST /v1/ask` (contracts/api.md,
-Principle VIII).
+"""FastAPI service: structured endpoints over the engine, `POST /v1/ask` and the demo UI (contracts/api.md, Principle VIII).
 
 Config and the current snapshot are loaded read-only at startup. Structured responses carry
 snapshot_id, data_as_of and config_version and contain no timestamps, so the same request
@@ -13,7 +12,7 @@ import os
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from northline.api.auth import current_user, load_tokens
@@ -27,6 +26,9 @@ from northline.engine import seasons as seasons_mod
 from northline.engine.meta import Meta, build_meta
 from northline.engine.ranking import AVAILABLE_GROUPS, RankingResult, UnknownGroup, UnknownHazard, UnknownRegion, rank
 from northline.snapshot import Snapshot, current_snapshot, open_snapshot
+
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+
 
 class AskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -83,6 +85,14 @@ def create_app(
     @app.get("/healthz", response_model=Health)
     def healthz(cfg: Config = Depends(get_cfg), snap: Snapshot = Depends(get_snap)) -> Health:
         return Health(status="ok", snapshot_id=snap.snapshot_id, data_as_of=snap.data_as_of, config_version=cfg.version)
+
+    @app.get("/", include_in_schema=False)
+    def ui() -> FileResponse:
+        return FileResponse(WEB_DIR / "index.html", media_type="text/html")
+
+    @app.get("/app.js", include_in_schema=False)
+    def ui_script() -> FileResponse:
+        return FileResponse(WEB_DIR / "app.js", media_type="text/javascript")
 
     @app.get("/v1/meta", response_model=Meta)
     def meta(
