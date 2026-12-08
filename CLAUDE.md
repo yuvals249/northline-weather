@@ -58,7 +58,9 @@ cold about 30 minutes. There is no linter configured.
   `ranking.py` (`rank()` returning `RankingResult` with `rows` and `not_ranked`; groups are
   `winter`, `all` and one per hazard, D26), `explain.py` (`Explanation`, D23), `compare.py`
   (`Comparison`: figures side by side, not a ranking, D26). Hurricane figures count HURDAT2 hits
-  from `hurricane_hits` and name their storms (D27).
+  from `hurricane_hits` and name their storms (D27). `damage.py` (`DamageResult`, D11-D13, D28)
+  is the only engine module that reads the damage columns; a test checks this, and that every
+  ranking, explanation and comparison is identical whatever the damage values are (D15).
 - **API** (`src/northline/api/app.py`, `create_app(config_dir, snapshots_root)`): FastAPI with
   bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses contain no
   timestamps, so the same request returns byte-identical JSON.
@@ -80,7 +82,8 @@ cold about 30 minutes. There is no linter configured.
     guard (D21 and D25: a narrative number must equal, after rounding half up to its written
     decimals or as a percent of a share, a number in the tool output or the query, never one
     only in the question; dates and season labels are whole tokens, so their day and month
-    parts are not figures; tokens mixing letters and digits are identifiers and are ignored).
+    parts are not figures; "$" amounts must match a `*_usd` amount of a damage result in the
+    same answer, D28; tokens mixing letters and digits are identifiers and are ignored).
   - `prompt.py` (system instructions from config) and `template.py` (fixed answers and refusals).
 - **Audit** (`src/northline/audit.py`): one JSON line per question in `var/audit/YYYY-MM-DD.jsonl`
   (`NORTHLINE_AUDIT_DIR` overrides the folder); no tokens or keys.
@@ -128,7 +131,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D27 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D28 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

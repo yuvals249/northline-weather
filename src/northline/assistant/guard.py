@@ -16,6 +16,11 @@ Dates (2024-12-31) and season labels (2025-26) are whole tokens (D25): in the al
 date adds itself and its year, and a season label adds itself and both its years, never the day,
 month or the two-digit end; in the narrative a date or season label passes only if the same
 token is allowed. Without this, the dates in a tool output would allow every number from 1 to 31.
+
+Dollar amounts (D28): a number written with "$" (optionally with thousand/K, million/M or
+billion/B) is checked only against the amounts under `*_usd` keys of a damage result in the same
+answer, rounded half up in the written unit ("$1.2 million" matches 1,234,000). Any other dollar
+figure fails, so a cost can only come from a DamageReport.
 """
 
 from __future__ import annotations
@@ -35,6 +40,10 @@ _NARRATIVE_NUMBER = re.compile(r"(?<![A-Za-z\d.])(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?=
 # Dates and season labels, read as whole tokens before single numbers (D25).
 _DATE = re.compile(r"(?<![A-Za-z\d.\-])(\d{4})-\d{2}-\d{2}(?![\d\-])")
 _SEASON = re.compile(r"(?<![A-Za-z\d.\-])(\d{4})-(\d{2})(?![\d\-])")
+_DOLLAR = re.compile(
+    r"\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s?(thousand|million|billion|bn|mn|[KMB])(?![A-Za-z]))?", re.IGNORECASE
+)
+_SCALE = {"thousand": 3, "k": 3, "million": 6, "mn": 6, "m": 6, "billion": 9, "bn": 9, "b": 9}
 _DASHES = re.compile(r"\s*[–—]\s*")
 
 
@@ -117,6 +126,7 @@ def numbers_in_text(text: str) -> list[str]:
 class Allowed:
     numbers: set[Decimal] = field(default_factory=set)
     tokens: set[str] = field(default_factory=set)  # dates and season labels, whole (D25)
+    dollars: set[Decimal] = field(default_factory=set)  # amounts under *_usd keys (D28)
 
 
 def _collect(value: Any, out: Allowed) -> None:
@@ -137,9 +147,19 @@ def _collect(value: Any, out: Allowed) -> None:
         for k, v in value.items():
             _collect(k, out)
             _collect(v, out)
+            if isinstance(k, str) and k.endswith("_usd"):
+                _collect_dollars(v, out)
     elif isinstance(value, (list, tuple)):
         for v in value:
             _collect(v, out)
+
+
+def _collect_dollars(value: Any, out: Allowed) -> None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        out.dollars.add(abs(Decimal(str(value))))
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            _collect_dollars(v, out)
 
 
 def allowed_numbers(*sources: Any) -> Allowed:
@@ -181,8 +201,25 @@ class GuardResult:
     followup_check: str | None = None  # added with follow-ups (T044)
 
 
+def dollar_allowed(number: str, scale: str | None, dollars: set[Decimal]) -> bool:
+    n = _to_decimal(number)
+    if n is None:
+        return False
+    places = _decimals(number)
+    shift = _SCALE[scale.lower()] if scale else 0
+    return any(_round(a.scaleb(-shift), places) == n for a in dollars)
+
+
 def check_numbers(narrative: str, allowed: Allowed) -> GuardResult:
     result = GuardResult()
+
+    def take_dollar(m: re.Match) -> str:
+        result.numbers_checked += 1
+        if not dollar_allowed(m.group(1).rstrip(","), m.group(2), allowed.dollars):
+            result.failed_numbers.append(m.group(0).strip())
+        return " " * len(m.group(0))
+
+    narrative = _DOLLAR.sub(take_dollar, narrative)
     tokens, rest = _whole_tokens(narrative)
     for tok, _ in tokens:  # a date or season label passes only as the same whole token
         result.numbers_checked += 1

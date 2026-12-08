@@ -21,7 +21,7 @@ Response `200`: `Answer` (narrative, structured results, query, changed fields, 
 guard result, snapshot and config version). A follow-up sends the returned `conversation_id`.
 
 `results` is a list of `{kind, data}` items, where `kind` is `ranking`, `explanation`,
-`figures` or `comparison` (later also `damage`) and `data` is exactly what the matching
+`figures`, `comparison` or `damage` and `data` is exactly what the matching
 structured endpoint returns for the same parameters. `query` is the validated tool input of the
 last tool call; `guard` includes `failed_numbers`.
 
@@ -42,7 +42,7 @@ use the LLM.
 | `GET /v1/hubs/{hub_id}/figures` | `measure` (repeatable; none means every measure built so far), `window` (default `history`), `year` (only for `calendar_year` and `snow_season`; default the last complete one) | `FigureLookup` (spec D24): the query with the year used, the hub and its `location`, the `figures` (each period with the window in words and exact dates, station coverage with `missing_days`), and `alternatives`, the other windows that can be asked for |
 | `GET /v1/compare` | `hubs` (2 or more, repeatable), `hazards` (repeatable; none means all), `window`, `year` | `Comparison` (spec D26): per measure of the chosen hazards, each hub's `Figure` (with `not_applicable` where configured, never 0) and the `highest` hub among those with sufficient data; not a ranking |
 | `GET /v1/explain` | `hub`, optional `other`, plus the ranking parameters (`group` default `winter`, `region`, `exclude`, `window`, `year`) | `Explanation` (spec D23): both hubs' positions, per measure the figures, scaled values, weight, contributions and difference, the tie-break when tied, the ranking query it explains; a not-ranked hub gets its reason, never a position (D18) |
-| `GET /v1/damage` | `hubs` (1 or more), `measures` (repeatable; the measures in `[damage].measures`), `window`, `year` | list of `DamageReport`, each with its label, note, status, event IDs and records not included (hurricane amounts also name their HURDAT2 storm, snow, cold and heat amounts their station day); separate from rankings |
+| `GET /v1/damage` | `hubs` (1 or more, repeatable), `measures` (repeatable; the measures in `[damage].measures`; none means all), `window`, `year` | `DamageResult` (spec D28): the query, the configured label and one `DamageReport` per hub and measure, each with its label, note, status, event IDs and records not included (hurricane amounts also name their HURDAT2 storm, snow, cold and heat amounts their station day); separate from rankings |
 | `GET /v1/changes` | optional `hub`, optional `from`, `to` snapshot IDs (default: previous and current) | `ChangeReport`, or `404` with a message if there is no earlier snapshot |
 
 Errors share one shape: `{"error": "..."}`, with `"valid": [...]` where there is a list. An

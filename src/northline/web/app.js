@@ -244,6 +244,58 @@
     return html;
   }
 
+  function money(v) {
+    if (v === null || v === undefined) return '<span class="status">not reported</span>';
+    var whole = Math.round(v) === v;
+    return esc("$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }));
+  }
+
+  var DAMAGE_STATUS = {
+    no_matching_records: "no matching records",
+    not_applicable: "not applicable",
+    insufficient_data: "insufficient data (the station's days are unknown)",
+  };
+
+  // Reported damage (FR-011, D11 to D15): its own panel with the configured label, never next
+  // to a score; blanks are "not reported", never $0; every amount lists its event IDs.
+  function renderDamage(d) {
+    var html = '<section class="damage"><h3>Reported damage</h3><p class="label">' + esc(d.label) + "</p>";
+    d.reports.forEach(function (r) {
+      html += '<div class="damage-block" data-hub="' + esc(r.hub_id) + '" data-measure="' + esc(r.measure_id) + '">' +
+        "<h4>" + esc(r.hub_name + ": " + measureName(r.measure_id)) + "</h4><p>" + esc(r.period.description) + "</p>";
+      if (r.status !== "ok") {
+        html += '<p><span class="status">' + esc(DAMAGE_STATUS[r.status] || r.status) + "</span></p>";
+      } else {
+        html += "<p>Property " + money(r.property.reported_total_usd) + " (" + r.property.events_reported + " of " +
+          r.events_matched + " records with an amount); crops " + money(r.crops.reported_total_usd) + "</p>";
+        html += '<table class="damage-table"><thead><tr><th>Event ID</th><th>Date</th><th>Type</th><th>Area</th>' +
+          "<th>Property</th><th>Crops</th><th>Matched to</th></tr></thead><tbody>";
+        r.events.forEach(function (e) {
+          var matched = e.storm_id ? e.storm_name + " (" + e.storm_id + ", hit " + e.hit_date + ")" : (e.matched_day ? "station day " + e.matched_day : "");
+          if (e.flags && e.flags.length) matched += " [" + e.flags.join(", ") + "]";
+          html += '<tr data-event="' + e.event_id + '"><td>' + e.event_id + "</td><td>" + esc(e.date) + "</td><td>" +
+            esc(e.event_type) + "</td><td>" + esc(e.area) + "</td><td>" + money(e.property_usd) + "</td><td>" +
+            money(e.crops_usd) + "</td><td>" + esc(matched) + "</td></tr>";
+        });
+        html += "</tbody></table>";
+      }
+      if (r.storms && r.storms.length) {
+        html += "<p>Storms counted as hits: " + r.storms.map(function (s) {
+          return esc(s.name + " " + s.hit_date + " (" + s.events_matched + " records)");
+        }).join(", ") + "</p>";
+      }
+      var nr = r.records_not_included;
+      html += '<p class="meta">Records not included: ' + nr.count + (nr.count ? " (" + Object.keys(nr.reasons).map(function (k) {
+        return esc(k.replace(/_/g, " ") + " " + nr.reasons[k]);
+      }).join(", ") + ")" : "") + "</p>";
+      if (r.note) html += '<p class="note">' + esc(r.note) + "</p>";
+      html += locationHtml(r.location) + "</div>";
+    });
+    html += '<p class="asof">Source: NOAA Storm Events; data as of ' + esc(d.data_as_of) + ", snapshot " +
+      esc(d.snapshot_id) + ", config " + esc(d.config_version) + "</p></section>";
+    return html;
+  }
+
   // Lookup (US3): one hub's figures for one window, with the exact dates, coverage (missing days
   // are shown, never counted as 0) and the other windows that can be asked for.
   function renderFigures(lk) {
@@ -284,12 +336,13 @@
       if (res.kind === "explanation") html += renderExplanation(res.data);
       if (res.kind === "figures") html += renderFigures(res.data);
       if (res.kind === "comparison") html += renderComparison(res.data);
+      if (res.kind === "damage") html += renderDamage(res.data);
     });
     html += "</article>";
     return html;
   }
 
-  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

@@ -215,19 +215,27 @@ and `hub_b` (optional) positions (`status` `ranked` | `not_ranked`, `rank`, `ran
 largest first), `statement`, `method`, `snapshot_id`, `data_as_of`, `config_version`. The
 arithmetic is fixed in spec D23.
 
+### DamageResult (spec D28)
+
+`query` (`kind` `damage`, `hubs`, `measures`, `window`, `year`), `label`, `reports` (list of
+DamageReport), `snapshot_id`, `data_as_of`, `config_version`.
+
 ### DamageReport
 
-`hub_id`, `measure_id`, `period`, `label` (the configured label, always present), `note` (from
-`[damage.notes]`, if any), `status` (`ok` | `not_applicable` for hurricanes at hubs where they
-do not apply | `insufficient_data` when the station days needed for matching are unknown),
-`events_matched`, `records_not_included` (count, with reasons `outside_window` |
-`no_counted_day` | `station_days_unknown`; always 0 for ice storms, floods and severe storms),
-and for each of `property` and `crops`:
-`reported_total_usd` (sum of reported amounts, or null shown as "not reported" when no event
-has one), `events_reported`, `events_not_reported`, `events` (each `event_id`, `date`,
-`event_type`, `amount_usd` or null for "not reported", for hurricanes `storm_id`,
-`storm_name`, `hit_date` and a `flags` entry `matched_two_hits` when it fell in two windows, and
-for snow, cold and heat the `matched_day`);
+`hub_id`, `hub_name`, `measure_id`, `measure_label`, `period`, `label` (the configured label,
+always present), `note` (from `[damage.notes]`, if any), `status` (`ok` | `no_matching_records`
+| `not_applicable` for hurricanes at hubs where they do not apply | `insufficient_data` when
+the hub's figure for the measure is insufficient data), `location`, `storms` (hurricanes: each
+hit in the window with `storm_id`, `name`, `hit_date`, `events_matched`, `property_usd`),
+`events_matched`, `records_not_included` (`count`, `reasons` counted by `outside_window` |
+`no_counted_day` | `station_days_unknown`, and the `event_ids`; always 0 for ice storms, floods
+and severe storms), for each of `property` and `crops` a total: `reported_total_usd` (sum of
+reported amounts, or null shown as "not reported" when no event has one), `events_reported`,
+`events_not_reported`; and one `events` list (each `event_id`, `date`, `end_date`,
+`event_type`, `area`, `property_usd` and `crops_usd` (null for "not reported"),
+`source_file`, for hurricanes `storm_id`, `storm_name`, `hit_date` and a `flags` entry
+`matched_two_hits` when it fell in two windows, and for snow, cold and heat the
+`matched_day`);
 `source` (dataset, area, source files, and for hurricanes HURDAT2 and the match window),
 `snapshot_id`, `data_as_of`, `config_version`. Only for the measures in `[damage].measures`.
 Never part of `RankingResult`, `Explanation`, `Figure`, comparison results or any score; in

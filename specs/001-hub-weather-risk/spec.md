@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -882,6 +882,26 @@ is a configuration change only.
   fixes the rule but not which time, distance and wind are reported; the hit date anchors the
   hurricane damage window (D12), and the closest qualifying point is the time the hub was most
   exposed at hurricane strength. Made 2026-12-08 while implementing T037 and T038.
+
+- **D28. Damage results and dollar figures.** Decision: `GET /v1/damage` and
+  `get_reported_damage` return one `DamageResult` (the query with the year used, the configured
+  label, and one `DamageReport` per hub and measure) rather than a bare list, so it fits an
+  answer's results like the other kinds. Each report lists every matched event once with both
+  amounts (property and crops), the totals per amount, the records not included with their
+  reasons and IDs, and, for hurricanes, every hit in the window with its matched record count,
+  so a hit with no records (Beryl 2024 at Houston) is visible. A block's status is `ok` when it
+  has matched records, `no_matching_records` when it has none (shown in words, never $0),
+  `not_applicable` where the hazard does not apply, and `insufficient_data` where the hub's
+  figure for that measure is insufficient data (for every measure, not only snow, cold and
+  heat).
+  The model sees the totals, the counts and the five largest events; the full list stays in
+  the result and the UI. In the number guard, a number written with "$" (optionally with
+  thousand/K, million/M or billion/B) passes only if, rounded half up in the written unit, it
+  equals an amount under a `*_usd` key of a damage result in the same answer; any other dollar
+  figure fails. Reason: FR-011 asks that every amount trace to event IDs and that a dollar
+  figure never appear without the damage block; a bare list cannot carry the query and label
+  once, and the per-storm list answers "which storms are these?" without a second call.
+  Made 2026-12-08 while implementing T042.
 
 ### Our assumptions (not asked)
 

@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from northline.config import Config
 from northline.engine.compare import Comparison, compare
+from northline.engine.damage import DamageResult, damage
 from northline.engine.explain import Explanation, HubNotInView, explain
 from northline.engine.measures import FigureLookup, UnknownHub, UnknownMeasure, available_measures, lookup
 from northline.engine.meta import build_meta
@@ -77,6 +78,13 @@ class CompareInput(_Input):
     year: int | None = None
 
 
+class DamageInput(_Input):
+    hub_ids: list[str]
+    measures: list[str] = []
+    window: str = "history"
+    year: int | None = None
+
+
 class DeclineInput(_Input):
     reason: Literal["off_topic", "investment", "forecast", "manipulation"]
     offer_evidence: list[str] = []
@@ -87,7 +95,7 @@ class ToolResult:
     name: str
     ok: bool
     output: dict[str, Any]  # what the model sees
-    kind: str = "error"  # ranking | explanation | figures | comparison | meta | decline | error
+    kind: str = "error"  # ranking | explanation | figures | comparison | damage | meta | decline | error
     result: dict[str, Any] | None = None  # full structured result for the answer
     query: dict[str, Any] | None = None  # the validated input, for results
     refusal_reason: str | None = None
@@ -192,6 +200,30 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
         },
         {
             "type": "function",
+            "name": "get_reported_damage",
+            "description": "Reported property and crop damage from NOAA Storm Events for hubs and measures, "
+            "separate from every ranking. Call it ONLY when the question asks about cost, losses or damage. "
+            "Each block carries a label that must be stated: damage reported for the hub's county or zone, "
+            "community-wide, not Northline's costs, not adjusted for inflation. Blank amounts are 'not "
+            "reported', never $0.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "hub_ids": {"type": "array", "items": {"type": "string", "enum": hubs}, "minItems": 1},
+                    "measures": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": list(cfg.settings.damage.measures)},
+                        "description": "omit for every measure; for example ['floods'] or ['snow_days', 'ice_storms']",
+                    },
+                    "window": ranking_params["window"],
+                    "year": ranking_params["year"],
+                },
+                "required": ["hub_ids"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "type": "function",
             "name": "decline",
             "description": "Decline a question that must not be answered: off_topic (not about Northline hub "
             "weather risk), investment (asks for an investment or site verdict), forecast (asks about future "
@@ -255,7 +287,7 @@ def _parse(model: type[_Input], arguments: dict[str, Any] | str) -> _Input:
         raise ToolInputError(f"invalid input ({problems})", fields or None) from exc
 
 
-def _check_window(inp: RankHubsInput | FiguresInput | CompareInput) -> None:
+def _check_window(inp: RankHubsInput | FiguresInput | CompareInput | DamageInput) -> None:
     if inp.window not in WINDOWS:
         raise ToolInputError(f"unknown window {inp.window!r}", list(WINDOWS))
     if inp.year is not None and inp.window not in ("calendar_year", "snow_season"):
@@ -415,6 +447,81 @@ def comparison_view(c: Comparison) -> dict[str, Any]:
     }
 
 
+NOT_REPORTED = "not reported"
+DAMAGE_STATUS_WORDS = {
+    "ok": "ok",
+    "no_matching_records": "no matching records",
+    "not_applicable": "not applicable",
+    "insufficient_data": "insufficient data (the station's days are unknown)",
+}
+LARGEST_EVENTS = 5
+
+
+def _usd(value: float | None) -> float | str:
+    return NOT_REPORTED if value is None else value
+
+
+def damage_view(d: DamageResult) -> dict[str, Any]:
+    """What the model may quote: totals, counts and the largest events; the full list stays in
+    the result. Amounts are under keys ending in _usd, the only source of dollar figures for the
+    number guard (D28)."""
+    reports = []
+    for r in d.reports:
+        out: dict[str, Any] = {
+            "hub_id": r.hub_id,
+            "hub": r.hub_name,
+            "measure": r.measure_id,
+            "measure_label": r.measure_label,
+            "window": r.period.description,
+            "status": DAMAGE_STATUS_WORDS[r.status],
+            "events_matched": r.events_matched,
+        }
+        if r.note:
+            out["note"] = r.note
+        if r.status in ("ok",):
+            for part in ("property", "crops"):
+                t = getattr(r, part)
+                out[part] = {
+                    "reported_total_usd": _usd(t.reported_total_usd),
+                    "events_reported": t.events_reported,
+                    "events_not_reported": t.events_not_reported,
+                }
+            ranked = sorted(r.events, key=lambda e: (-(e.property_usd or 0) - (e.crops_usd or 0), e.date, e.event_id))
+            out["largest_events"] = [
+                {
+                    "event_id": e.event_id,
+                    "date": e.date,
+                    "type": e.event_type,
+                    "property_usd": _usd(e.property_usd),
+                    "crops_usd": _usd(e.crops_usd),
+                    **({"storm": f"{e.storm_name} ({e.storm_id})", "hit_date": e.hit_date} if e.storm_id else {}),
+                    **({"matched_day": e.matched_day} if e.matched_day else {}),
+                    **({"flags": e.flags} if e.flags else {}),
+                }
+                for e in ranked[:LARGEST_EVENTS]
+            ]
+            if len(r.events) > LARGEST_EVENTS:
+                out["events_listed"] = f"the {LARGEST_EVENTS} largest of {len(r.events)}; all are in the result"
+        if r.storms is not None:
+            out["storms"] = [
+                {"storm": f"{s.name} ({s.storm_id})", "hit_date": s.hit_date, "events_matched": s.events_matched,
+                 "property_usd": _usd(s.property_usd)}
+                for s in r.storms
+            ]
+        nr = r.records_not_included
+        out["records_not_included"] = {"count": nr.count, **({"reasons": nr.reasons} if nr.reasons else {})}
+        out["location"] = _location_view(r.location)
+        reports.append(out)
+    return {
+        "label": d.label,
+        "reports": reports,
+        "never_in_a_score": True,
+        "snapshot_id": d.snapshot_id,
+        "data_as_of": d.data_as_of,
+        "config_version": d.config_version,
+    }
+
+
 def _side_view(side) -> dict[str, Any]:
     out = {"figure": _figure_view(side.figure)}
     if side.scaled is not None:
@@ -544,6 +651,27 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 result=comp.model_dump(mode="json"),
                 query=inp.model_dump(),
                 summary=f"{', '.join(comp.query.hubs)} on {', '.join(comp.query.measures)}",
+            )
+        if name == "get_reported_damage":
+            inp = _parse(DamageInput, arguments)
+            assert isinstance(inp, DamageInput)
+            _check_window(inp)
+            try:
+                dmg = damage(cfg, snapshot, inp.hub_ids, inp.measures, inp.window, inp.year)
+            except UnknownHub as exc:
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+            except UnknownMeasure as exc:
+                raise ToolInputError(exc.args[0], list(cfg.settings.damage.measures)) from exc
+            except WindowError as exc:
+                raise ToolInputError(str(exc)) from exc
+            return ToolResult(
+                name,
+                True,
+                damage_view(dmg),
+                kind="damage",
+                result=dmg.model_dump(mode="json"),
+                query=inp.model_dump(),
+                summary=f"damage for {', '.join(dmg.query.hubs)}: {', '.join(dmg.query.measures)}",
             )
         if name == "explain_ranking":
             inp = _parse(ExplainInput, arguments)

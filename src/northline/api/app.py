@@ -28,6 +28,7 @@ from northline.audit import AuditLog
 from northline.config import Config, load_config
 from northline.engine import seasons as seasons_mod
 from northline.engine.compare import Comparison, compare
+from northline.engine.damage import DamageResult, damage
 from northline.engine.explain import Explanation, HubNotInView, explain
 from northline.engine.measures import FigureLookup, UnknownHub, UnknownMeasure, available_measures, lookup
 from northline.engine.meta import Meta, build_meta
@@ -191,6 +192,25 @@ def create_app(
     ) -> Comparison:
         with _engine_errors(cfg):
             return compare(cfg, snap, hubs, hazards, window, year)
+
+    @app.get("/v1/damage", response_model=DamageResult)
+    def damage_route(
+        hubs: list[str] = Query(default=[]),
+        measures: list[str] = Query(default=[]),
+        window: str = "history",
+        year: int | None = None,
+        cfg: Config = Depends(get_cfg),
+        snap: Snapshot = Depends(get_snap),
+        user: str = Depends(current_user),
+    ) -> DamageResult:
+        """Reported damage, separate from every ranking and figure (D11 to D13, D15)."""
+        try:
+            with _engine_errors(cfg):
+                return damage(cfg, snap, hubs, measures, window, year)
+        except HTTPException as exc:
+            if exc.status_code == 404 and isinstance(exc.detail, dict) and "no damage for measures" in exc.detail["error"]:
+                exc.detail["valid"] = list(cfg.settings.damage.measures)
+            raise
 
     @app.get("/v1/explain", response_model=Explanation)
     def explain_route(

@@ -183,7 +183,56 @@ def comparison_text(c: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-_RENDER = {"ranking": ranking_text, "explanation": explanation_text, "figures": lookup_text, "comparison": comparison_text}
+DAMAGE_STATUS = {
+    "no_matching_records": "no matching records",
+    "not_applicable": "not applicable",
+    "insufficient_data": "insufficient data (the station's days are unknown; never $0)",
+}
+MAX_IDS = 10
+
+
+def money(value: float | None) -> str:
+    """Dollars as reported; a blank is "not reported", never $0 (FR-011a)."""
+    if value is None:
+        return "not reported"
+    return f"${value:,.0f}" if float(value).is_integer() else f"${value:,.2f}"
+
+
+def _ids(events: list[dict[str, Any]]) -> str:
+    ids = [str(e["event_id"]) for e in events]
+    more = f" and {len(ids) - MAX_IDS} more (all in the result)" if len(ids) > MAX_IDS else ""
+    return ", ".join(ids[:MAX_IDS]) + more
+
+
+def damage_text(d: dict[str, Any]) -> str:
+    """Reported damage in its own block, always with the configured label (D11, D15)."""
+    lines = [f"Reported damage. {d['label']}"]
+    for r in d["reports"]:
+        head = f"- {r['hub_name']}, {r['measure_label'].lower()}, {r['period']['description']}: "
+        if r["status"] != "ok":
+            text = head + DAMAGE_STATUS[r["status"]]
+        else:
+            p, c = r["property"], r["crops"]
+            text = (
+                head + f"property {money(p['reported_total_usd'])} ({p['events_reported']} of {r['events_matched']} "
+                f"records with an amount), crops {money(c['reported_total_usd'])}; event IDs {_ids(r['events'])}"
+            )
+        if r.get("storms"):
+            text += "; storms: " + ", ".join(
+                f"{s['name']} {s['hit_date']} ({s['events_matched']} records)" for s in r["storms"]
+            )
+        nr = r["records_not_included"]
+        if nr["count"]:
+            reasons = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in nr["reasons"].items())
+            text += f"; {nr['count']} records not included ({reasons})"
+        if r["note"]:
+            text += f". {r['note']}"
+        lines.append(text + ("" if text.endswith(".") else "."))
+    lines.append(f"Source: NOAA Storm Events; snapshot {d['snapshot_id']}, data as of {d['data_as_of']}.")
+    return "\n".join(lines)
+
+
+_RENDER = {"damage": damage_text, "ranking": ranking_text, "explanation": explanation_text, "figures": lookup_text, "comparison": comparison_text}
 
 
 def answer_text(results: list[dict[str, Any]]) -> str:

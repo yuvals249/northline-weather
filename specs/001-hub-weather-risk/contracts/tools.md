@@ -20,7 +20,7 @@ that view and the tool input (D21, D25).
 | `get_hub_figures` | `hub_id`, `measures` (enum: the measures built so far), `window?`, `year?` | `FigureLookup` (D24): the figures with the window in words and exact dates, days with data and missing, the year used, and the other windows to offer | `GET /v1/hubs/{hub_id}/figures` |
 | `compare_hubs` | `hub_ids` (2+), `hazards?` (none means all), `window?`, `year?` | `Comparison` (D26): each hub's figure per measure, the hurricane storms or record count behind it, "not applicable" where configured, and the highest hub; not a ranking | `GET /v1/compare` |
 | `explain_ranking` | `hub_id`, `other_hub_id?`, ranking parameters (`group` default `winter`) | `Explanation` (D23) | `GET /v1/explain` |
-| `get_reported_damage` | `hub_ids` (1+), `measures?` (the measures in `[damage].measures`), `window?`, `year?` | list of `DamageReport` (label, note, status, event IDs, matched HURDAT2 storm or station day, "not reported" and "not included" counts) | `GET /v1/damage` |
+| `get_reported_damage` | `hub_ids` (1+), `measures?` (the measures in `[damage].measures`), `window?`, `year?` | `DamageResult` (D28): the label and one `DamageReport` per hub and measure (status, totals, event IDs, matched HURDAT2 storm or station day, "not reported" and "not included" counts); the model sees totals, counts and the five largest events | `GET /v1/damage` |
 | `get_changes` | `hub_id?` | `ChangeReport` or "no earlier snapshot" | `GET /v1/changes` |
 | `decline` | `reason` (`off_topic` / `investment` / `forecast` / `manipulation`), `offer_evidence?` (hub IDs) | fixed refusal text for the reason; the server sets `refused` and `refusal_reason` on the answer | none; the tool has no side effects (the server writes the refusal to the audit log, as for every question) |
 
@@ -44,7 +44,9 @@ that view and the tool input (D21, D25).
 - Every call and its input is written to the audit record.
 - Reported damage comes only from `get_reported_damage`; the UI and template show it in its own
   block with the configured label, and a dollar amount in the narrative that is not in a
-  `DamageReport` of this answer fails the number guard.
+  `DamageReport` of this answer fails the number guard (D28: "$" amounts are checked only
+  against `*_usd` amounts, rounded in the written unit, so "$1.2 million" may stand for
+  1,234,000).
 
 ## System prompt rules (tested by the eval suite)
 

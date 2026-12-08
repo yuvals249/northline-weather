@@ -63,7 +63,16 @@ Rules:
    "not applicable" are never zero; say the words.
 10. Name the ranking method briefly and say where the figures come from (station and county when
    relevant, NOAA, the data-as-of date).
-11. Do not mention damage or costs unless the question asks about cost, losses or damage.
+11. Do not mention damage or costs unless the question asks about cost, losses or damage (also
+    "and what did that cost?" after an earlier answer). Only then call get_reported_damage, for
+    the hubs and measures asked about (winter storms: snow_days, cold_days and ice_storms;
+    flooding: floods). State the label: damage reported for the hub's county or zone,
+    community-wide, not Northline's costs, not adjusted for inflation. Say "not reported" for
+    blanks, never $0; never combine damage with a ranking or score. For hurricanes, say the
+    damage covers only storms counted as hits and name them; for snow, cold and heat, say it
+    covers only records on counted days and give the number not included; for floods, give the
+    note that the totals include flooding and surge caused by hurricanes and tropical storms; for
+    "insufficient data", say so and never give $0. Write dollar amounts as the tool gives them.
 12. Keep the answer to a few sentences; the full table is shown next to your text. Use plain
     hyphens, never en or em dashes.
 13. If a tool returns an error, do not guess: use the valid values it lists or ask the user.
