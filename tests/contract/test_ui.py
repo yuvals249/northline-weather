@@ -204,6 +204,25 @@ def test_d53_ranking_table_names_the_office_and_the_months(make_ask_client):
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d54_model_sentence_is_shown_once(make_ask_client):
+    """Demo review: "Heat is not part of the winter ranking, so excluding it changes nothing." was
+    shown twice, the model's text and a notice line right below it."""
+    sentence = "Heat is not part of the winter ranking, so excluding it changes nothing."
+    turns = [
+        ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first."),
+        ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter", "exclude_hazards": ["heat"]})]),
+        ScriptedTurn(text=sentence + " The order is the same."),
+    ]
+    client, _, _ = make_ask_client(turns)
+    first = client.post("/v1/ask", json={"question": "Which hubs get hit worst in winter?"}, headers=T1).json()
+    second = client.post("/v1/ask", json={"question": "but without heat?", "conversation_id": first["conversation_id"]}, headers=T1).json()
+    html = render(second)
+    assert second["narrative_source"] == "model" and html.count(sentence) == 1
+    assert '<p class="note notice">' not in html
+    assert "Not part of this ranking, so excluding them changes nothing: heat" in html  # the parameters list
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
     turns = [
         ScriptedTurn(tool_calls=[("rank_hubs", {"group": "all"})]), ScriptedTurn(text=None),
@@ -222,7 +241,9 @@ def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
         assert f'<span class="was">(was {before})</span>' in html
     third = client.post("/v1/ask", json={"question": "winter, without heat", "conversation_id": first["conversation_id"]}, headers=T1).json()
     html = render(third)
-    assert '<p class="note notice">Heat is not part of the winter ranking, so excluding it changes nothing.</p>' in html
+    # D54: said once, in the narrative, not again as a notice line below it
+    assert html.count("Heat is not part of the winter ranking, so excluding it changes nothing.") == 1
+    assert '<p class="note notice">' not in html
     assert "Not part of this ranking, so excluding them changes nothing: heat" in html
 
 

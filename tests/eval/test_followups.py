@@ -89,9 +89,25 @@ def test_without_heat_when_heat_was_not_in_the_query(make_ask_client):
     before, after = first["results"][0]["data"], second["results"][0]["data"]
     assert after["rows"] == before["rows"] and after["not_ranked"] == before["not_ranked"]  # unchanged
     assert after["parameters_used"]["excluded_not_in_view"] == ["heat"]
-    notice = "Heat is not part of the winter ranking, so excluding it changes nothing."
-    assert second["notices"] == [notice] and notice in second["narrative"]
+    # D54: said once, in the narrative (here the template's), never again as a notice
+    sentence = "Heat is not part of the winter ranking, so excluding it changes nothing."
+    assert second["narrative_source"] == "template"
+    assert second["notices"] == [] and second["narrative"].count(sentence) == 1
     assert second["rank_changes"] == []
+
+
+def test_d54_model_text_says_it_once_and_no_notice_repeats_it(make_ask_client):
+    """Demo review: the model wrote the sentence (prompt rule 6) and the server sent it again as a
+    notice, which the page printed right below it. Now only the narrative says it."""
+    sentence = "Heat is not part of the winter ranking, so excluding it changes nothing."
+    client, _, _ = make_ask_client(
+        [rank_turn(group="winter"), ScriptedTurn(text=None),
+         rank_turn(group="winter", exclude_hazards=["heat"]), ScriptedTurn(text=sentence + " The order is the same.")]
+    )
+    first = ask(client, "Which hubs are worst in winter?")
+    second = ask(client, "but without heat?", first["conversation_id"])
+    assert second["narrative_source"] == "model" and second["narrative"].count(sentence) == 1
+    assert second["notices"] == []
 
 
 # ---------------------------------------------------------------- follow-up check
