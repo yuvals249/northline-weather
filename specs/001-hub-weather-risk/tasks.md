@@ -275,7 +275,7 @@ review. Decisions D48 to D51. T054 and T056 stay last, so they include this work
 - [X] T060 Add `compose.yaml`: secrets through `env_file`, snapshots and config mounted read-only, the audit log on a named volume, the port published on 127.0.0.1 only (D51); offline checks of the Dockerfile and compose file
 - [X] T061 Add the Docker smoke test `tests/docker/test_compose_smoke.py` (skipped by default, `uv run pytest -m docker`): build and start with a throwaway env file, check `/healthz`, sign-in, the disabled assistant, the audit volume, the non-root user and that the image has no `.env`; run it
   - Done 2026-12-09: 6 of 6 passed against the real image (Docker 29.8.2, Compose 5.6.0), with no xAI key and a throwaway env file.
-- [ ] T062 Update README.md (three-step Docker path for reviewers without an xAI key, the variables), quickstart.md, design.md (built and not built, architecture, storage) and CLAUDE.md
+- [X] T062 Update README.md (three-step Docker path for reviewers without an xAI key, the variables), quickstart.md, design.md (built and not built, architecture, storage) and CLAUDE.md
 
 ---
 

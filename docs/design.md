@@ -37,7 +37,7 @@ defend.
   (17 of 30 winters have snowfall data, and 24 are needed).
 - **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
   to 7th without it.
-- **Offline tests:** 495 pass, with the network blocked.
+- **Offline tests:** 550 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
 - **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
@@ -102,14 +102,15 @@ In the table below, quotes are from the assignment brief.
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
 | Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 495 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 550 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
 layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
-an audit log, a demo page, a CSV export, a command line, and the evaluation (495 offline tests
-and three live sets). Section 4 shows how they fit.
+an audit log, a demo page, a CSV export, a command line, the evaluation (550 offline tests
+and three live sets), and Docker Compose packaging with settings from environment variables
+(D48-D51). Section 4 shows how they fit.
 
 **Not built:**
 
@@ -122,7 +123,7 @@ and three live sets). Section 4 shows how they fit.
 | Paid data sources | Brief: "Public data only, there is no budget for paid sources." |
 | The FEMA National Risk Index | Ofek: "If there is a public source for losses, show it separately." NOAA Storm Events traces to events; the Risk Index is modelled (D11) |
 | Single sign-on, portal integration | Brief: "inside the planning portal eventually". The portal is unknown, so the API is the integration point |
-| A hosted URL | Brief: "Deploying it to a URL is preferred, but not mandatory." Optional, still open (T055) |
+| A hosted URL | Brief: "Deploying it to a URL is preferred, but not mandatory." Still open (T055); the container it needs is built (D50, D51) |
 | Persistent conversations, inflation-adjusted damage, a quiet-or-missing month rule | Our choices for a one-day scope ([section 11](#11-future-directions)) |
 
 ## 3. Assumptions and questions for the customer
@@ -140,7 +141,7 @@ the same day:
 | Existing material | Nothing to share | The pilot's failures are regression tests built from the brief |
 | Anything open | Choose a direction and document it | The decisions below |
 
-**Our decisions.** We made 47 decisions (D1-D47) where Northline left the choice to us or the
+**Our decisions.** We made 51 decisions (D1-D51) where Northline left the choice to us or the
 build raised a question. The six that matter most are in the summary; all 47, with reasons, are
 in [decisions.md](decisions.md).
 
@@ -201,6 +202,11 @@ flowchart LR
   The provider sits behind a one-method interface, and tests use a scripted fake.
 - **API** writes one audit line per question. Responses carry no timestamps, so the same request
   gives byte-identical JSON.
+- **Running it:** secrets, tokens, paths, the port, the model and the daily limit come from
+  environment variables read by one module; the TOML keeps the method, so an override never
+  changes the config version (D48). Invalid values and missing tokens stop the server; a missing
+  xAI key only disables the assistant (D49). Docker Compose runs one non-root process with the
+  snapshot and config mounted read-only (D50, D51).
 
 **Example: "ok, and without heat?" after an all-hazards ranking.**
 1. The model sees the previous query and calls
@@ -272,8 +278,8 @@ Each snapshot is one SQLite file plus a `manifest.json`.
 rows, and CSV has no indexes and is easy to change by accident.
 
 **The cost:** each committed snapshot adds about 33 MB to git history, so one is rebuilt only
-when data or configuration really changes. The audit log is JSON Lines; conversations live in
-memory.
+when data or configuration really changes. The audit log is JSON Lines (under Docker, on a
+named volume that survives restarts, D51); conversations live in memory.
 
 ## 7. Repository structure
 
@@ -286,13 +292,14 @@ src/northline/
   assistant/            loop.py, tools.py, prompt.py, guard.py, template.py, providers/
   api/                  app.py, auth.py, models.py, csv_export.py
   web/                  index.html, app.js (demo page)
-  cli.py, config.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (340), eval/ (109), contract/ (20), integration/ (16),
+  cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
+tests/                  unit/ (395), eval/ (109), contract/ (20), integration/ (16),
                         regression/ (8), top level (2: fixture and network block),
-                        fixtures/ (synthetic 8-hub snapshot)
+                        docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
 specs/001-hub-weather-risk/   spec, plan, research, data model, contracts, quickstart, tasks
-docs/                   design.md (this document), decisions.md (D1-D47)
+docs/                   design.md (this document), decisions.md (D1-D51)
+Dockerfile, compose.yaml, .env.example   the container and its settings (D48-D51)
 ```
 
 ## 8. Reported losses
@@ -329,7 +336,7 @@ detailed in
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 8 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 495 tests pass |
+| Offline suite, every change, about 8 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 550 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |
@@ -422,7 +429,8 @@ whatever the model writes is enforced in code and tested offline.
 **Operations**
 - Demo tokens.
 - In-memory conversations.
-- Per-process limits.
+- Per-process limits, so one server process (D50).
+- `env_file` secrets are visible to `docker inspect` on the host (D51).
 - No hosted URL.
 - Manual refresh.
 

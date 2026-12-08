@@ -17,10 +17,35 @@ answer that is the same every time, with every number traced to public NOAA data
 
 The design document, [docs/design.md](docs/design.md), explains what was built and why, the
 key assumptions and decisions, the architecture and the known limitations. Every decision
-(D1-D47) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
+(D1-D51) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
-## Setup
+## Quick start with Docker (no xAI key needed)
+
+You need Docker with Compose v2.
+
+1. Copy the template: `cp .env.example .env`.
+2. Fill in the values in `.env` ([Environment variables](#environment-variables)).
+   `NORTHLINE_TOKENS` is required. Delete any line you do not need, `XAI_API_KEY` included if you
+   have no key: a placeholder left in place stops the server with an error naming the variable.
+3. Run `docker compose up --build`, open http://127.0.0.1:8000 (or the port you set in
+   `NORTHLINE_PORT`) and sign in with one of your tokens.
+
+Without a key, everything except the assistant works: every structured endpoint (rankings,
+figures, explanations, comparisons, damage, changes), the CSV export and the command line. The
+question box and `POST /v1/ask` reply that the assistant is unavailable. To evaluate the
+assistant itself (`/v1/ask`) with a live model, contact me at yuvals249@gmail.com and I will
+provide a temporary xAI key for the review period, which I will revoke afterwards.
+
+- **What runs:** the image holds only the code and its locked dependencies and runs as a
+  non-root user (D50). The snapshot and config are mounted read-only from this checkout, the
+  audit log is kept on the named volume `audit`, and the port is published on 127.0.0.1 only
+  (D51). `.env` is never copied into the image.
+- **Useful commands:** `docker compose logs app` (the startup lines show the settings in
+  effect, without secrets); `docker compose exec app ls /app/var/audit` (the audit log);
+  `docker compose down` (stop; add `--volumes` to delete the audit log too).
+
+## Setup without Docker
 
 You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/). The repository pins Python
 3.13 in `.python-version`.
@@ -31,31 +56,26 @@ uv sync
 
 No NOAA access is needed: the data snapshot is in `data/snapshots/`.
 
-Only plain-English questions (`POST /v1/ask` and the demo page's question box) need a language
-model. To use them, put an xAI API key in a `.env` file at the repository root. The file is
-gitignored.
-
-```
-XAI_API_KEY=...
-```
-
-Everything else works without a key: rankings, lookups, comparisons, explanations, damage,
-changes, the CSV export and every test.
+Settings come from environment variables (D48). Copy `.env.example` to `.env` at the
+repository root and fill in the values; `.env` is gitignored. Only plain-English questions
+(`POST /v1/ask` and the demo page's question box) need a language model, so `XAI_API_KEY` is
+optional: everything else works without a key, every test included.
 
 ## Run
 
-The API needs at least one demo sign-in token, given as `user:token` pairs.
+The API needs at least one sign-in token, given as `user:token` pairs in `NORTHLINE_TOKENS`
+(in `.env`, or exported); without one, `serve` stops with an error (D49).
 
 ```bash
-export NORTHLINE_TOKENS="analyst1:demo-token-1,analyst2:demo-token-2"
 uv run --env-file .env northline serve        # API and demo page on http://127.0.0.1:8000
 ```
 
 - **Demo page:** open http://127.0.0.1:8000. It asks once for a token (for example
   `demo-token-1`) and keeps it for the browser session.
 - **API documentation:** the OpenAPI pages are at http://127.0.0.1:8000/docs.
-- **Without a key:** run `uv run northline serve` instead. The question box then replies that
-  the assistant is unavailable and points to the structured endpoints, which keep working.
+- **Without a key:** `serve` starts with a warning that the assistant is disabled. The question
+  box then replies that the assistant is unavailable and points to the structured endpoints,
+  which keep working.
 
 The committee ranking without the API or the language model:
 
@@ -89,7 +109,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 495 tests and runs in about 8 seconds. A fixture blocks every network
+The offline suite has 550 tests and runs in about 8 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -98,7 +118,11 @@ covers:
 - the guardrails;
 - follow-up questions;
 - the API, and the demo page in Node;
-- the three failures Northline described from last spring's pilot.
+- the three failures Northline described from last spring's pilot;
+- the environment variables and the Docker files, without starting Docker.
+
+The Docker Compose smoke test (6 tests) is skipped by default. `uv run pytest -m docker` builds
+the image, starts the stack with a throwaway env file (never your `.env`) and checks it answers.
 
 ## Live evaluation (calls xAI, costs money)
 
@@ -173,10 +197,10 @@ startup, without secrets.
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
-- [docs/decisions.md](docs/decisions.md): every decision (D1-D47), one line each.
+- [docs/decisions.md](docs/decisions.md): every decision (D1-D51), one line each.
 - [evals/README.md](evals/README.md): the evaluation in detail.
 - [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
-  Northline's answers and the full text of decisions D1-D47.
+  Northline's answers and the full text of decisions D1-D51.
 - [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
   plan.
 - [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research

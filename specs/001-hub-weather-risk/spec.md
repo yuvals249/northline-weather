@@ -1161,8 +1161,9 @@ is a configuration change only.
   detail live next to it.** Decision: `docs/design.md` keeps the summary for reviewers, the
   stakeholder table, scope, Northline's answers, the key decisions, the other assumptions and open
   questions, the architecture, storage, losses, the headline eval results and every limitation, at
-  about 4,600 words by `wc -w` (about 4,100 without the diagram, the repository tree and table
-  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5). The
+  about 4,800 words by `wc -w` (about 4,250 without the diagram, the repository tree and table
+  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5, and
+  about 4,600 and 4,100 before T062 added the environment and Docker notes, D48-D51). The
   floor comes from three parts that carry the evidence: the summary (about 600 words), the
   stakeholder table with a key result per row (about 850) and the limitations T052 requires (about
   730), about 2,200 together; the first estimate of 3,500 would have meant dropping the table's
@@ -1178,7 +1179,7 @@ is a configuration change only.
   drift, which the test prevents. Alternatives: keeping one long file; appendices in the same file
   (still looks long); linking straight to spec.md (its entries run to several thousand words, so
   the readable index would be lost). This changes T052, whose text put the full decision list in
-  the design document. Made 2026-12-08 after the T052 review; length updated after T053.
+  the design document. Made 2026-12-08 after the T052 review; length updated after T053 and T062.
 - <a id="d47"></a>**D47. The held-out set may be rerun on the same commit for a model comparison;
   every run is kept.** Decision: for T053, `holdout.toml` was run on grok-4.7 and grok-4.3 at the
   same time on the same commit (`e8e41e6`) and snapshot, although D42 says the set is run once per
