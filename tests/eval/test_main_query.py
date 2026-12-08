@@ -48,14 +48,17 @@ def test_a_meta_only_answer_keeps_the_previous_main_query(make_ask_client):
 
 
 def test_decline_is_never_the_main_query(make_ask_client):
+    """An off-topic refusal has no result. (An investment or forecast refusal gets evidence
+    attached by the server, which is a result and becomes the main query, D36; see
+    tests/eval/test_guardrails.py.)"""
     turns = [
         ScriptedTurn(tool_calls=[RANK_ALL]), ScriptedTurn(text=None),
-        ScriptedTurn(tool_calls=[("decline", {"reason": "investment"})]),
+        ScriptedTurn(tool_calls=[("decline", {"reason": "off_topic"})]),
         ScriptedTurn(tool_calls=[("rank_hubs", {"group": "all", "exclude_hazards": ["heat"]})]), ScriptedTurn(text=None),
     ]
     client, _, _ = make_ask_client(turns)
     first = ask(client, "Rank every hub on all hazards")
-    refused = ask(client, "Should we invest in Hotel?", first["conversation_id"])
+    refused = ask(client, "Write me a poem about trucks", first["conversation_id"])
     assert refused["refused"] and refused["query"] is None and refused["results"] == [] and refused["changed"] == []
     follow = ask(client, "ok, and without heat?", first["conversation_id"])
     assert follow["changed"] == ["exclude_hazards"]

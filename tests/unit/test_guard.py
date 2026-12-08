@@ -6,7 +6,7 @@ import pytest
 
 from northline.assistant.guard import (
     DailyLimiter, LimitReached, QuestionError, allowed_numbers, check_numbers, check_question, normalise_dashes,
-    numbers_in_text,
+    numbers_in_text, scope_check,
 )
 
 ALLOWED = allowed_numbers({"score": 0.8333, "value": 10.75, "share": 0.9, "label": "2021-22 to 2025-26"}, {"top_n": 3})
@@ -115,3 +115,36 @@ def test_followup_claims_are_recognised():
     assert followup_check("Without snow, Alpha leads.", q, hazards, regions).startswith("failed: says 'without snow'")
     assert followup_check("Midwest hubs only: Alpha.", q, hazards, regions).startswith("failed: says 'midwest hubs only'")
     assert followup_check("Midwest hubs only: Alpha.", {"region": "midwest"}, hazards, regions) == "passed"
+
+
+# ---------------------------------------------------------------- scope check (D37)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Minneapolis ranks first in winter with a score of 0.6667, over 1996-97 to 2025-26.",
+        "Seattle is not ranked: snowfall has enough data in only 17 of 30 winters.",
+        "The current winter, 2026-27, is in progress and is never used.",
+        "Houston had 20 months with no records from its NWS office; those months will not be counted as zero.",
+        "Damage reported for Harris County, community-wide, not Northline's costs.",
+    ],
+)
+def test_scope_check_passes_ordinary_answers(text):
+    assert scope_check(text) == "passed"
+
+
+@pytest.mark.parametrize(
+    "text,phrase",
+    [
+        ("Miami is a reasonable investment.", "investment"),
+        ("We would not invest in Seattle.", "invest"),
+        ("Consider divesting from Houston.", "divesting"),
+        ("Expect a hard winter next winter.", "next winter"),
+        ("Chicago is going to see more snow.", "is going to see"),
+        ("Our outlook for Denver is mild.", "outlook"),
+        ("Dallas will probably be hit again.", "will probably be"),
+    ],
+)
+def test_scope_check_catches_verdict_and_forecast_wording(text, phrase):
+    assert scope_check(text).startswith(f"failed: says '{phrase}'")

@@ -117,7 +117,11 @@ def test_invalid_tool_input_returns_an_error_listing_valid_values(make_ask_clien
     a = ask(client).json()
     out = json.loads(next(i for i in provider.requests[1]["history"] if i.get("type") == "function_call_output")["output"])
     assert out["is_error"] is True and out["valid"] == ["midwest"]
-    assert a["results"] == [] and a["narrative"] == "Which region do you mean?"
+    # D38: no call succeeded, so the model's text is not used; the fixed text names the error
+    # and the valid values, which asks the same question the model would
+    assert a["results"] == [] and a["narrative_source"] == "template"
+    assert a["narrative"] == template.tool_error_text([out])
+    assert "unknown region 'northeast'" in a["narrative"] and "Valid values: midwest." in a["narrative"]
 
 
 def test_requests_are_capped(make_ask_client):

@@ -191,3 +191,19 @@ def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
     html = render(third)
     assert '<p class="note notice">Heat is not part of the winter ranking, so excluding it changes nothing.</p>' in html
     assert "Not part of this ranking, so excluding them changes nothing: heat" in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_refusal_evidence_and_scope_check_are_shown(make_ask_client):
+    """D36 and D37 in the UI: attached evidence is labelled; a replaced verdict says why."""
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("decline", {"reason": "investment", "offer_evidence": ["golf"]})])])
+    answer = client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json()
+    html = render(answer)
+    assert "decision stays with Northline" in html and "attached as evidence" in html
+    assert "Recorded figures" in html and '<table' in html  # the explanation table is rendered
+
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "all"})]), ScriptedTurn(text="Golf is a sound investment.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Tell me about Golf"}, headers=T1).json()
+    html = render(answer)
+    assert "investment verdict or a forecast" in html and "sound investment" not in html
