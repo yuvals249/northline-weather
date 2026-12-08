@@ -1,0 +1,145 @@
+# Decisions D1-D46
+
+Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
+entry is the decision and its reason in a line or two, grouped by topic. The complete text of
+every decision, with alternatives, evidence and the date it was made, is in
+[spec.md, "Decisions left to us by Northline"](../specs/001-hub-weather-risk/spec.md#decisions-left-to-us-by-northline-copy-into-the-design-documents-assumptions).
+
+Where a decision is a value (a threshold, a weight, a station), it lives in configuration, so
+changing it is a configuration change only. The six that matter most are in the
+[design document's summary](design.md#summary-for-reviewers). An offline test
+(`tests/unit/test_docs.py`) checks that every decision in spec.md is listed here.
+
+## What is measured
+
+- **D1. Winter is the headline list**, and other hazards are ranked separately. An all-hazards
+  view uses equal weights. Why: in one combined score, heat or hurricanes would lift southern
+  hubs for reasons a winter-hardening budget does not address.
+- **D2. A snow day is 1.0 in or more of snowfall** (0.1 in is also reported). Why: there is no
+  official definition, and 0.1 in counts dustings.
+- **D3. A cold day has a low of 0 F or below**, counted from daily lows. Why: a round, common
+  benchmark, and NOAA's monthly 0 F count is unclear about which temperature it uses.
+- **D4. An ice storm is an NWS "Ice Storm" record.** Why: stations do not measure ice, and NWS
+  classifies ice storms by its own local criteria. Its cost is a limitation: freezing rain filed
+  under Winter Storm is not counted.
+- **D5. The three winter measures have equal weights.** Why: there was no basis to favour one,
+  and equal weights are the easiest to defend.
+- **D6. A heat day has a high of 100 F or more.** Why: NWS heat criteria vary by region and use
+  the heat index, which station data does not give directly.
+- **D7. A hurricane hit is a storm center within 50 nautical miles at 64 kt or more**
+  (HURDAT2), for Miami and Houston only. Why: 64 kt is hurricane strength, and 50 nautical
+  miles is NHC's return-period radius. No other hub had a hit in 1996-2025.
+- **D8. Floods are NWS Flood, Flash Flood, Coastal Flood and Storm Surge/Tide records.** Why:
+  these are all the database's flood types, and the coastal ones matter for Miami and Houston.
+- **D9. Severe storms are Tornado, Hail and Thunderstorm Wind records**, kept out of winter.
+  Why: these are the NWS convective types, and keeping them separate avoids diluting the winter
+  list.
+- **D14. Event measures count event days, not records.** Why: NWS writes one record per zone and
+  many hail reports per storm, so counting records would inflate hubs with more zones.
+- **D26. Each hazard can be ranked alone, and a comparison is not a ranking.** Why: "Miami
+  against Houston" asks for figures side by side, and single-hazard rankings keep all weights in
+  one place.
+- **D27. A hurricane hit is dated by its closest qualifying hourly point.** Why: that date
+  anchors the damage window (D12).
+
+## Gaps and data quality
+
+- **D16. Events are counted for the city's county, not the airport's**, and both counties are
+  shown. Why: Northline said city level is fine. Three airports sit outside their city's county
+  (O'Hare in DuPage, Kansas City International in Platte, Hartsfield-Jackson in Clayton).
+- **D17. Denver, Memphis and Los Angeles use a nearby station** (Denver-Stapleton, Memphis WFO,
+  UCLA). Why: their airports miss snowfall for whole decades, while these stations pass the
+  completeness rule for every measure.
+- **D18. A hub is ranked only if every weighted measure in the view has enough data**, and
+  weights are never renormalised. Why: renormalising would score hubs on different measures, so
+  "why is A above B" would have no consistent answer.
+- **D19. "Not applicable" counts as 0 risk with its weight kept, and is shown as "not
+  applicable", never 0.** Why: it is a known fact about the hub, unlike a blank.
+- **D20. Ties are broken by snow-day average, then by name**, and a missing snow-day average goes
+  last. Why: a blank must not count as 0.
+- **D29. Miami's snow is not applicable, Atlanta fills blank snowfall days from Jonesboro, and
+  Seattle stays not ranked.** Why, per hub:
+  - Miami: its 20,589 snowfall reports since 1948 are all 0.
+  - Atlanta: neither station passes alone, but together they pass 30 of 30 winters.
+  - Seattle: no nearby station has a usable record.
+- **D31. Months with no Storm Events records at all from the hub's NWS office are flagged** on
+  every figure and damage block built from Storm Events. Why: these months read as zero events,
+  and some are certainly lost.
+- **D35. Those months stay flagged only**, with the office's usual count for that calendar month
+  as context, and are never dropped, filled or counted as missing. Why: no checkable rule tells
+  a lost month from a quiet one.
+
+## Losses
+
+- **D11. Losses are the damage reported in NOAA Storm Events records.** They are shown in a
+  separate block labelled community-wide, not Northline's costs and not adjusted for inflation.
+  Every amount lists its event IDs, and a blank is "not reported", never $0. Why: Northline
+  asked for a public loss source shown separately. These amounts trace to events, which the
+  modelled FEMA National Risk Index cannot.
+- **D12. Hurricane damage covers only the storms counted as hits**: records that begin from 1
+  day before to 2 days after a HURDAT2 hit. Why: the damage and the hit count then describe the
+  same storms.
+- **D13. Snow, cold and heat damage counts only NWS records that overlap a day counted at the
+  hub's station.** Why: NWS criteria vary by region, so a separate NWS count would rank hubs
+  differently from our snow days.
+- **D15. Damage is shown only when the question asks about cost, losses or damage.** Why: dollars
+  next to every ranking would invite reading damage as a ranking input.
+- **D28. Damage results carry the query, the label and one report per hub and measure**, and a
+  dollar figure in the model's text must match a damage amount in the same answer. Why: every
+  amount traces to event IDs and never appears without its block.
+
+## Answers and conversations
+
+- **D10. "Why does Dallas keep showing up so high?" is explained against the all-hazards
+  ranking**, with the winter position given too. Why: Dallas gets little snow, so "so high"
+  most likely means a list with heat and severe storms.
+- **D23. Explanations show the exact numbers to multiply** (4 decimals). Why: the shown figures
+  must reproduce the order.
+- **D24. Lookups state the window with exact dates and offer the other windows.** Why: "last
+  year" is a calendar year for Dana and a winter for Rob.
+- **D30 and D34. A follow-up starts from the answer's first call that returns a result**, and a
+  refusal or meta answer never replaces it. Why: otherwise "without heat" after the Dallas
+  question would re-rank winter.
+- **D32. A follow-up that claims a change must have made it**, the hubs that moved are listed,
+  and conversations keep their snapshot. Why: the model comparison caught "excluding heat" said
+  without excluding it.
+- **D39. Change reports compare history figures, and winter and all-hazards positions, between
+  two snapshots**, using the current configuration. Why: these are what a refresh changes and
+  what the committee sees.
+- **D44. A place that is not a hub gets a fixed sentence listing the 12 hubs**, and nothing is
+  looked up for it. Why: the held-out run declined Phoenix as off-topic, which was safe but
+  unhelpful.
+
+## Guardrails
+
+- **D21 and D25. The number guard.** A number in the model's text must match a tool output or
+  the query after rounding. Numbers from the question do not count, and dates are whole tokens.
+  Why: a planted "99" in a question got through when the question was a source.
+- **D36. Refusals use fixed text.** The server attaches evidence to investment and forecast
+  refusals, and mixed questions answer their in-scope part. Why: evidence every time, and no
+  verdict wording can slip in.
+- **D37. Verdict or forecast wording in model text is replaced** (scope check), except NWS names
+  such as "forecast zone". Why: the number guard cannot see a verdict built on correct numbers.
+- **D38. If every tool call was rejected, a fixed text lists the valid values.** Why: a model
+  that failed to follow "put Seattle first" still wrote "Echo is now first".
+- **D41. A refusal by xAI's own content policy is shown as a refusal, not an outage.** Why: in
+  live run 1 the prompt-extraction question got HTTP 403, and the answer said the assistant was
+  unavailable.
+- **D43. Model text that quotes the system rules is replaced** (leak check). Why: otherwise only
+  the provider's filter stopped extraction.
+- **D45. A provider timeout is retried once per question**, and the retry is logged in the audit
+  log and the eval. Why: there was about one xAI timeout per 100 live questions.
+
+## Display, export, evaluation and documents
+
+- **D22. UI column headers are the measure IDs written as words.** Why: a new config field would
+  force a 33 MB snapshot rebuild for a display change.
+- **D33. The CSV carries the coverage notes as extra columns on each row.** Why: a note that is
+  not on its row is lost after the first filter.
+- **D40. Every live eval run is saved in the repository.** Why: reviewers can read the real
+  questions and answers, not only a table.
+- **D42. A held-out live set is frozen before its first run.** Why: run 2's 100% came after fixes
+  against the same questions.
+- **D46. The design document stays short.** This index and the evaluation detail
+  ([evals/README.md](../evals/README.md)) live next to it. Why: the brief asks for "a short
+  design document", and reviewers read the summary and a few sections.

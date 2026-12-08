@@ -147,7 +147,9 @@ Ranking rules that span several files (spec D14, D16-D20):
   (or decision number) in the message; push every few commits. The final PR to main is merged
   with a merge commit, not squashed, and only after approval.
 - Any new decision made during implementation goes into `spec.md` Assumptions as the next D
-  number with its reason, and is reported in the summary. Mark finished tasks `[X]` in
+  number with its reason, gets a one-line entry in `docs/decisions.md` (`tests/unit/test_docs.py`
+  checks both lists match, and that every relative link in the docs resolves), and is reported
+  in the summary. Mark finished tasks `[X]` in
   `tasks.md`, and mark task text that a later decision changed.
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.

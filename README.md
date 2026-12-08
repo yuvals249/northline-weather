@@ -16,7 +16,9 @@ answer that is the same every time, with every number traced to public NOAA data
   that API, and a command line that ranks hubs without the language model.
 
 The design document, [docs/design.md](docs/design.md), explains what was built and why, the
-assumptions and decisions (D1-D45), the architecture and the known limitations.
+key assumptions and decisions, the architecture and the known limitations. Every decision
+(D1-D46) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
+in [evals/README.md](evals/README.md).
 
 ## Setup
 
@@ -87,7 +89,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 488 tests and runs in about 8 seconds. A fixture blocks every network
+The offline suite has 493 tests and runs in about 8 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -111,8 +113,9 @@ uv run --env-file .env northline eval --live --model grok-4.3 --repeat 3        
 - **Where results go:** every run is saved in full to `evals/results/` (a readable `.md` and a
   `.jsonl`). The saved files include the questions, tool calls, answers, checks, latency and
   cost.
-- **The held-out set:** `evals/live/holdout.toml` must not be used to tune the prompt; see D42
-  in the design document.
+- **The held-out set:** `evals/live/holdout.toml` must not be used to tune the prompt (D42).
+- **More:** [evals/README.md](evals/README.md) explains each set, the results so far and how to
+  read a results file.
 
 ## Refresh the data (operator only, needs internet)
 
@@ -142,8 +145,10 @@ answer shows the configuration version (a hash of both files).
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
+- [docs/decisions.md](docs/decisions.md): every decision (D1-D46), one line each.
+- [evals/README.md](evals/README.md): the evaluation in detail.
 - [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
-  Northline's answers and decisions D1-D45.
+  Northline's answers and the full text of decisions D1-D46.
 - [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
   plan.
 - [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research

@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1157,6 +1157,22 @@ is a configuration change only.
   the audit record (`provider_retries`) and counted in the live eval results (per question and in
   the totals). Reason: the live runs had about one xAI timeout per 100 questions, each failing an
   answer that a second request would most likely have given (Yuval, 2026-12-08). Made 2026-12-08.
+- **D46. The design document stays short; the full decision index and the eval detail live
+  next to it.** Decision: `docs/design.md` keeps the summary for reviewers, the stakeholder
+  table, scope, Northline's answers, the key decisions, the other assumptions and open
+  questions, the architecture, storage, losses, the headline eval results and every limitation,
+  at about 3,500 words. The one-line index of all decisions, grouped by topic with each reason,
+  moves to `docs/decisions.md` (the full text stays here in spec.md), and the detailed
+  evaluation (the four layers, run 1's failures, the held-out and probe runs, how to run and read
+  each set) moves to `evals/README.md`. An offline test checks that every D number in this
+  section appears in `docs/decisions.md` and that every relative link and anchor in those
+  documents and the README resolves. Reason: the brief asks for "a short design document", and
+  a reviewer realistically reads the summary and two or three sections; at about 7,150 words
+  the rigor was there but mostly unread (Yuval, 2026-12-08). A third copy of the decisions can
+  drift, which the test prevents. Alternatives: keeping one long file; appendices in the same
+  file (still looks long); linking straight to spec.md (its entries run to several thousand
+  words, so the readable index would be lost). This changes T052, whose text put the full
+  decision list in the design document. Made 2026-12-08 after the T052 review.
 
 ### Our assumptions (not asked)
 
