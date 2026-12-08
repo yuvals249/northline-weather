@@ -321,8 +321,9 @@ def _gaps_view(g) -> dict[str, Any] | None:
         "office": g.wfo,
         "months_without_records": len(g.months),
         "months_in_window": g.months_in_window,
-        **({"months": g.months} if len(g.months) <= 6 else {}),
-        "meaning": "missing from the database or a quiet month; a 0 there is not confirmed",
+        **({"months": g.months, "usual_records_that_month": g.usual_records} if len(g.months) <= 6 else {}),
+        "meaning": "missing from the database or a quiet month; a 0 there is not confirmed; the usual count "
+        "is context, not proof",
     }
 
 

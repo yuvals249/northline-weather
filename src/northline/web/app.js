@@ -207,8 +207,10 @@
   function gapsHtml(g) {
     if (!g || !g.months || !g.months.length) return "";
     return '<div class="note office-gaps" data-wfo="' + esc(g.wfo) + '">NWS office ' + esc(g.wfo) + " has no records at all in " +
-      g.months.length + " of " + g.months_in_window + " months (" + esc(g.months.join(", ")) +
-      "); missing or quiet, so a 0 there is not confirmed.</div>";
+      g.months.length + " of " + g.months_in_window + " months (" + esc(g.months.map(function (m) {
+        var u = g.usual_records && g.usual_records[m];
+        return u === undefined ? m : m + ", usually " + u;
+      }).join("; ")) + "); missing or quiet, so a 0 there is not confirmed. The usual count for that calendar month is context, not proof.</div>";
   }
 
   // What a count was made from: the hurricane hits by name, or the Storm Events record IDs (FR-037).

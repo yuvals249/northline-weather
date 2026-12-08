@@ -172,6 +172,7 @@ def test_d31_gap_months_on_storm_events_figures(config, snapshot):
     golf = figure(config, snapshot, "golf", "floods")  # calendar years 2021-2025, 2021 not loaded
     g = golf.coverage.office_gaps
     assert (g.wfo, g.months, g.months_in_window) == ("FXG", ["2023-07"], 48)
+    assert g.usual_records == {"2023-07": 3.0}  # D35, see test_d31_gaps_reach_the_model_and_the_template
     assert "office_months_without_records" in golf.flags and "not confirmed" in golf.coverage.note
     for hub in ("alpha", "bravo"):  # one office, one gap month in the 2024-25 winter
         ice = figure(config, snapshot, hub, "ice_storms")
@@ -198,9 +199,12 @@ def test_d31_gaps_reach_the_model_and_the_template(config, snapshot):
     (fig,) = res.output["figures"]
     assert fig["coverage"]["office_gaps"] == {
         "office": "FXG", "months_without_records": 1, "months_in_window": 48, "months": ["2023-07"],
-        "meaning": "missing from the database or a quiet month; a 0 there is not confirmed",
+        # D35: FXG's Julys 2022-2026 have 3, 0, 3, 3 and 3 records (fixture design): median 3
+        "usual_records_that_month": {"2023-07": 3.0},
+        "meaning": "missing from the database or a quiet month; a 0 there is not confirmed; the usual count "
+        "is context, not proof",
     }
-    assert "NWS office FXG has no records at all in 1 of 48 months (2023-07), so a 0 there is not confirmed" in lookup_text(
+    assert "NWS office FXG has no records at all in 1 of 48 months (2023-07, usually 3), so a 0 there is not confirmed" in lookup_text(
         res.result
     )
 
@@ -230,3 +234,49 @@ def test_d31_a_hit_in_a_month_without_records_is_named(config, snapshots_root, t
     view = dispatch(config, snap, "get_reported_damage", {"hub_ids": ["golf"], "measures": ["hurricanes"]}).output
     assert view["reports"][0]["coverage_note"] == h.coverage_note
     assert lookup(config, snap, "golf", ["hurricanes"]).figures[0].value == EXPECTED["hurricane_avg"]["golf"]
+
+
+def test_d33_csv_carries_the_coverage_columns(api_client, snapshots_root, tmp_path):
+    """Priya and Rob work from the export: the backup station, the not-applicable reason and the
+    months with no office records are on the rows of the figures they describe."""
+    import csv
+    import io
+
+    from northline.api.csv_export import COLUMNS
+
+    assert COLUMNS[-7:] == [
+        "not_applicable_reason", "backup_station", "backup_days_filled",
+        "nws_office", "office_months_without_records", "office_months_in_window", "office_gap_months",
+    ]
+    text = api_client.get("/v1/rankings/all.csv", headers={"Authorization": "Bearer token-one"}).text
+    rows = {(r["hub_id"], r["measure_id"]): r for r in csv.DictReader(io.StringIO(text))}
+    golf = rows[("golf", "floods")]
+    assert (golf["nws_office"], golf["office_months_without_records"], golf["office_months_in_window"]) == ("FXG", "1", "48")
+    assert golf["office_gap_months"] == "2023-07 (usually 3)"
+    alpha = rows[("alpha", "ice_storms")]
+    # FXA's Decembers 2022-2025: 3 + alpha's 2022-12 record, 3 + bravo's 2023-12 record, the designed
+    # gap, 3 (December 2026 is after the last record): 4, 4, 0, 3, median 3.5
+    assert alpha["office_gap_months"] == "2024-12 (usually 3.5)" and alpha["office_months_in_window"] == "20"
+    clean = rows[("charlie", "ice_storms")]
+    assert (clean["nws_office"], clean["office_months_without_records"], clean["office_gap_months"]) == ("FXC", "0", "")
+    snow = rows[("alpha", "snow_days")]  # a station measure: no office columns, no backup in the fixture
+    assert snow["nws_office"] == snow["backup_station"] == snow["not_applicable_reason"] == ""
+    hurr = rows[("alpha", "hurricanes")]
+    assert hurr["status"] == "not applicable" and hurr["not_applicable_reason"] == ""  # D7: no reason configured
+
+
+def test_d33_csv_backup_and_reason_columns(with_backup, hotel_without_snow, snapshot):
+    import csv
+    import io
+
+    from northline.api.csv_export import ranking_csv
+
+    cfg, snap = with_backup
+    rows = {(r["hub_id"], r["measure_id"]): r for r in csv.DictReader(io.StringIO(ranking_csv(rank(cfg, snap, "winter"))))}
+    echo = rows[("echo", "snow_days")]
+    assert echo["backup_station"] == "FX000000099 BACKUP TEST (Echo County, CA, 12.5 km)" and echo["backup_days_filled"] == "756"
+    assert rows[("echo", "cold_days")]["backup_station"] == ""  # the backup covers SNOW only
+    rows = {(r["hub_id"], r["measure_id"]): r for r in csv.DictReader(io.StringIO(ranking_csv(rank(hotel_without_snow, snapshot, "winter"))))}
+    hotel = rows[("hotel", "snow_days")]
+    assert hotel["status"] == "not applicable" and hotel["value"] == ""
+    assert hotel["not_applicable_reason"] == "No snowfall of 1 inch or more on record."

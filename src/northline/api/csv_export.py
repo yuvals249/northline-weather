@@ -4,6 +4,12 @@ Decisions D16, D18 and D19: every row has the station, station county and event 
 not-ranked hubs have "not ranked" and the reason; "insufficient data" and "not applicable" are
 written as a status with an empty value, never as 0. No timestamps, so the file is identical for
 the same parameters, snapshot and config.
+
+Data-coverage columns (D33), appended after the original columns so existing column positions
+do not move: the reason a hazard is not applicable (D29), the backup station and the days it
+filled (D29), and for Storm Events figures the hub's NWS office, how many months of the window
+it has no records at all, and which, each with the office's usual count for that calendar month
+(D31, D35). They repeat on each row of the figure they describe, so filtering keeps them.
 """
 
 from __future__ import annotations
@@ -18,6 +24,9 @@ COLUMNS = [
     "weight", "value", "unit", "status", "scaled", "seasons_used", "seasons_total", "coverage_share", "period",
     "source_dataset", "station_id", "station_name", "station_county", "event_county", "location_note",
     "ranking", "region", "excluded_hazards", "snapshot_id", "data_as_of", "config_version",
+    # data coverage (D33)
+    "not_applicable_reason", "backup_station", "backup_days_filled",
+    "nws_office", "office_months_without_records", "office_months_in_window", "office_gap_months",
 ]
 STATUS_WORDS = {
     "ok": "ok",
@@ -25,6 +34,20 @@ STATUS_WORDS = {
     "not_applicable": "not applicable",
     "no_events_recorded": "no events recorded",
 }
+
+
+def coverage_columns(f) -> dict:
+    b = f.source.backup_station
+    g = f.coverage.office_gaps if f.coverage else None
+    return {
+        "not_applicable_reason": f.source.reason or "",
+        "backup_station": f"{b.station_id} {b.station_name} ({b.station_county}, {b.distance_km:g} km)" if b else "",
+        "backup_days_filled": b.days_filled if b else "",
+        "nws_office": g.wfo if g else "",
+        "office_months_without_records": len(g.months) if g else "",
+        "office_months_in_window": g.months_in_window if g else "",
+        "office_gap_months": "; ".join(f"{m} (usually {g.usual_records[m]:g})" for m in g.months) if g else "",
+    }
 
 
 def ranking_csv(result: RankingResult) -> str:
@@ -68,6 +91,7 @@ def ranking_csv(result: RankingResult) -> str:
                     "station_county": loc.station_county,
                     "event_county": loc.event_county,
                     "location_note": loc.note or "",
+                    **coverage_columns(f),
                 }
             )
 

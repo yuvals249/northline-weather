@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import calendar
 import operator
+import statistics
 from collections import defaultdict
 from datetime import date, timedelta
 from functools import lru_cache
@@ -58,6 +59,9 @@ class OfficeGaps(BaseModel):
     wfo: str
     months: list[str]  # YYYY-MM
     months_in_window: int
+    # context, not a verdict (D35): the office's median record count for that calendar month over
+    # every loaded year; a high number makes a lost month likely, 0 or 1 a quiet one
+    usual_records: dict[str, float] = {}
 
 
 class Coverage(BaseModel):
@@ -206,6 +210,15 @@ def _office_zero_months(snapshot: Snapshot, wfo: str) -> frozenset[str]:
 
 
 @lru_cache(maxsize=64)
+def _office_usual(snapshot: Snapshot, wfo: str) -> dict[str, float]:
+    """Median records per calendar month ("01" to "12") over every loaded year of the office."""
+    by_month: dict[str, list[int]] = defaultdict(list)
+    for month, n in snapshot.conn.execute("SELECT month, records FROM office_months WHERE wfo = ?", (wfo,)):
+        by_month[month[5:]].append(n)
+    return {m: float(statistics.median(v)) for m, v in by_month.items()}
+
+
+@lru_cache(maxsize=64)
 def _office_covered_months(snapshot: Snapshot, wfo: str) -> frozenset[str]:
     rows = snapshot.conn.execute("SELECT month FROM office_months WHERE wfo = ?", (wfo,)).fetchall()
     return frozenset(r[0] for r in rows)
@@ -221,7 +234,11 @@ def office_gaps(snapshot: Snapshot, hub: Hub, periods: list[Season]) -> OfficeGa
             months.append(f"{d.year}-{d.month:02d}")
             d = date(d.year + (d.month == 12), d.month % 12 + 1, 1)
     in_window = [m for m in months if m in covered]
-    return OfficeGaps(wfo=hub.wfo, months=[m for m in in_window if m in zero], months_in_window=len(in_window))
+    gaps = [m for m in in_window if m in zero]
+    usual = _office_usual(snapshot, hub.wfo)
+    return OfficeGaps(
+        wfo=hub.wfo, months=gaps, months_in_window=len(in_window), usual_records={m: usual[m[5:]] for m in gaps}
+    )
 
 
 def office_gap_note(g: OfficeGaps) -> str | None:

@@ -136,7 +136,12 @@ def gaps_text(g: dict[str, Any] | None) -> str:
     """D31: months with no records at all from the hub's NWS office."""
     if not g or not g["months"]:
         return ""
-    months = f" ({', '.join(g['months'])})" if len(g["months"]) <= 6 else ""
+    usual = g.get("usual_records") or {}
+    months = (
+        " (" + ", ".join(f"{m}, usually {usual[m]:g}" if m in usual else m for m in g["months"]) + ")"
+        if len(g["months"]) <= 6
+        else ""
+    )
     return (
         f", NWS office {g['wfo']} has no records at all in {len(g['months'])} of {g['months_in_window']} months{months}, "
         "so a 0 there is not confirmed"
