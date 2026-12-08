@@ -1,3 +1,157 @@
-# northline-weather
+# Northline hub weather risk assistant
 
-Placeholder README - project details coming soon.
+Northline Freight's analysts ask plain-English questions about weather risk at the company's
+12 hubs ("Which Midwest hubs get hit worst in winter?", "ok, and without heat?") and get an
+answer that is the same every time, with every number traced to public NOAA data.
+
+- **Deterministic engine:** every count, score and ranking is computed by Python code from a
+  stored data snapshot.
+- **The language model's role:** xAI Grok picks read-only lookups and writes a few sentences
+  around their results. A guard replaces its text with a fixed template if it contains a number
+  no lookup returned.
+- **Data:** NOAA station data (GHCN-Daily), NOAA Storm Events and NHC hurricane tracks
+  (HURDAT2) for 1996-2026. They are downloaded ahead of time into a snapshot committed to this
+  repository, so no question depends on NOAA being up.
+- **Interfaces:** an HTTP API (for Northline's planning portal later), a thin demo web page on
+  that API, and a command line that ranks hubs without the language model.
+
+The design document, [docs/design.md](docs/design.md), explains what was built and why, the
+assumptions and decisions (D1-D45), the architecture and the known limitations.
+
+## Setup
+
+You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/). The repository pins Python
+3.13 in `.python-version`.
+
+```bash
+uv sync
+```
+
+No NOAA access is needed: the data snapshot is in `data/snapshots/`.
+
+Only plain-English questions (`POST /v1/ask` and the demo page's question box) need a language
+model. To use them, put an xAI API key in a `.env` file at the repository root. The file is
+gitignored.
+
+```
+XAI_API_KEY=...
+```
+
+Everything else works without a key: rankings, lookups, comparisons, explanations, damage,
+changes, the CSV export and every test.
+
+## Run
+
+The API needs at least one demo sign-in token, given as `user:token` pairs.
+
+```bash
+export NORTHLINE_TOKENS="analyst1:demo-token-1,analyst2:demo-token-2"
+uv run --env-file .env northline serve        # API and demo page on http://127.0.0.1:8000
+```
+
+- **Demo page:** open http://127.0.0.1:8000. It asks once for a token (for example
+  `demo-token-1`) and keeps it for the browser session.
+- **API documentation:** the OpenAPI pages are at http://127.0.0.1:8000/docs.
+- **Without a key:** run `uv run northline serve` instead. The question box then replies that
+  the assistant is unavailable and points to the structured endpoints, which keep working.
+
+The committee ranking without the API or the language model:
+
+```bash
+uv run northline rank winter --region midwest   # Dana's first question
+uv run northline rank all --exclude heat        # all hazards, without heat
+uv run northline rank hurricane                 # one hazard alone
+uv run northline rank winter --json             # the full result, with every source
+```
+
+### Main API endpoints
+
+All endpoints take `Authorization: Bearer <token>`. The full contract is in
+[contracts/api.md](specs/001-hub-weather-risk/contracts/api.md).
+
+| Endpoint | What it returns |
+|---|---|
+| `POST /v1/ask` | A plain-English answer, with the structured results it came from |
+| `GET /v1/rankings/{group}` | A ranking (`winter`, `all` or a single hazard), with figures, coverage and sources |
+| `GET /v1/rankings/{group}.csv` | The same ranking as a CSV file |
+| `GET /v1/explain` | Why a hub is where it is, or why one hub is above another |
+| `GET /v1/hubs/{hub_id}/figures` | One hub's figures for a time window |
+| `GET /v1/compare` | Hubs side by side on chosen hazards |
+| `GET /v1/damage` | Damage reported in NOAA Storm Events, shown separately from every ranking |
+| `GET /v1/changes` | What changed between two data snapshots |
+| `GET /v1/meta` | Hubs, regions, hazards and the current snapshot |
+
+## Test
+
+```bash
+uv run pytest            # or: uv run northline eval
+```
+
+The offline suite has 488 tests and runs in about 8 seconds. A fixture blocks every network
+connection except to localhost, and a scripted fake replaces the language model. The suite
+covers:
+- the engine;
+- determinism;
+- sources (provenance);
+- the guardrails;
+- follow-up questions;
+- the API, and the demo page in Node;
+- the three failures Northline described from last spring's pilot.
+
+## Live evaluation (calls xAI, costs money)
+
+```bash
+uv run --env-file .env northline eval --live --repeat 3                                    # 35 fixed cases
+uv run --env-file .env northline eval --live --repeat 3 --questions evals/live/holdout.toml   # held-out set
+uv run --env-file .env northline eval --live --model grok-4.3 --repeat 3                   # another model
+```
+
+- **What it does:** each case asks the configured model real questions and checks the tool and
+  parameters chosen, refusals, the number guard and the other narrative checks.
+- **Where results go:** every run is saved in full to `evals/results/` (a readable `.md` and a
+  `.jsonl`). The saved files include the questions, tool calls, answers, checks, latency and
+  cost.
+- **The held-out set:** `evals/live/holdout.toml` must not be used to tune the prompt; see D42
+  in the design document.
+
+## Refresh the data (operator only, needs internet)
+
+```bash
+uv run northline refresh   # builds a new snapshot; if anything fails, the current one stays in use
+uv run pytest              # show it still works
+```
+
+- **How long it takes:** downloads are cached in `var/cache/`. A refresh takes about 30 minutes
+  with an empty cache and about 12 seconds with a full one.
+- **What it does:** a new snapshot is published only when every source loaded. Conversations
+  already open keep the snapshot they started with and are told a newer one exists.
+- **Committing a snapshot:** each snapshot adds about 33 MB to the repository. Commit one only
+  when the data or the configuration really changed.
+
+## Configuration
+
+All configuration is in two files:
+- **`config/hubs.toml`:** hubs, stations, counties and forecast zones, regions, and which
+  hazards can affect each hub.
+- **`config/settings.toml`:** thresholds, weights, time windows, the completeness rule, limits,
+  the language model and source URLs.
+
+Adding a hub or changing a threshold is a configuration change, followed by a refresh. Every
+answer shows the configuration version (a hash of both files).
+
+## Documents
+
+- [docs/design.md](docs/design.md): the design document.
+- [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
+  Northline's answers and decisions D1-D45.
+- [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
+  plan.
+- [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research
+  notes (R1-R21).
+- [specs/001-hub-weather-risk/data-model.md](specs/001-hub-weather-risk/data-model.md): the data
+  model.
+- [specs/001-hub-weather-risk/contracts/](specs/001-hub-weather-risk/contracts/): the API and
+  tool contracts.
+- [specs/001-hub-weather-risk/quickstart.md](specs/001-hub-weather-risk/quickstart.md): the
+  validation checklist.
+- [specs/001-hub-weather-risk/tasks.md](specs/001-hub-weather-risk/tasks.md): the task list.
