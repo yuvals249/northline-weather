@@ -13,7 +13,7 @@ never zero, not applicable is not zero, configuration over code).
 
 Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
 decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
-`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T056, marked `[X]` when done).
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T068, marked `[X]` when done).
 
 ## Commands
 
@@ -129,7 +129,9 @@ cold about 30 minutes. There is no linter configured.
   a token is checked with `GET /v1/meta` at sign-in and on load, and "Signed in." only after a
   200; visible-ASCII tokens only; a 401 clears the token; each message appears once, sign-in
   problems in the bar (`messagePlace`); only a failed connection says the server could not be
-  reached; `index.html` only wires the page) and
+  reached; the ranking table names each hub's NWS office and its months without records as N of
+  M, D53; a notice the narrative already says is not printed again, D54; `index.html` only wires
+  the page) and
   `src/northline/api/csv_export.py` (`GET /v1/rankings/{group}.csv`, one row per hub and measure).
 - **Meta** (`src/northline/engine/meta.py`): `build_meta()` serves both `/v1/meta` and the
   `list_hubs_and_regions` tool, so the two cannot drift apart.
@@ -177,7 +179,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D52 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D54 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

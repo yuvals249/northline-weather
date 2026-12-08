@@ -290,6 +290,15 @@ Decision D52.
   - Changed after Yuval's browser review 2026-12-09 (D52): sign-in and page load check the token with `GET /v1/meta` and show "Signed in." only after a 200 ("Checking..." meanwhile; Retry after a network failure); each message appears once, sign-in problems in the bar (`messagePlace`), and an Ask that got a 401 leaves the log and goes back in the box.
 - [X] T065 Update README.md (demo page), quickstart.md (a sign-in validation row), design.md and CLAUDE.md for D52
 
+## Phase 15: Fix - Answer wording
+
+Branch `004-answer-wording`, created from `001-hub-weather-risk` after the demo sign-in fix was
+merged. Two findings from Yuval's demo review, not from an eval result. Decisions D53 and D54.
+
+- [X] T066 Give the model each Storm Events figure's NWS office and its months without records as N of M in the ranking and explanation views (`office_gaps` with `office`, `months_without_records`, `months_in_window`; the meaning once per result; the bare count and the duplicate row flags removed) in `src/northline/assistant/tools.py`, and show the same line per hub in the ranking table and the not-ranked list in `src/northline/web/app.js`; tests in `tests/unit/test_coverage_gaps.py`, `tests/integration/test_real_snapshot.py` and `tests/contract/test_ui.py` (D53)
+- [X] T067 Say each sentence once (D54): the excluded-hazard sentence is no longer a notice and is in the template's ranking text (`src/northline/assistant/loop.py`, `template.py`); the page does not print a notice the narrative already says (the newer-snapshot sentence) and shows one "Excluded hazards" parameters line that marks only hazards outside the ranking (`src/northline/web/app.js`); tests in `tests/eval/test_followups.py` (line 93 corrected: it asserted the duplicate) and `tests/contract/test_ui.py`
+- [X] T068 Rerun both live sets on grok-4.7 (three runs per case, in parallel, commit `631f31f`, `holdout.toml` untouched) because T066 changed the tool output, and record the results: 104/105 (`2026-12-08-grok-4.7-4.md`) and 37/42 (`2026-12-08-grok-4.7-holdout-4.md`), the 3 lost runs xAI timeouts on the first request, no completed-answer regression, 0 of 168 answers with the vague wording; update evals/README.md, design.md, decisions.md, spec.md (D53, D54; D32 (3) and D47 amended), data-model.md, contracts/tools.md, research.md R19, README.md and CLAUDE.md, and the test counts (582)
+
 ---
 
 ## Dependencies and execution order

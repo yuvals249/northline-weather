@@ -356,7 +356,9 @@ for each main technology choice is written to be copied into the design document
 
 - **T053 rerun on the built system (2026-12-08, git `e8e41e6`, snapshot `20261208T185547Z`)**:
   both models on the real tools, the final prompt and every check, 3 runs per case, run at the
-  same time. Results files in `evals/results/`.
+  same time. Results files in `evals/results/`. This comparison is as recorded on `e8e41e6`,
+  before D53 changed the tool output; after D53 only grok-4.7 was rerun (104/105 and 37/42 on
+  `631f31f`, [evals/README.md](../../evals/README.md)), so the two models were not compared again.
 
 | | grok-4.7 (low) | grok-4.3 (low) |
 |---|---|---|

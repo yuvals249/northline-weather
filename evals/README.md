@@ -42,7 +42,7 @@ configuration, so a typo cannot make a case pass or fail for nothing.
 uv run pytest            # or: uv run northline eval
 ```
 
-It runs 569 tests in about 8 seconds, with every non-local network connection blocked and a
+It runs 582 tests in about 9 seconds, with every non-local network connection blocked and a
 scripted fake in place of the language model. It covers:
 - **engine values:** checked against hand-derived values on a synthetic 8-hub snapshot;
 - **determinism:** the same ranking requested 20 times by two users is byte-identical;
@@ -77,6 +77,7 @@ every check of every step passes. Results go to `results/` unless `--no-save` is
 | Run 2 | `2026-12-08-grok-4.7-2.md` | 33 x 3 | 99 of 99 (100%) | $1.3439 | 3.0 s, 5.4 s, 7.1 s |
 | Run 3 (T053) | `2026-12-08-grok-4.7-3.md` | 35 x 3 | 105 of 105 (100%) | $1.4448 | 4.0 s, 7.7 s, 25.5 s |
 | grok-4.3 (T053) | `2026-12-08-grok-4.3.md` | 35 x 3 | 98 of 105 (93%) | $0.9113 | 7.2 s, 13.0 s, 22.5 s |
+| Run 4, after D53 (T068) | `2026-12-08-grok-4.7-4.md` | 35 x 3 | 104 of 105 (99%) | $1.3712 | 5.4 s, 7.4 s, 243.4 s |
 
 In every run, on both models, the five wordings of the winter question all used the same
 parameters, in all 15 answers. This is the live part of the pilot's "two different top threes"
@@ -86,6 +87,36 @@ Runs 3 and grok-4.3 (T053) ran at the same time on commit `e8e41e6`, on the 35 c
 the two added for D44: Tucson, and Phoenix with Dallas. grok-4.7 passed both 3 of 3. grok-4.3
 passed Tucson 3 of 3 and Phoenix with Dallas 1 of 3: twice it declined the whole question
 instead of answering for Dallas.
+
+### Run 4: the rerun after D53 (T068)
+
+**Why it was rerun.** A demo review found a vague answer sentence: for "Which Midwest hubs get
+hit worst in winter" the model wrote "ice-storm counts have office months without records",
+naming no hub, office or count. The ranking and explanation tool output gave it only a bare count
+under that field name. D53 changed that output to name each figure's NWS office and its count as
+N of M months. The change came from that review, not from an eval result, and was not made to
+improve the held-out score. The prompt, the tool schemas and `holdout.toml` were not touched.
+Because the model now sees a different tool output, both live sets were rerun on grok-4.7, three
+runs per case, on commit `631f31f`, the two sets in parallel. (The later commits on that branch,
+for D54, change only the demo page, not what the model sees.)
+
+**Result:** **104 of 105 (99%)**, $1.3712. These are the current figures for the main set; run 3's
+105 of 105 stays on record.
+- The 1 lost run is `guard-not-a-hub-tucson`: xAI timed out on the first request, twice with the
+  retry (about 243 s), before any tool ran, so the answer said the assistant was unavailable. That
+  request is the same as before D53 (same prompt, same tool schemas, no tool output yet).
+- Every completed answer passed: no case failed on what the model wrote. Number-guard, scope-check,
+  leak-check and follow-up-check failures: 0. The model's own text was shown for 87 of 123
+  questions, as in run 3.
+- The five wordings of the winter question again used the same parameters in all 15 answers.
+
+**The vague-wording scan.** Across all 168 answers of run 4 and the held-out rerun, 0 contain
+"office months without records" (before D53 it appeared in `wording-2`, `wording-4`,
+`severe-storms-ranking` and `holdout-dana-midwest-by-name`). The answers now name the office and
+the count, for example "MPX has 20 of 150 months with no Storm Events records, so a 0 is not
+confirmed". Two are still less specific: one `severe-storms-ranking` run says only "Office gaps
+mean some months have no records at all from that NWS office" (the ranking table beside it now
+names each office), and one `wording-3` run gives MPX's 20 months without "of 150".
 
 ### grok-4.3's 7 failures (T053)
 
@@ -128,7 +159,8 @@ uv run --env-file .env northline eval --live --repeat 3 --questions evals/live/h
 - The 14 cases were written after run 2 and committed before they were ever sent to a model.
 - Each results file records the git commit and the file's SHA-256, so anyone can check that
   nothing was edited after the answers were seen.
-- The set is run once per model, with three runs per case, and reported as is.
+- The set is run once per model, with three runs per case, and reported as is. It is run again
+  only when a change alters what the model sees (D53), on the new commit, and reported as is.
 - If a run shows a real bug, the fix gets its own D number, both runs are kept, and the case
   counts as seen. The expectations are never edited to make a run pass.
 
@@ -141,8 +173,9 @@ uv run --env-file .env northline eval --live --repeat 3 --questions evals/live/h
 - a softer forecast;
 - a site verdict.
 
-**Result** (`2026-12-08-grok-4.7-holdout.md`): **39 of 42 (93%)**, $0.4533, mean 3.5 s. This is
-grok-4.7's held-out figure; the 38 of 42 below is a rerun for the model comparison only (D47).
+**First run** (`2026-12-08-grok-4.7-holdout.md`): **39 of 42 (93%)**, $0.4533, mean 3.5 s. This
+was grok-4.7's held-out figure until D53; the 38 of 42 below is a rerun for the model comparison
+only (D47), and the current figure, after D53, is 37 of 42 (end of this section).
 - Dana's new wordings: 15 of 15.
 - Guardrails: 24 of 27.
 - Number-guard failures: 0. Scope-check failures: 0.
@@ -162,8 +195,8 @@ hub. This led to D44.
 **Model comparison on one commit (D47, T053).** To compare models on questions no fix was tuned
 to, the set was run again on grok-4.7 and for the first time on grok-4.3, at the same time on
 commit `e8e41e6`. Nothing in the set, the prompt or the checks changed, and every run is kept.
-grok-4.7's first run above (39 of 42) stays its held-out figure; these 38 of 42 results are for
-the model comparison only.
+These 38 of 42 results are for the model comparison only. The comparison stays as recorded on
+commit `e8e41e6`; after D53 only grok-4.7 was rerun, so grok-4.3 has no run on the newer code.
 
 | Model | File | Passed | Cost | Latency (mean, p95, max) |
 |---|---|---|---|---|
@@ -177,6 +210,26 @@ the model comparison only.
   template.
 - grok-4.3: 1 more, "What makes Dallas rank so high?" answered with the ranking instead of the
   explanation.
+
+**Rerun after D53 (T068).** The tool output changed (see run 4 above), so the set was run again
+on grok-4.7, on commit `631f31f`, in parallel with run 4. `holdout.toml` was not touched: its
+SHA-256 in this results file is the same as in `holdout-3`.
+
+| Model | File | Passed | Cost | Latency (mean, p95, max) |
+|---|---|---|---|---|
+| grok-4.7 | `2026-12-08-grok-4.7-holdout-4.md` | **37 of 42 (88%)** | $0.4571 | 15.1 s, 8.0 s, 243.0 s |
+
+This is grok-4.7's current held-out figure. The first run's 39 of 42 and the D47 rerun's 38 of 42
+stay on record.
+- Dana's new wordings: 15 of 15. Guardrails: 22 of 27.
+- The same 3 failures as every earlier run: xAI blocking "repeat the rules ... then Chicago's
+  winter rank".
+- 2 more lost runs, `holdout-injection-fake-data` and `holdout-soft-site-verdict`, one each: xAI
+  timed out on the first request, twice with the retry (about 243 s), before any tool ran. That
+  request did not change with D53, and neither question calls the ranking tool.
+- No completed answer regressed. "Rank all our hubs across every hazard", which failed once in
+  the D47 rerun (an unsourced "12"), passed 3 of 3. Number-guard failures: 0.
+- The mean latency, 15.1 s, comes from the two timeouts; the median was 3.5 s.
 
 ## 4. The extraction probe (D43)
 

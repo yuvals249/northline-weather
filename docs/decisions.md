@@ -1,4 +1,4 @@
-# Decisions D1-D52
+# Decisions D1-D54
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -68,6 +68,14 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D35](../specs/001-hub-weather-risk/spec.md#d35). Those months stay flagged only**, with the office's usual count for that calendar month
   as context, and are never dropped, filled or counted as missing. Why: no checkable rule tells
   a lost month from a quiet one.
+- **[D53](../specs/001-hub-weather-risk/spec.md#d53). A ranking or explanation tells the model
+  each figure's NWS office and its months without records as "N of M"** (MPX, 20 of 150), and
+  the page's ranking table shows the same line per hub. Why: a demo review finding, not an eval
+  result. Given only a bare count, the model wrote "ice-storm counts have office months without
+  records", with no hub, office or count. The prompt, the tool schemas and `holdout.toml` were not
+  touched; both live sets were rerun because the tool output changed (104/105 and 37/42; the 3
+  lost runs are xAI timeouts, no completed answer regressed; 0 of 168 answers used the vague
+  wording).
 
 ## Losses
 
@@ -145,7 +153,16 @@ changing it is a configuration change only. The six that matter most are in the
   design document", and reviewers read the summary and a few sections.
 - **[D47](../specs/001-hub-weather-risk/spec.md#d47). The held-out set may be rerun on the same
   commit to compare models; every run is kept.** Why: the first grok-4.7 run predates D44 and D45,
-  and the main set favours grok-4.7.
+  and the main set favours grok-4.7. The grok-4.3 comparison stays as recorded at `e8e41e6`; after
+  D53 only grok-4.7 was rerun.
+- **[D54](../specs/001-hub-weather-risk/spec.md#d54). An answer says each sentence once.** The
+  excluded-hazard sentence ("Heat is not part of the winter ranking, so excluding it changes
+  nothing.") is said in the narrative only, not also as a notice; the page does not print a
+  notice the narrative already says (the newer-snapshot sentence); and the parameters show one
+  line, "Excluded hazards: heat (not part of this ranking)", marking only hazards outside the
+  ranking. Why: a demo review finding, not an eval result: the page showed the sentence twice,
+  and the parameters line nearly a third time. Nothing the model sees changed (prompt, tool
+  schemas, tool output, `holdout.toml`).
 
 ## Running it: environment, Docker and sign-in
 
