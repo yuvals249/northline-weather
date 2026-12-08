@@ -158,13 +158,24 @@ never replaces a ready snapshot. Snapshots are never edited.
 
 `hub_id`, `measure_id`, `value` (number or null), `status` (`ok` | `insufficient_data` |
 `not_applicable` | `no_events_recorded`), `flags` (may include `recent_period_incomplete`),
-`unit`, `period` (`start`, `end`, label), `coverage` (station measures: `valid_days`,
-`expected_days`, `share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
+`unit`, `period` (`start`, `end`, `label`, `kind` (`winter` | `calendar_year` |
+`snow_season`), `seasons` averaged over, `description`: the window in words with exact dates,
+spec D24), `coverage` (station measures: `valid_days`, `expected_days`, `missing_days`,
+`share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
 `years_expected`, `share`, plus the note that missing reports cannot be detected), `source` (`dataset`,
 `station_id` or area, `record_ids` for events), `location` (`station_id`, `station_name`,
 `station_county`, `station_county_fips`, `event_county`, `event_county_fips`,
 `event_zone_names`, `note` when the station lies outside the event county; spec D16),
-`snapshot_id`, `data_as_of`, `config_version`.
+`definition` (label, unit, threshold, operator, source), `seasons` (per season or year: value,
+whether it counted, days with data or whether the year is loaded), `snapshot_id`,
+`data_as_of`, `config_version`.
+
+### FigureLookup (spec D24)
+
+`query` (`kind` `lookup`, `hub`, `measures`, `window`, `year`: the year used, resolved when not
+given), `hub_id`, `hub_name`, `location`, `window`, `figures` (list of Figure), `alternatives`
+(the other windows that can be asked for: `window`, `year`, `description`), `snapshot_id`,
+`data_as_of`, `config_version`.
 
 ### Query
 
@@ -186,8 +197,14 @@ tie-break rules), `not_ranked` (hubs lacking sufficient data for a weighted meas
 
 ### Explanation
 
-`hub_a`, `hub_b` (optional), per measure: both figures, scaled values, weights, contribution to
-the score difference; `ranking_query` it explains.
+`query` (`kind` `explain`, `hubs`), `ranking_query` it explains, `parameters_used`, `hub_a`
+and `hub_b` (optional) positions (`status` `ranked` | `not_ranked`, `rank`, `ranked_count`,
+`score`, `tied_with`, `not_ranked_reason`, `location`), `measures` (per measure: `label`,
+`unit`, `weight`, `source`, and for each hub the `figure`, `scaled` value (a number,
+`"not_applicable"`, or null when the hub is not ranked) and `contribution`, plus the
+`difference`), `score_difference`, `higher_hub`, `tied`, `tie_break`, `drivers` (measure IDs,
+largest first), `statement`, `method`, `snapshot_id`, `data_as_of`, `config_version`. The
+arithmetic is fixed in spec D23.
 
 ### DamageReport
 
@@ -214,10 +231,10 @@ Never part of `RankingResult`, `Explanation`, `Figure`, comparison results or an
 ### Answer (API `/v1/ask`)
 
 `conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `results` (list of
-the above), `query`, `changed`, `refused` (bool) with `refusal_reason` (`off_topic` |
+`{kind, data}` with one of the above as `data`), `query` (the validated tool input), `changed`, `refused` (bool) with `refusal_reason` (`off_topic` |
 `investment` | `forecast` | `manipulation`, from the `decline` tool), `guard`
-(`numbers_checked`, `passed`, `replaced`, `followup_check`), `provider`, `model`,
-`snapshot_id`, `config_version`.
+(`numbers_checked`, `passed`, `replaced`, `failed_numbers`, `followup_check`), `provider`,
+`model`, `snapshot_id`, `data_as_of`, `config_version`.
 
 ### AuditRecord (JSON Lines)
 
