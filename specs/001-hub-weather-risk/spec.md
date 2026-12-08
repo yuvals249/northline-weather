@@ -23,8 +23,8 @@ use the defaults in the questions email until answered."
 
 ### Session 2026-12-08
 
-Decided by Yuval (project owner). Questions that only Northline can answer stay under
-Assumptions > Open with Northline until answered.
+Decided by Yuval (project owner). The questions asked of Northline were answered later the same
+day; see the next session, which takes precedence where the two differ.
 
 - Q: Which winter measures make up the headline winter ranking? -> A: Asked of Northline (ice
   and extreme cold). Default: snow days, extreme cold days and recorded ice storms, equally
@@ -49,7 +49,8 @@ Assumptions > Open with Northline until answered.
   characters per question, configurable.
 - Q: What completeness rule applies? -> A: 90% of days per season; flag a hub below 80% of
   seasons. Our own assumption until WMO-No. 1203 is read.
-- Q: Where are hurricanes applicable? -> A: Miami and Houston only, checked against HURDAT2.
+- Q: Where are hurricanes applicable? -> A: Miami and Houston only, checked against HURDAT2
+  (Atlanta, added later, is also not applicable; see D7).
 - Q: Does the committee need a file? -> A: Not asked. On-screen list plus CSV download with
   sources and versions.
 - Q: How is a hub located? -> A: Not asked. Main airport station and its county and forecast
@@ -59,6 +60,23 @@ Assumptions > Open with Northline until answered.
 - Q: Which open questions go to Northline? -> A: Six: ranking basis, winter weather, hubs and
   Midwest, other hazards (including Dallas), security (LLM providers) and existing material
   (optional). The rest are recorded under Our assumptions.
+
+### Session 2026-12-08 (Northline's answers, from Ofek)
+
+- Q: What is the ranking basis? -> A: Frequency. A public loss source, if one exists, should be
+  shown separately (decision pending; no cost figures until then). Whether winter dominates is
+  our choice (D1). Northline has no closure or delay records.
+- Q: Which winter thresholds does Northline use? -> A: None formally; our choice (D2 to D5).
+- Q: Which hubs, and which are Midwest? -> A: 12 hubs, the 11 named plus Atlanta; city level is
+  fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
+  Columbus.
+- Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
+  A: None formally, and Dana did not say; our choice (D6 to D10).
+- Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
+- Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
+  work from their descriptions.
+- Q: How should anything still open be handled? -> A: Choose a direction, keep moving, and
+  document the choice and why in the design document's assumptions section.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -481,36 +499,81 @@ reports pass or fail per case.
 
 ## Assumptions
 
-### Open with Northline (default applies until answered)
+### Answered by Northline (2026-12-08)
 
-These six topics were asked in the clarifying questions email sent to Northline at 14:29 Israel
-time on 2026-12-08, with a reply cutoff of 16:30 Israel time the same day. The defaults are settings, not code, so a late
-answer changes configuration only.
+The six topics were asked in the clarifying questions email sent to Northline at 14:29 Israel
+time on 2026-12-08. Ofek answered for Northline the same day. Where he left a topic to us, the
+choice is recorded under "Decisions left to us" below.
 
-- **Ranking basis**: the headline list is winter only, ranked by how often days cross published
-  thresholds. Other hazards are ranked separately. Any combined view uses equal weights shown
-  on screen. No cost figures.
-- **Winter weather**: the winter list combines three equally weighted measures, each also shown
-  separately: snow days (1.0" or more of snowfall, with 0.1" or more, NOAA measurable snowfall,
-  also reported), extreme cold days (daily low of 0°F or below) and recorded ice storms. There
-  is no official "snow day" definition, so 1.0" is labelled an assumption.
-- **Hubs and Midwest**: 11 hubs, each using its city's main airport weather station, with
-  Columbus in Ohio. Midwest = the US Census Bureau Midwest region (IL, IN, IA, KS, MI, MN, MO,
-  NE, ND, OH, SD, WI), which includes Chicago, Minneapolis, Kansas City and Columbus; Denver
-  (West) and Memphis (South) are not Midwest under this definition. A 12th hub can be added
-  through configuration.
-- **Other hazards**: a heat day is a daily high of 100°F or more (our assumption: NWS heat
-  criteria vary by region). Hurricanes only (sustained winds of 64 kt or more, NHC), not
-  tropical storms. Floods = recorded flood and flash flood events for the hub's county or NWS
-  forecast zone. Severe storms (tornado, hail, thunderstorm wind) are a separate hazard from
-  recorded events for the hub's county, ranked on their own and kept out of the winter list.
-  Dallas's position is explained from the data.
-- **Security (LLM providers)**: a commercial language model service that does not train on
-  submitted data, used only through read-only lookups over the project's own stored data.
-- **Existing material (optional)**: last year's spreadsheet and the pilot output were requested
-  so the problems Northline described can be turned into tests (blanks counted as zero snow for
-  LA, two different top threes on the same afternoon, a flood figure nobody could trace).
-  Default: proceed without them and build those tests from Northline's descriptions (FR-037).
+- **Ranking basis**: rank by frequency (how often days and events cross thresholds). If a public
+  source for losses exists, Northline would like it shown separately; how to do that is pending
+  a decision, and until then no cost figures are shown (FR-011). Northline has no closure or
+  delay records, so only public weather data is used.
+- **Hubs**: 12 hubs: Chicago, Minneapolis, Kansas City, Columbus (Ohio), Denver, Dallas,
+  Houston, Miami, Memphis, Los Angeles, Seattle and Atlanta, the 12th hub not named in the brief.
+  Northline has no hub file beyond city names and city level is fine, so each hub uses its
+  city's main airport weather station and the county and NWS forecast zones around it.
+- **Midwest**: Chicago, Minneapolis, Kansas City and Columbus, as Northline defines it, configured
+  as an explicit list of hubs. Denver, Dallas, Houston, Miami, Memphis, Los Angeles, Seattle and
+  Atlanta are not Midwest.
+- **Security (LLM providers)**: no restrictions on LLM providers, and question text may be sent to
+  them. We still send only the question, the conversation and tool results, ask the provider not
+  to store responses, and keep the model to read-only lookups over our own stored data.
+- **Existing material**: nothing to share. The three FR-037 regression tests (blanks counted as
+  zero snow for LA, two different top threes on the same afternoon, a flood figure nobody could
+  trace) are built from Northline's descriptions.
+- **Open items**: wherever something stays open, we choose a direction, keep moving, and document
+  the choice and why in the design document's assumptions section.
+
+### Decisions left to us by Northline (copy into the design document's assumptions)
+
+Northline said each of these is our choice. Each value is in configuration, so changing it later
+is a configuration change only.
+
+- **D1. Winter is the headline list.** Decision: the committee list is winter only; other hazards
+  are ranked separately, one list per hazard, and an optional all-hazards view uses equal weights
+  shown on screen. Reason: winter is the core of the brief and the budget question; one combined
+  score would let heat or hurricanes push southern hubs above Midwest hubs for reasons a winter
+  hardening budget does not address, and separate lists mean no weighting argument decides the
+  ranking.
+- **D2. Snow day = 1.0" or more of snowfall** (days with 0.1" or more, NOAA's "measurable
+  snowfall", are also reported). Reason: there is no official snow-day definition; 0.1" counts
+  dustings that are unlikely to disrupt a hub, 1.0" is a round level that is easy to explain, and
+  showing both makes the choice visible.
+- **D3. Extreme cold day = daily low of 0°F or below.** Reason: 0°F is a round, widely used cold
+  benchmark; the daily low is the coldest point of the day, and we count it ourselves from daily
+  data because NOAA's monthly summary documentation is inconsistent about which temperature its
+  0°F count uses.
+- **D4. Ice storm = an NWS "Ice Storm" event record for the hub's area.** Reason: station data
+  does not measure ice, and the NWS classifies ice storms by its own local warning criteria for ice
+  accretion, so we use NOAA's classification instead of inventing a threshold; every count lists
+  its event IDs.
+- **D5. Equal winter weights** (snow days, cold days, ice storms 1:1:1). Reason: Northline gave no
+  basis for favouring one; equal weights are the easiest to defend to Finance, and they are shown
+  with every ranking.
+- **D6. Heat day = daily high of 100°F or more.** Reason: NWS heat criteria vary by region and use
+  the heat index, which the station data does not give directly; one round daily-high level is
+  simple and comparable across hubs.
+- **D7. Hurricane hit = center within 50 nautical miles of the hub at 64 kt or more** (HURDAT2);
+  applicable to Miami and Houston only, "not applicable" for the other hubs including Atlanta.
+  Reason: 64 kt is hurricane strength; 50 nautical miles is the radius NHC uses for hurricane
+  return periods (whose published values use data only through 2010, so counts are computed from
+  HURDAT2 directly); tropical storms are left out so "hurricane" means hurricane; applicability is
+  checked against HURDAT2 when data is loaded.
+- **D8. Floods = NWS Storm Events types Flood, Flash Flood, Coastal Flood and Storm Surge/Tide**
+  for the hub's county or forecast zones. Reason: these are all the flood types the database
+  records; the coastal types matter for Miami and Houston; every count lists its event IDs, which
+  answers the "flood figure nobody could trace" problem.
+- **D9. Severe storms = Tornado, Hail and Thunderstorm Wind**, a separate hazard, ranked on its own
+  and kept out of the winter list. Reason: these are the NWS severe convective storm types; keeping
+  them separate stops them diluting the winter list, and they are a likely reason Dallas ranks
+  high.
+- **D10. Dallas is explained against the all-hazards list.** Decision: "Why does Dallas keep
+  showing up so high?" is answered against the all-hazards ranking, the answer says so and names
+  the measures that drive Dallas's position, and its winter-only position is given alongside; if
+  Dallas is not high in either list, the answer says that. Reason: Dallas gets little snow, so the
+  question most likely refers to a list that includes heat and severe storms, and stating which
+  list is explained avoids the "two different lists" confusion Northline described.
 
 ### Our assumptions (not asked)
 
@@ -528,8 +591,8 @@ answers them, and a different answer would not change what we build.
 - **Time windows**: "last year" = calendar year 2025 and "winter" = November-March (call notes);
   "last winter" = Nov 2025-Mar 2026. When a window is ambiguous, the system states the one used
   and offers the others.
-- **Kansas City**: uses the main airport station; either side of the state line is in the US
-  Census Midwest and uses the same station, so the state does not change the result.
+- **Kansas City**: in Northline's Midwest list; uses the main airport station (Kansas City
+  International, Missouri).
 - **Station data gaps**: flag insufficient data and never count missing days as zero; show
   coverage for each hub; no substitution from nearby stations by default. If a hub's main station
   fails the completeness rule, a nearby alternative station may be recorded in configuration as a
@@ -542,19 +605,10 @@ answers them, and a different answer would not change what we build.
 - **Out of scope**: investment recommendations (no cost data exists to ground them), forecasting
   (Dana: "not now") and voice input. The tool presents evidence; the investment decision stays
   with Northline.
-- **Hub locations**: each hub is represented by its city's main airport weather station and the
-  county and NWS forecast zone containing that station, unless Northline supplies hub addresses
-  or coordinates.
 - **Committee output**: the ranking is shown on screen and can be downloaded as a spreadsheet
   (CSV) that includes sources, snapshot and configuration version.
 - **Recency**: every season in the history window counts equally; last winter is shown
   alongside the long-term figures.
-- **Hurricane hit**: a hurricane counts for a hub when its center passes within 50 nautical miles
-  of the hub at 64 kt or more, counted from the NHC HURDAT2 track record. 50 nautical miles is
-  the standard radius NHC uses for hurricane return periods; NHC's published return periods use
-  data only through 2010, so counts are computed directly from HURDAT2.
-- **Hurricane applicability**: hurricanes apply to Miami and Houston only, as configuration;
-  this is checked against HURDAT2 when data is loaded.
 - **Scoring method**: each measure is scaled by dividing every hub's figure by the highest hub's
   figure for that measure (0 to 1); the score is the weighted average of the scaled measures
   (equal weights by default). Ties go to the hub with the higher snow-day average, then
@@ -589,7 +643,7 @@ answers them, and a different answer would not change what we build.
 - **Data sources**: only free, public data. The FEMA National Risk Index, if used, describes losses
   to the surrounding community, not to Northline. NOAA's billion-dollar disasters archive covers
   1980-2024 only and is not updated.
-- **Scale**: a handful of users (two analysts plus reviewers), 11-12 hubs, about 30 years of daily
+- **Scale**: a handful of users (two analysts plus reviewers), 12 hubs, about 30 years of daily
   data per station.
 - **Language and units**: English; US customary units (inches, degrees Fahrenheit, knots), as used
   by the sources.

@@ -48,8 +48,8 @@ always under the spec's one minute (SC-006).
 **Constraints**: no network to data sources at question time (SC-003); identical output for
 identical parameters, snapshot and config (SC-001); public data only; about one day of build.
 
-**Scale/Scope**: a handful of users; 11-12 hubs; 11 stations x 30 years x 3 elements (about
-0.4 M daily rows) plus filtered event records; snapshot well under 50 MB.
+**Scale/Scope**: a handful of users; 12 hubs (Atlanta confirmed by Northline); 12 stations x 30
+years x 3 elements (about 0.4 M daily rows) plus filtered event records; snapshot well under 50 MB.
 
 ## Constitution Check
 

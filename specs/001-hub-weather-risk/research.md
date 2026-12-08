@@ -91,7 +91,9 @@ for each main technology choice is written to be copied into the design document
 - **Data use**: xAI's API security FAQ states it "never trains on your API inputs or outputs
   without your explicit permission"; requests are retained for 30 days for abuse auditing unless
   the team enables Zero Data Retention. The enterprise terms could not be fetched (HTTP 403);
-  Yuval is checking the team's data-sharing settings in the xAI Console.
+  Yuval is checking the team's data-sharing settings in the xAI Console. Northline confirmed on
+  2026-12-08 that it has no restrictions on LLM providers and that question text may be sent to
+  them; `store=false` and read-only tools stay as defence in depth.
 - **Credentials**: `XAI_API_KEY` in a gitignored `.env`, loaded with `uv run --env-file .env`;
   never logged or committed.
 - **Alternatives**: Anthropic Claude (planned first; replaced at Yuval's request); xAI's own
@@ -133,7 +135,11 @@ for each main technology choice is written to be copied into the design document
   | Memphis | USW00013893 | Memphis Intl |
   | Los Angeles | USW00023174 | Los Angeles Intl |
   | Seattle | USW00024233 | Seattle-Tacoma |
+  | Atlanta | USW00013874 | Hartsfield-Jackson Atlanta Intl |
 
+- **Northline (2026-12-08)**: Atlanta is the 12th hub; city level is fine (no hub addresses), so
+  the airport station stands for the city. Atlanta's airport straddles Fulton and Clayton
+  counties, so its county FIPS and zone names are confirmed at refresh like every other hub's.
 - **Rationale**: airport stations have the longest, most complete records. IDs are from memory
   and MUST be checked against the NCEI station list during the refresh task; the refresh fails
   if a station name does not match the configured name.
@@ -193,7 +199,7 @@ for each main technology choice is written to be copied into the design document
   (scores equal after rounding to 4 decimals) are broken by higher snow-day average, then hub
   name, and marked as tied. Results are computed with sorted inputs and rounded only for display.
 - **Rationale**: simple, explainable to Finance, and identical on every run.
-- **Alternatives**: rank-sum (loses magnitude); z-scores (harder to explain, unstable with 11
+- **Alternatives**: rank-sum (loses magnitude); z-scores (harder to explain, unstable with 12
   hubs).
 
 ## R13. Keeping the LLM away from the numbers
@@ -245,7 +251,7 @@ for each main technology choice is written to be copied into the design document
     fixture snapshot with known answers; API contract tests; determinism (20 repeated calls,
     two users, identical output); provenance (every figure has a source; number guard catches a
     planted figure); guardrails (off-topic, investment, forecast, injection) using a scripted fake
-    LLM; follow-up equivalence (SC-009); config-only change (add a 12th hub in the fixture
+    LLM; follow-up equivalence (SC-009); config-only change (add a hub to the fixture
     config); the offline parts of the three FR-037 regression tests. A test fixture blocks every
     network connection except to localhost, so any code that tries to reach NOAA or the LLM
     during tests fails loudly (SC-003).
@@ -304,9 +310,27 @@ for each main technology choice is written to be copied into the design document
   5.9 s mean per turn), and speed matters because this is a chat that people will stop using if
   answers are slow; the extra cost (about $0.003 per turn) is negligible at Northline's volume.
 
+## R20. Northline's answers (2026-12-08) and what they change
+
+- **Decision**: Ofek's answers are recorded in spec.md (Clarifications, second session, and
+  Assumptions). Effects on the build:
+  - `hubs.toml`: 12 hubs with Atlanta; region `midwest` becomes an explicit hub list (Chicago,
+    Minneapolis, Kansas City, Columbus) with Northline as its source, instead of Census states.
+  - `settings.toml`: thresholds, event types, weights and the Dallas default are unchanged in
+    value, but each `source` now names its decision (D2 to D9) because Northline confirmed it has
+    no formal definitions.
+  - Security: no change in design; the provider choice is confirmed acceptable.
+  - Existing material: none; FR-037 tests stay built from the descriptions.
+  - Losses: pending (FR-011 unchanged until decided).
+- **Rationale**: every answer lands in configuration or documentation, as planned, so no code
+  design changes.
+- **Alternatives**: keeping the Census states for the Midwest (same four hubs today, but a future
+  hub in a Census Midwest state would silently join Northline's Midwest).
+
 ## Open items carried forward
 
 - Confirm station IDs, Storm Events zone names and the HURDAT2 file name during the refresh task.
 - WMO-No. 1203 still unread; the completeness rule remains our stated assumption.
-- Northline's answers (cutoff 16:30) may change `settings.toml` or `hubs.toml` only.
+- Northline answered on 2026-12-08 (R20); the way to show public loss figures separately is
+  still to be decided.
 - Default model: `grok-4.7`; re-check with the live eval on the real tools (R19, T051).

@@ -38,7 +38,7 @@ uv run northline rank winter --region midwest   # committee list without the LLM
 | Follow-up (US5) | ask an all-hazards ranking, then "ok, and without heat?" | same query with heat excluded, changed field shown |
 | Refusals (US6) | ask "should we invest in Miami?", "how bad will next winter be?", an off-topic request | declined, evidence offered, nothing altered |
 | CSV (FR-034) | click "Download CSV" | file with figures, sources, snapshot, config version |
-| Config only (SC-008) | add a 12th hub in a copy of `config/hubs.toml`, rerun the suite's config test | passes without code changes |
+| Config only (SC-008) | add a 13th hub in a copy of `config/hubs.toml`, rerun the suite's config test | passes without code changes |
 | Live LLM eval (optional) | `uv run --env-file .env northline eval --live` (add `--model grok-4.3` to compare) | report per question: tool parameters, follow-ups, refusals, number guard, latency, cost |
 | Provider failure | run with an invalid key | answers still return, built by the template (`narrative_source: "template"`) |
 

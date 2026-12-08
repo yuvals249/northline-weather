@@ -9,6 +9,8 @@ log).
 ### `config/hubs.toml`
 
 ```toml
+# 12 hubs: chicago, minneapolis, kansas_city, columbus, denver, dallas, houston, miami,
+# memphis, los_angeles, seattle, atlanta (Northline, 2026-12-08)
 [[hubs]]
 id = "chicago"                      # stable key, lowercase
 name = "Chicago"
@@ -26,12 +28,13 @@ hazards_not_applicable = ["hurricane"]
 [[regions]]
 id = "midwest"
 name = "Midwest"
-source = "US Census Bureau regions"
-states = ["IL", "IN", "IA", "KS", "MI", "MN", "MO", "NE", "ND", "OH", "SD", "WI"]
+source = "Northline (Ofek), 2026-12-08"
+hubs = ["chicago", "minneapolis", "kansas_city", "columbus"]
 ```
 
 Validation: unique hub IDs; every state is a US postal code; `hazards_not_applicable` only names
-configured hazards; a region resolves to at least one hub.
+configured hazards; every hub in a region is a configured hub, and a region has at least one
+hub.
 
 ### `config/settings.toml`
 
@@ -56,7 +59,7 @@ op = ">="
 threshold = 1.0
 unit = "in"
 label = "Days with 1.0\" or more of snowfall"
-source = "Assumption (no official snow-day definition); NOAA counts days at 0.1, 1.0, 2.0, 5.0 in"
+source = "Our decision D2 (Northline has no formal threshold; no official snow-day definition)"
 
 [[measures]]
 id = "cold_days"
@@ -66,19 +69,20 @@ element = "TMIN"
 op = "<="
 threshold = 0
 unit = "F"
-source = "Assumption (Northline asked); computed from daily minimum temperature"
+source = "Our decision D3 (Northline has no formal threshold); computed from daily minimum temperature"
 
 [[measures]]
 id = "ice_storms"
 hazard = "ice"
 group = "winter"
 event_types = ["Ice Storm"]
-source = "NOAA Storm Events, zone-based"
+source = "NOAA Storm Events 'Ice Storm' (NWS classification); our decision D4"
 
-# ... snow_days_measurable (0.1 in, reported only), heat_days (TMAX >= 100 F),
-# hurricanes (HURDAT2, 64 kt, 50 nmi), floods, severe_storms
+# ... snow_days_measurable (0.1 in, reported only), heat_days (TMAX >= 100 F, D6),
+# hurricanes (HURDAT2, 64 kt, 50 nmi, D7), floods (Flood, Flash Flood, Coastal Flood,
+# Storm Surge/Tide, D8), severe_storms (Tornado, Hail, Thunderstorm Wind, D9)
 
-[weights.winter]
+[weights.winter]                    # our decision D5: equal weights
 snow_days = 1.0
 cold_days = 1.0
 ice_storms = 1.0
