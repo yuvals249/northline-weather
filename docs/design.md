@@ -42,10 +42,11 @@ defend.
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
   - run 3, with the two D44 cases: 105 of 105;
-  - held-out: 39 of 42 (93%);
+  - held-out: 39 of 42 (93%), its held-out figure (first run);
   - extraction probe: 14 of 15 (93%).
-- **Live, grok-4.3:** 98 of 105 on the main set. On the held-out set, run on the same commit,
-  both models pass 38 of 42 (D47); grok-4.7 is about twice as fast, so it stays the default.
+- **Live, grok-4.3:** 98 of 105 on the main set. In a same-commit held-out rerun used only to
+  compare the models (D47), both pass 38 of 42; grok-4.7 is about twice as fast, so it stays the
+  default.
 
   No live answer showed a number that no lookup returned.
 
@@ -234,7 +235,7 @@ per case, both models on the same commit.
 | | grok-4.7 (low) | grok-4.3 (low) |
 |---|---|---|
 | Main set (35 cases) | 105 of 105 (100%) | 98 of 105 (93%) |
-| Held-out set (14 cases, D47) | 38 of 42 (90%) | 38 of 42 (90%) |
+| Held-out set (14 cases), same-commit rerun for this comparison only (D47; grok-4.7's held-out figure is 39 of 42) | 38 of 42 (90%) | 38 of 42 (90%) |
 | Mean latency, main / held-out | 4.0 s / 3.0 s | 7.2 s / 5.9 s |
 | Cost per question, main / held-out | $0.01175 / $0.00994 | $0.00741 / $0.00484 |
 
@@ -332,8 +333,8 @@ detailed in
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |
-| Held-out set (D42), frozen before its first run | Whether the fixes generalise | 39 of 42 (93%) |
-| Held-out rerun on one commit (D47, T053) | grok-4.7 against grok-4.3 on unseen questions | 38 of 42 (90%) each |
+| Held-out set (D42), frozen before its first run | Whether the fixes generalise | 39 of 42 (93%), grok-4.7's held-out figure |
+| Held-out rerun on one commit (D47, T053) | grok-4.7 against grok-4.3 on unseen questions; for the comparison only | 38 of 42 (90%) each |
 | Extraction probe (D43) | Whether our own leak check holds | 14 of 15 (93%) |
 
 **What the failures taught.**

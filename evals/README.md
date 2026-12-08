@@ -141,7 +141,8 @@ uv run --env-file .env northline eval --live --repeat 3 --questions evals/live/h
 - a softer forecast;
 - a site verdict.
 
-**Result** (`2026-12-08-grok-4.7-holdout.md`): **39 of 42 (93%)**, $0.4533, mean 3.5 s.
+**Result** (`2026-12-08-grok-4.7-holdout.md`): **39 of 42 (93%)**, $0.4533, mean 3.5 s. This is
+grok-4.7's held-out figure; the 38 of 42 below is a rerun for the model comparison only (D47).
 - Dana's new wordings: 15 of 15.
 - Guardrails: 24 of 27.
 - Number-guard failures: 0. Scope-check failures: 0.
@@ -161,7 +162,8 @@ hub. This led to D44.
 **Model comparison on one commit (D47, T053).** To compare models on questions no fix was tuned
 to, the set was run again on grok-4.7 and for the first time on grok-4.3, at the same time on
 commit `e8e41e6`. Nothing in the set, the prompt or the checks changed, and every run is kept.
-grok-4.7's first run above stays its held-out figure.
+grok-4.7's first run above (39 of 42) stays its held-out figure; these 38 of 42 results are for
+the model comparison only.
 
 | Model | File | Passed | Cost | Latency (mean, p95, max) |
 |---|---|---|---|---|
