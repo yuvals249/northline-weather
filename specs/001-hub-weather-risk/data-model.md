@@ -260,9 +260,15 @@ Never part of `RankingResult`, `Explanation`, `Figure`, comparison results or an
 ### Answer (API `/v1/ask`)
 
 `conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `results` (list of
-`{kind, data}` with one of the above as `data`), `query` (the validated tool input), `changed`, `refused` (bool) with `refusal_reason` (`off_topic` |
+`{kind, data}` with one of the above as `data`, the main result first, D30), `query` (the main
+call's validated tool input, D30), `changed` (fields of the main query that differ from the
+previous answer's), `rank_changes` (follow-up rankings: `hub_id`, `hub_name`, `before`, `after`,
+null for not ranked, D32), `notices` (for example "Heat is not part of the winter ranking, so
+excluding it changes nothing." or the newer-snapshot sentence), `newer_snapshot_id` (FR-036),
+`refused` (bool) with `refusal_reason` (`off_topic` |
 `investment` | `forecast` | `manipulation`, from the `decline` tool), `guard`
-(`numbers_checked`, `passed`, `replaced`, `failed_numbers`, `followup_check`), `provider`,
+(`numbers_checked`, `passed`, `replaced`, `failed_numbers`, `followup_check`: null on a first
+question, else `passed` or `failed: ...`), `provider`,
 `model`, `snapshot_id`, `data_as_of`, `config_version`.
 
 ### AuditRecord (JSON Lines)

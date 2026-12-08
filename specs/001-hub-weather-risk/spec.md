@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Storm Events office gaps: D31.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31. Follow-ups: D32.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -649,7 +649,8 @@ is a configuration change only.
   the measures that drive Dallas's position, and its winter-only position is given alongside; if
   Dallas is not high in either list, the answer says that. Reason: Dallas gets little snow, so the
   question most likely refers to a list that includes heat and severe storms, and stating which
-  list is explained avoids the "two different lists" confusion Northline described.
+  list is explained avoids the "two different lists" confusion Northline described The all-hazards
+  explanation is the answer's main query, so a follow-up such as "without heat" changes it (D30).
 - **D11. Losses = damage reported in NOAA Storm Events records, shown separately.** Decision: the
   property and crop damage fields of the Storm Events records behind each event-day count
   (ice storms, floods, severe storms), of the hurricane and tropical storm records matched to
@@ -926,6 +927,18 @@ is a configuration change only.
   Angeles); all-hazards ranking Miami 6th, Atlanta 10th; Seattle is the only hub not ranked. The
   backup station is general configuration (`backup_station` on a hub, by element) and the
   refresh stores only its listed elements. Made 2026-12-08 at Yuval's request after Phase 7.
+- **D30. An answer's main query is its first result; a follow-up changes that query.**
+  Decision: when an answer calls several tools, the first call that returns a result is the
+  answer's main query; later calls support it (for example the winter position given with an
+  all-hazards explanation, D10). One exception, for D10 whatever order the model uses: if an
+  answer explains the same hub against both the all-hazards and the winter ranking, the
+  all-hazards explanation is the main query. The main result is listed first in `results`; the
+  main query is the answer's `query`, what `changed` compares with, what the next follow-up
+  starts from, and it is given to the model in the system instructions as `previous_query`.
+  The number guard accepts numbers from every call's input (D25). Reason: the answer kept the
+  last call's query, so "why does Dallas keep showing up high?" saved the winter explanation
+  given alongside (D10), and Dana's "without heat" would have re-ranked winter, where heat is not
+  even a measure. Made 2026-12-08 at Yuval's request after Phase 7.
 - **D31. Months with no records from a hub's NWS office are shown on every Storm Events
   figure and damage block.** Decision: each hub's NWS forecast office is configured (`wfo`;
   every hub's records in 1996-2026 come from one office, checked at refresh). The refresh counts
@@ -948,6 +961,27 @@ is a configuration change only.
   Alternatives considered: treating a flagged month as a missing season (would make most event
   figures insufficient data over 30 years) and comparing with neighbouring offices (no reliable
   rule, and storms are local). Made 2026-12-08 at Yuval's request after Phase 7.
+
+- **D32. Follow-up details: the claim check, position changes, and snapshots during a
+  conversation.** Decision: (1) the follow-up check reads the model's text for explicit
+  claimed changes, removing a hazard ("without heat", "excluding severe storms", "heat is
+  removed") or limiting to a region ("only the Midwest", "Midwest hubs only", "limited to the
+  Midwest"), and fails when the main query does not contain that change; the text is then
+  replaced by the template. Windows and years are not read from the text; `changed` shows them.
+  The check runs only on follow-ups (a previous main query exists). (2) A follow-up ranking
+  lists the hubs whose position changed (`rank_changes`, before and after, "not ranked" as
+  null), compared with the previous main ranking, or with the ranking a previous explanation was
+  about; only when both cover the same hubs, so a region change lists none. (3) Excluding a
+  hazard that is not part of the ranking keeps the exclusion in the query, leaves the result
+  unchanged, and adds the notice "Heat is not part of the winter ranking, so excluding it
+  changes nothing." (`excluded_not_in_view` in the ranking's parameters). (4) The server picks
+  up a newly published snapshot for new conversations and the structured endpoints; a
+  conversation stays on the snapshot it started with, and each of its answers then says a newer
+  snapshot exists and names it (`newer_snapshot_id`, `notices`, and a sentence added to the
+  narrative). `NORTHLINE_SNAPSHOT` pins the server to one snapshot. Reason: US5 asks to highlight
+  hubs whose position changed and to say when heat was not part of the query; FR-036 asks follow-ups
+  to keep their snapshot and say so, which needs the server to notice a newer one without a
+  restart. Made 2026-12-08 while implementing T044.
 
 ### Our assumptions (not asked)
 

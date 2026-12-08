@@ -173,8 +173,12 @@ cost Houston?" returns a labelled damage block with event IDs, and every ranking
 **Independent Test**: a follow-up gives the same result as a fresh query with that parameter
 changed (SC-009), and the changed parameter is shown.
 
-- [ ] T043 [P] [US5] Write `tests/eval/test_followups.py` with the scripted provider: "without heat" after an all-hazards ranking equals a fresh ranking with heat excluded, and `changed == ["exclude_hazards"]`; "only the Midwest" after a winter ranking changes only `region`; "without heat" when heat was not in the query says so and leaves the result unchanged; a narrative claiming a change the tool input lacks fails the follow-up check and is replaced by the template; follow-ups keep the pinned snapshot and say so if a newer one exists (FR-036)
-- [ ] T044 [US5] Implement the parameter diff against the previous query, the follow-up check and the newer-snapshot notice in `src/northline/assistant/loop.py` and `src/northline/assistant/guard.py`, and show `changed` in the UI in `src/northline/web/index.html`
+- [X] T043 [P] [US5] Write `tests/eval/test_followups.py` with the scripted provider: "without heat" after an all-hazards ranking equals a fresh ranking with heat excluded, and `changed == ["exclude_hazards"]`; "only the Midwest" after a winter ranking changes only `region`; "without heat" when heat was not in the query says so and leaves the result unchanged; a narrative claiming a change the tool input lacks fails the follow-up check and is replaced by the template; follow-ups keep the pinned snapshot and say so if a newer one exists (FR-036)
+- [X] T044 [US5] Implement the parameter diff against the previous query, the follow-up check and the newer-snapshot notice in `src/northline/assistant/loop.py` and `src/northline/assistant/guard.py`, and show `changed` in the UI in `src/northline/web/index.html`
+  As built (D30, D32): the main query is the answer's first result (all-hazards wins for the D10
+  pair), so "why Dallas" then "without heat" re-ranks all hazards; answers also carry
+  `rank_changes`, `notices` and `newer_snapshot_id`; the UI changes are in `src/northline/web/app.js`
+  (rendering) and `index.html` (styles).
 
 ---
 

@@ -373,6 +373,12 @@ def ranking_view(r: RankingResult) -> dict[str, Any]:
         },
         "measures": [{"id": m["id"], "label": m["label"], "weight": m["weight"]} for m in p["measures"]],
         "excluded_hazards": p["excluded_hazards"],
+        **(
+            {"excluded_not_in_view": p["excluded_not_in_view"],
+             "note": "these hazards are not part of this ranking, so excluding them changes nothing"}
+            if p.get("excluded_not_in_view")
+            else {}
+        ),
         "ranked": [
             {
                 "rank": row.rank,

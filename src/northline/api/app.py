@@ -56,6 +56,7 @@ def create_app(
     audit_dir: str | Path | None = None,
 ) -> FastAPI:
     cfg = load_config(config_dir)
+    pinned = bool(snapshot_id or os.environ.get("NORTHLINE_SNAPSHOT"))
     snapshot_id = snapshot_id or os.environ.get("NORTHLINE_SNAPSHOT") or current_snapshot(snapshots_root)
     if snapshot_id is None:
         raise RuntimeError(f"no data snapshot found in {snapshots_root}; run 'northline refresh' first")
@@ -68,6 +69,8 @@ def create_app(
     )
     app.state.config = cfg
     app.state.snapshot = snap
+    app.state.snapshots_root = Path(snapshots_root)
+    app.state.snapshot_pinned = pinned  # NORTHLINE_SNAPSHOT or an explicit ID: never switch
     app.state.tokens = load_tokens()
     app.state.provider = provider  # created from config on first use when not given (tests pass one)
     app.state.conversations = ConversationStore()
@@ -78,7 +81,14 @@ def create_app(
         return request.app.state.config
 
     def get_snap(request: Request) -> Snapshot:
-        return request.app.state.snapshot
+        """The newest published snapshot (a refresh publishes by atomic rename while the server
+        runs); conversations keep the one they started on (FR-036)."""
+        state = request.app.state
+        if not state.snapshot_pinned:
+            newest = current_snapshot(state.snapshots_root)
+            if newest and newest != state.snapshot.snapshot_id:
+                state.snapshot = open_snapshot(state.snapshots_root / newest)
+        return state.snapshot
 
     def get_llm(request: Request) -> LLMProvider:
         if request.app.state.provider is None:
@@ -249,7 +259,7 @@ def create_app(
             state.limiter.take(user)
         except LimitReached as exc:
             raise HTTPException(status_code=429, detail={"error": str(exc)}) from exc
-        outcome, latency_ms = timed_ask(cfg, get_llm(request), conv, question)
+        outcome, latency_ms = timed_ask(cfg, get_llm(request), conv, question, snap.snapshot_id)
         a = outcome.answer
         state.audit.write(
             {

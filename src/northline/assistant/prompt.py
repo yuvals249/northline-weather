@@ -1,15 +1,18 @@
 """System prompt: the rules from contracts/tools.md and the window definitions from config.
 
-The text depends only on configuration, so the same config always gives the same prompt.
+The text depends only on configuration and the previous answer's main query (D30), so the same
+config and conversation state always give the same prompt.
 """
 
 from __future__ import annotations
+
+import json
 
 from northline.config import Config
 from northline.engine.seasons import history_winters, history_years, in_progress_winter, last_winter
 
 
-def build_instructions(cfg: Config) -> str:
+def build_instructions(cfg: Config, previous_query: dict | None = None) -> str:
     winters = history_winters(cfg)
     years = history_years(cfg)
     region_lines = "\n".join(f"- {r.name} ({r.id}): {', '.join(cfg.hub(h).name for h in r.hubs)}" for r in cfg.regions)
@@ -40,7 +43,13 @@ Rules:
    the question names; omit region for all hubs. For all hazards together use group all; for one
    hazard (hurricanes, floods, heat, severe storms, ...) use that hazard as the group. "Without
    heat" and similar mean exclude_hazards.
-6. For a follow-up, call the same tool again with only the mentioned parameter changed. For "why"
+6. Call the tool for the question's main subject first; supporting calls (such as a winter
+   position given alongside) come after it. The first result is what the answer is about and
+   what a follow-up changes. For a follow-up, start from previous_query (below) and change only
+   the mentioned parameter: after "why does Dallas keep showing up so high?" (explained against
+   group all), "without heat" is rank_hubs with group all and exclude_hazards ["heat"]. If the
+   ranking reports excluded_not_in_view, say that hazard is not part of that ranking and the
+   result is unchanged; never claim a change the tool input does not contain. For "why"
    questions about a position or about one hub above another, call explain_ranking with the same
    ranking parameters as the ranking being discussed, and say which ranking you are explaining.
    If the question's premise is wrong (the hub is not above the other), say so from the result.
@@ -76,4 +85,9 @@ Rules:
 12. Keep the answer to a few sentences; the full table is shown next to your text. Use plain
     hyphens, never en or em dashes.
 13. If a tool returns an error, do not guess: use the valid values it lists or ask the user.
-"""
+""" + (
+        f"\nprevious_query (the main query of the previous answer in this conversation): "
+        f"{json.dumps(previous_query, sort_keys=True)}\n"
+        if previous_query
+        else ""
+    )

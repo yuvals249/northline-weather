@@ -283,6 +283,8 @@ def rank(
             for m in measure_ids
         ],
         "excluded_hazards": sorted(excluded),
+        # excluded hazards that are not part of this ranking: excluding them changes nothing (US5)
+        "excluded_not_in_view": sorted(excluded - {cfg.measure(m).hazard for m, w in group_w.items() if w > 0}),
         "time_window": describe_window(periods, window),
         # views mixing winter and calendar-year measures state both windows
         "time_windows": {

@@ -233,3 +233,62 @@ def check_numbers(narrative: str, allowed: Allowed) -> GuardResult:
             result.failed_numbers.append(token)
     result.passed = not result.failed_numbers
     return result
+
+
+# ------------------------------------------------------------------ follow-up check (US5, R15)
+
+HAZARD_WORDS = {
+    "snow": r"snow(?:fall)?(?: days)?",
+    "extreme_cold": r"(?:extreme )?cold(?: days)?",
+    "ice": r"ice(?: storms?)?",
+    "heat": r"heat(?: days)?",
+    "hurricane": r"hurricanes?",
+    "flood": r"flood(?:s|ing)?",
+    "severe_storms": r"severe (?:thunder)?storms?",
+}
+_REMOVE = (
+    r"(?:without|excluding|excludes|excluded|minus|leaving out|leaves out|removing|removes|removed|"
+    r"dropping|drops|dropped|no longer (?:includes|including|counting))"
+)
+
+
+def claimed_changes(narrative: str, hazards: list[str], regions: dict[str, str]) -> list[tuple[str, str, str]]:
+    """Changes the narrative says it made: ("exclude", hazard, phrase) and ("region", id, phrase).
+    Only explicit wordings are recognised ("without heat", "heat removed", "only the Midwest",
+    "Midwest hubs only", "limited to the Midwest")."""
+    text = narrative.lower()
+    out = []
+    for hz in hazards:
+        words = HAZARD_WORDS.get(hz, re.escape(hz.replace("_", " ")))
+        for pattern in (
+            rf"\b{_REMOVE}\s+(?:the\s+|any\s+)?{words}\b",
+            rf"\b{words}\s+(?:is\s+|are\s+)?(?:removed|excluded|left out|taken out)\b",
+        ):
+            m = re.search(pattern, text)
+            if m:
+                out.append(("exclude", hz, m.group(0)))
+                break
+    for rid, name in regions.items():
+        n = re.escape(name.lower())
+        for pattern in (
+            rf"\b(?:only|just)\s+(?:the\s+)?{n}\b",
+            rf"\b{n}(?:\s+hubs)?\s+only\b",
+            rf"\blimited to\s+(?:the\s+)?{n}\b",
+        ):
+            m = re.search(pattern, text)
+            if m:
+                out.append(("region", rid, m.group(0)))
+                break
+    return out
+
+
+def followup_check(narrative: str, query: dict[str, Any] | None, hazards: list[str], regions: dict[str, str]) -> str:
+    """'passed', or 'failed: ...' naming the first change the narrative claims that the tool
+    input does not contain (contracts/tools.md: such a narrative is replaced by the template)."""
+    q = query or {}
+    for kind, value, phrase in claimed_changes(narrative, hazards, regions):
+        if kind == "exclude" and value not in (q.get("exclude_hazards") or []):
+            return f"failed: says '{phrase}' but the tool input does not exclude {value}"
+        if kind == "region" and q.get("region") != value:
+            return f"failed: says '{phrase}' but the tool input's region is {q.get('region') or 'all hubs'}"
+    return "passed"

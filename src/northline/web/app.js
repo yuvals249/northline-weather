@@ -58,7 +58,7 @@
     return "/v1/rankings/" + encodeURIComponent(q.hazard_group) + ".csv" + (parts.length ? "?" + parts.join("&") : "");
   }
 
-  function renderRanking(r) {
+  function renderRanking(r, changes) {
     var p = r.parameters_used;
     var measures = r.query.measures;
     var labels = {};
@@ -79,6 +79,9 @@
       return esc(m.label) + " (" + Number(m.weight).toFixed(4) + ")";
     }).join(", ") + "</li>";
     if (p.excluded_hazards.length) html += "<li>Excluded hazards: " + esc(p.excluded_hazards.join(", ")) + "</li>";
+    if (p.excluded_not_in_view && p.excluded_not_in_view.length) {
+      html += "<li>Not part of this ranking, so excluding them changes nothing: " + esc(p.excluded_not_in_view.join(", ")) + "</li>";
+    }
     html += "<li>Completeness rule (" + esc(p.completeness_rule.source) + "): a season counts with at least " +
       Math.round(p.completeness_rule.min_day_share_per_season * 100) + "% of days; a hub needs at least " +
       Math.round(p.completeness_rule.min_season_share * 100) + "% of seasons</li>";
@@ -89,8 +92,13 @@
       html += '<th title="' + esc(labels[m] || m) + '">' + esc(measureName(m)) + "</th>";
     });
     html += "<th>Notes</th></tr></thead><tbody>";
+    var moved = {};
+    (changes || []).forEach(function (c) { moved[c.hub_id] = c; });
     r.rows.forEach(function (row) {
-      html += '<tr data-hub="' + esc(row.hub_id) + '"><td>' + row.rank + "</td><td>" + esc(row.hub_name) +
+      var mv = moved[row.hub_id];
+      html += '<tr data-hub="' + esc(row.hub_id) + '"' + (mv ? ' class="moved"' : "") + "><td>" + row.rank +
+        (mv ? ' <span class="was">(was ' + (mv.before === null ? "not ranked" : mv.before) + ")</span>" : "") +
+        "</td><td>" + esc(row.hub_name) +
         locationHtml(row.location) + "</td><td>" + Number(row.score).toFixed(4) + "</td>";
       row.figures.forEach(function (f) {
         html += "<td>" + figureCell(f) + "</td>";
@@ -333,18 +341,39 @@
     return html;
   }
 
+  var PARAM_NAMES = {
+    tool: "question type", group: "ranking", region: "region", exclude_hazards: "excluded hazards",
+    window: "time window", year: "year", hub_id: "hub", other_hub_id: "second hub", hub_ids: "hubs",
+    measures: "measures", hazards: "hazards",
+  };
+
   function renderAnswer(a) {
     var html = '<article class="answer">';
     html += '<div class="narrative">' + a.narrative.split(/\n+/).map(function (p) {
       return "<p>" + esc(p) + "</p>";
     }).join("") + "</div>";
     if (a.narrative_source === "template") {
-      html += '<p class="meta">This text was built from the results by fixed rules' +
-        (a.guard && a.guard.replaced ? " (the model's text named a number not found in the results)" : "") + ".</p>";
+      var why = "";
+      if (a.guard && a.guard.replaced) {
+        why = a.guard.followup_check && a.guard.followup_check.indexOf("failed") === 0
+          ? " (the model's text claimed a change the query does not contain)"
+          : " (the model's text named a number not found in the results)";
+      }
+      html += '<p class="meta">This text was built from the results by fixed rules' + why + ".</p>";
     }
-    if (a.changed && a.changed.length) html += '<p class="meta">Changed from the previous answer: ' + esc(a.changed.join(", ")) + "</p>";
-    (a.results || []).forEach(function (res) {
-      if (res.kind === "ranking") html += renderRanking(res.data);
+    (a.notices || []).forEach(function (n) { html += '<p class="note notice">' + esc(n) + "</p>"; });
+    if (a.changed && a.changed.length) {
+      html += '<p class="meta changed">Changed from the previous answer: ' + esc(a.changed.map(function (k) {
+        return PARAM_NAMES[k] || k;
+      }).join(", ")) + "</p>";
+    }
+    if (a.rank_changes && a.rank_changes.length) {
+      html += '<p class="meta rank-changes">Positions changed: ' + a.rank_changes.map(function (c) {
+        return esc(c.hub_name + " " + (c.before === null ? "not ranked" : c.before) + " to " + (c.after === null ? "not ranked" : c.after));
+      }).join("; ") + "</p>";
+    }
+    (a.results || []).forEach(function (res, i) {
+      if (res.kind === "ranking") html += renderRanking(res.data, i === 0 ? a.rank_changes : null);
       if (res.kind === "explanation") html += renderExplanation(res.data);
       if (res.kind === "figures") html += renderFigures(res.data);
       if (res.kind === "comparison") html += renderComparison(res.data);

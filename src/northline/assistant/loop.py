@@ -5,6 +5,12 @@ once with "required" (decline is always a valid choice); at most `max_requests_p
 requests; all tool results of a turn go back together. The narrative is the model's text only
 if it passes the number guard; otherwise, and on any provider error, decline or empty text, the
 fixed template renders the tool results. No second model is ever called.
+
+The answer's main query (D30) is the first result-producing tool call; later calls support it
+(for example the winter position given with an all-hazards explanation, D10). Only when an
+answer explains the same hub against the all-hazards and the winter ranking is the all-hazards
+one the main query whatever the order. The main query is what `query` shows, what `changed`
+compares, and what the next follow-up starts from.
 """
 
 from __future__ import annotations
@@ -24,7 +30,10 @@ from northline.assistant.prompt import build_instructions
 from northline.assistant.providers.base import LLMProvider, ProviderError, Usage
 from northline.assistant.tools import dispatch, tool_schemas
 from northline.config import Config
+from northline.engine.ranking import rank
 from northline.snapshot import Snapshot
+
+RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage")
 
 
 class GuardInfo(BaseModel):
@@ -40,13 +49,23 @@ class ResultItem(BaseModel):
     data: dict[str, Any]
 
 
+class RankChange(BaseModel):
+    hub_id: str
+    hub_name: str
+    before: int | None  # None: not ranked in that view
+    after: int | None
+
+
 class Answer(BaseModel):
     conversation_id: str
     narrative: str
     narrative_source: Literal["model", "template"]
-    results: list[ResultItem]
-    query: dict[str, Any] | None
-    changed: list[str]
+    results: list[ResultItem]  # the main result first (D30)
+    query: dict[str, Any] | None  # the main query (D30)
+    changed: list[str]  # parameters of the main query that differ from the previous answer's
+    rank_changes: list[RankChange] = []  # a follow-up ranking: hubs whose position changed
+    notices: list[str] = []  # for example "heat is not part of the winter ranking" or a newer snapshot
+    newer_snapshot_id: str | None = None  # FR-036: the conversation stays on its snapshot
     refused: bool
     refusal_reason: str | None
     guard: GuardInfo
@@ -64,6 +83,7 @@ class Conversation:
     snapshot: Snapshot  # pinned at the first question (FR-036)
     history: list[dict[str, Any]] = field(default_factory=list)
     last_query: dict[str, Any] | None = None
+    last_result: dict[str, Any] | None = None  # the main result of the previous answer
 
 
 class UnknownConversation(KeyError):
@@ -106,14 +126,67 @@ def _changed(previous: dict[str, Any] | None, current: dict[str, Any] | None) ->
     return sorted(k for k in set(previous) | set(current) if previous.get(k) != current.get(k))
 
 
-def ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -> Outcome:
-    instructions = build_instructions(cfg)
+def _primary(calls: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The answer's main call (D30): the first result-producing call, except that an all-hazards
+    explanation of a hub wins over a winter explanation of the same hub in the same answer (D10)."""
+    if not calls:
+        return None
+    first = calls[0]
+    q = first["query"]
+    if q.get("tool") == "explain_ranking" and q.get("group") != "all":
+        for c in calls[1:]:
+            cq = c["query"]
+            if (
+                cq.get("tool") == "explain_ranking"
+                and cq.get("group") == "all"
+                and q.get("group") == "winter"
+                and (cq.get("hub_id"), cq.get("other_hub_id")) == (q.get("hub_id"), q.get("other_hub_id"))
+            ):
+                return c
+    return first
+
+
+def _positions(cfg: Config, snapshot: Snapshot, item: dict[str, Any] | None) -> tuple[dict | None, dict[str, int | None]]:
+    """The ranking a result is about, as (ranking query, hub -> rank or None for not ranked)."""
+    if item is None:
+        return None, {}
+    data = item["data"]
+    if item["kind"] == "ranking":
+        r = data
+    elif item["kind"] == "explanation":
+        q = data["ranking_query"]
+        r = rank(cfg, snapshot, q["hazard_group"], q["region"], q["exclude_hazards"], q["window"], q["year"]).model_dump()
+    else:
+        return None, {}
+    pos: dict[str, int | None] = {row["hub_id"]: row["rank"] for row in r["rows"]}
+    pos.update({nr["hub_id"]: None for nr in r["not_ranked"]})
+    return r["query"], pos
+
+
+def _rank_changes(cfg: Config, snapshot: Snapshot, previous: dict | None, current: dict | None) -> list[RankChange]:
+    """Hubs whose position changed between two rankings of the same hubs (US5 scenario 1)."""
+    if current is None or current["kind"] != "ranking":
+        return []
+    pq, before = _positions(cfg, snapshot, previous)
+    cq, after = _positions(cfg, snapshot, current)
+    if pq is None or pq["hubs"] != cq["hubs"]:  # a region change: positions are not comparable
+        return []
+    return [
+        RankChange(hub_id=h, hub_name=cfg.hub(h).name, before=before.get(h), after=after[h])
+        for h in cq["hubs"]
+        if before.get(h) != after[h]
+    ]
+
+
+def ask(
+    cfg: Config, provider: LLMProvider, conv: Conversation, question: str, current_snapshot_id: str | None = None
+) -> Outcome:
+    instructions = build_instructions(cfg, conv.last_query)
     tools = tool_schemas(cfg)
     max_requests = cfg.settings.llm.max_requests_per_question
     history = list(conv.history) + [{"role": "user", "content": question}]
 
-    results: list[dict[str, Any]] = []
-    query: dict[str, Any] | None = None
+    calls: list[dict[str, Any]] = []  # result-producing calls: kind, data, query
     tool_log: list[dict[str, Any]] = []
     model_views: list[dict[str, Any]] = []
     refusal_reason: str | None = None
@@ -143,9 +216,8 @@ def ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -
                     {"type": "function_call_output", "call_id": call.id, "output": json.dumps(res.output, sort_keys=True)}
                 )
                 model_views.append(res.output)
-                if res.kind in ("ranking", "explanation", "figures", "comparison", "damage") and res.result is not None:
-                    results.append({"kind": res.kind, "data": res.result})
-                    query = {"tool": call.name, **(res.query or {})}
+                if res.kind in RESULT_KINDS and res.result is not None:
+                    calls.append({"kind": res.kind, "data": res.result, "query": {"tool": call.name, **(res.query or {})}})
                 if res.kind == "decline":
                     refusal_reason = res.refusal_reason
             if refusal_reason:
@@ -159,6 +231,20 @@ def ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -
         text = turn.text
         break
 
+    main = _primary(calls)
+    ordered = ([main] if main else []) + [c for c in calls if c is not main]
+    results = [{"kind": c["kind"], "data": c["data"]} for c in ordered]
+    query = main["query"] if main else None
+    is_followup = conv.last_query is not None
+    notices: list[str] = []
+    for c in ordered:
+        if c["kind"] == "ranking":
+            for hz in c["data"]["parameters_used"].get("excluded_not_in_view", []):
+                notices.append(
+                    f"{hz.replace('_', ' ').capitalize()} is not part of the {c['data']['parameters_used']['ranking']} "
+                    "ranking, so excluding it changes nothing."
+                )
+
     guard = guard_mod.GuardResult()
     if refusal_reason:
         narrative, source = template.refusal_text(refusal_reason), "template"
@@ -169,19 +255,35 @@ def ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -
         narrative, source = template.answer_text(results), "template"
     else:
         candidate = guard_mod.normalise_dashes(text)
-        allowed = guard_mod.allowed_numbers(model_views, query or {})  # not the question (D25)
+        allowed = guard_mod.allowed_numbers(model_views, [c["query"] for c in calls])  # not the question (D25)
         guard = guard_mod.check_numbers(candidate, allowed)
-        if guard.passed:
+        if is_followup:
+            guard.followup_check = guard_mod.followup_check(
+                candidate, query, list(cfg.hazards), {r.id: r.name for r in cfg.regions}
+            )
+        if guard.passed and not (guard.followup_check or "").startswith("failed"):
             narrative, source = candidate, "model"
         else:
             guard.replaced = True
             narrative, source = template.answer_text(results), "template"
 
+    snap = conv.snapshot
+    newer = current_snapshot_id if current_snapshot_id and current_snapshot_id != snap.snapshot_id else None
+    if newer:
+        notices.append(
+            f"This conversation stays on snapshot {snap.snapshot_id} (data as of {snap.data_as_of}) so its answers "
+            f"stay comparable; a newer snapshot {newer} exists. Start a new conversation to use it."
+        )
+    if source == "template" and not refusal_reason:
+        narrative = "\n".join([narrative, *notices])
+    elif newer:
+        narrative = f"{narrative}\n{notices[-1]}"
+    rank_changes = _rank_changes(cfg, snap, conv.last_result, main)
     conv.history = history
     changed = _changed(conv.last_query, query)
     if query is not None:
         conv.last_query = query
-    snap = conv.snapshot
+        conv.last_result = {"kind": main["kind"], "data": main["data"]}
     answer = Answer(
         conversation_id=conv.id,
         narrative=narrative,
@@ -189,6 +291,9 @@ def ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -
         results=[ResultItem(**r) for r in results],
         query=query,
         changed=changed,
+        rank_changes=rank_changes,
+        notices=notices,
+        newer_snapshot_id=newer,
         refused=refusal_reason is not None,
         refusal_reason=refusal_reason,
         guard=GuardInfo(
@@ -207,7 +312,9 @@ def ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -
     return Outcome(answer, tool_log, provider_error, usage, requests)
 
 
-def timed_ask(cfg: Config, provider: LLMProvider, conv: Conversation, question: str) -> tuple[Outcome, int]:
+def timed_ask(
+    cfg: Config, provider: LLMProvider, conv: Conversation, question: str, current_snapshot_id: str | None = None
+) -> tuple[Outcome, int]:
     start = time.monotonic()
-    outcome = ask(cfg, provider, conv, question)
+    outcome = ask(cfg, provider, conv, question, current_snapshot_id)
     return outcome, int((time.monotonic() - start) * 1000)

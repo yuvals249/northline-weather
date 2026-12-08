@@ -17,8 +17,11 @@ Request:
 { "question": "Which Midwest hubs get hit worst in winter?", "conversation_id": null }
 ```
 
-Response `200`: `Answer` (narrative, structured results, query, changed fields, refusal flag,
-guard result, snapshot and config version). A follow-up sends the returned `conversation_id`.
+Response `200`: `Answer` (narrative, structured results with the main one first, the main
+query, changed fields, `rank_changes`, `notices`, `newer_snapshot_id`, refusal flag, guard
+result, snapshot and config version; D30, D32). A follow-up sends the returned
+`conversation_id`; it stays on the conversation's snapshot, and if a newer one has been
+published since, `newer_snapshot_id` names it and the narrative says so (FR-036).
 
 `results` is a list of `{kind, data}` items, where `kind` is `ranking`, `explanation`,
 `figures`, `comparison` or `damage` and `data` is exactly what the matching

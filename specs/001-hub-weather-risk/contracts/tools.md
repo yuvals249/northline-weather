@@ -32,9 +32,12 @@ station filled blank days and `not_applicable_because` with the configured reaso
 - The first request of a turn uses `tool_choice: "auto"`; a turn that produced no tool call is
   re-asked once with `tool_choice: "required"`, where `decline` is a valid choice, so refusals are
   recorded by code (`refused`, `refusal_reason`) rather than inferred from the wording.
-- For a follow-up, code compares the new tool input with the previous query and shows the changed
-  parameters; a narrative that claims a change the tool input does not contain fails the
-  follow-up check and is replaced by the template.
+- The answer's main query is its first result-producing call (D30; an all-hazards explanation
+  wins over a winter explanation of the same hub). For a follow-up, code compares the new main
+  query with the previous one and shows the changed parameters and the hubs whose position
+  changed; the previous main query is given to the model as `previous_query`; a narrative that
+  claims a change the main query does not contain ("without heat", "only the Midwest") fails the
+  follow-up check and is replaced by the template (D32).
 - If the provider errors, times out, declines or returns no usable text, the fixed template
   renders the tool results; no other model is called.
 - Tool results are the only source of figures. The UI renders them as tables; the narrative is

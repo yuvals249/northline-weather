@@ -80,8 +80,11 @@ cold about 30 minutes. There is no linter configured.
   - `loop.py`: `ask()` runs one question: tool choice "auto", one re-ask with "required" if no
     tool ran, at most `max_requests_per_question` requests. The model's text is the answer only
     if a tool ran and the number guard passed; otherwise `template.py` renders the results by
-    fixed rules (also on provider errors and declines). Conversations live in memory, are pinned
-    to one snapshot and belong to the user who started them.
+    fixed rules (also on provider errors and declines). The answer's main query is its first
+    result-producing call (D30), and follow-ups diff against it (`changed`, `rank_changes`) and
+    must not claim a change it lacks (follow-up check, D32). Conversations live in memory, are
+    pinned to one snapshot (the API switches new conversations to a newly published one and
+    tells pinned ones) and belong to the user who started them.
   - `guard.py`: question length, the per-user daily limit, dash normalisation and the number
     guard (D21 and D25: a narrative number must equal, after rounding half up to its written
     decimals or as a percent of a share, a number in the tool output or the query, never one
@@ -135,7 +138,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D31 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D32 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.
