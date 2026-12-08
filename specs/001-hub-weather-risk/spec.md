@@ -56,6 +56,9 @@ Assumptions > Open with Northline until answered.
   zone, unless Northline supplies addresses.
 - Q: Should recent winters weigh more? -> A: Not asked. All seasons count equally; last winter
   shown alongside.
+- Q: Which open questions go to Northline? -> A: Six: ranking basis, winter weather, hubs and
+  Midwest, other hazards (including Dallas), security (LLM providers) and existing material
+  (optional). The rest are recorded under Our assumptions.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -457,8 +460,9 @@ reports pass or fail per case.
 
 ### Open with Northline (default applies until answered)
 
-These defaults match the clarifying questions sent to Northline. They are settings, not code,
-so a late answer changes configuration only.
+These six topics are asked in the clarifying questions email to Northline, with a reply
+cutoff of 16:30 Israel time on 2026-12-08. The defaults are settings, not code, so a late
+answer changes configuration only.
 
 - **Ranking basis**: the headline list is winter only, ranked by how often days cross published
   thresholds. Other hazards are ranked separately. Any combined view uses equal weights shown
@@ -467,39 +471,48 @@ so a late answer changes configuration only.
   separately: snow days (1.0" or more of snowfall, with 0.1" or more, NOAA measurable snowfall,
   also reported), extreme cold days (daily low of 0°F or below) and recorded ice storms. There
   is no official "snow day" definition, so 1.0" is labelled an assumption.
-- **Other hazards**: hurricanes only (sustained winds of 64 kt or more, NHC), not tropical
-  storms. Floods = recorded flood and flash flood events for the hub's county or NWS forecast
-  zone. Heat is included in all-hazard views and can be switched off; a heat day is a daily high
-  of 100°F or more (our assumption: NWS heat criteria vary by region). Severe storms (tornado,
-  hail, thunderstorm wind) are a separate hazard from recorded events for the hub's county,
-  ranked on their own and kept out of the winter list.
-- **Users and success**: the analysts are the primary users. Success means a winter ranking
-  where every hub's position is explained and sourced, and the same list comes back every time.
-- **Security**: a commercial language model service that does not train on submitted data; a
-  simple sign-in for the demo; read-only lookups only; questions, answers and data version
-  logged for audit with no personal data beyond a user identifier.
-- **Data freshness**: a versioned snapshot refreshed manually; every answer shows its "data as
-  of" date.
-- **Hubs**: 11 hubs, each using its city's main airport weather station; Columbus is in Ohio and
-  Kansas City in Missouri. A 12th hub can be added through configuration.
-- **Time windows**: "last year" = calendar year 2025; "last winter" = Nov 2025-Mar 2026;
-  history = the last 30 complete years.
-- **Midwest**: the US Census Bureau Midwest region (IL, IN, IA, KS, MI, MN, MO, NE, ND, OH, SD,
-  WI), which includes Chicago, Minneapolis, Kansas City and Columbus. Denver (West) and Memphis
-  (South) are not Midwest under this definition.
-- **Station data gaps**: flag insufficient data and never count missing days as zero; show
-  coverage for each hub.
-- **Changes**: "tell me when something changes" means changes between data refreshes, not live
-  weather warnings.
-- **Planning portal**: a standalone demo built on a programmatic interface the portal can use
-  later.
-- **Out of scope**: investment recommendations, forecasting and voice input. The tool presents
-  evidence; the investment decision stays with Northline.
-- **Existing material**: proceed without last year's spreadsheet or the pilot output, and explain
-  Dallas's position from the data.
+- **Hubs and Midwest**: 11 hubs, each using its city's main airport weather station, with
+  Columbus in Ohio. Midwest = the US Census Bureau Midwest region (IL, IN, IA, KS, MI, MN, MO,
+  NE, ND, OH, SD, WI), which includes Chicago, Minneapolis, Kansas City and Columbus; Denver
+  (West) and Memphis (South) are not Midwest under this definition. A 12th hub can be added
+  through configuration.
+- **Other hazards**: a heat day is a daily high of 100°F or more (our assumption: NWS heat
+  criteria vary by region). Hurricanes only (sustained winds of 64 kt or more, NHC), not
+  tropical storms. Floods = recorded flood and flash flood events for the hub's county or NWS
+  forecast zone. Severe storms (tornado, hail, thunderstorm wind) are a separate hazard from
+  recorded events for the hub's county, ranked on their own and kept out of the winter list.
+  Dallas's position is explained from the data.
+- **Security (LLM providers)**: a commercial language model service that does not train on
+  submitted data, used only through read-only lookups over the project's own stored data.
+- **Existing material (optional)**: proceed without last year's spreadsheet or the pilot output.
 
 ### Our assumptions (not asked)
 
+These were removed from the email because the brief, an official source or our own design
+answers them, and a different answer would not change what we build.
+
+- **Users and success**: the analysts ask questions and the committee uses the ranking (from the
+  brief: Dana and Priya). Success means Success Criteria SC-001 to SC-009.
+- **Heat by default**: heat is included in all-hazard views and can be switched off; Dana's
+  "ok, and without heat?" implies it is included by default.
+- **Security, other than providers**: a simple sign-in for the demo; questions, answers, lookups
+  and data version logged for audit with no personal data beyond a user identifier.
+- **Data freshness**: versioned snapshots refreshed manually; every answer shows its "data as of"
+  date and snapshot version, and any snapshot can be held fixed for the committee.
+- **Time windows**: "last year" = calendar year 2025 and "winter" = November-March (call notes);
+  "last winter" = Nov 2025-Mar 2026. When a window is ambiguous, the system states the one used
+  and offers the others.
+- **Kansas City**: uses the main airport station; either side of the state line is in the US
+  Census Midwest and uses the same station, so the state does not change the result.
+- **Station data gaps**: flag insufficient data and never count missing days as zero; show
+  coverage for each hub; no substitution from nearby stations by default.
+- **Changes**: "tell me when something changes" means changes between data refreshes; live
+  weather warnings are out of scope.
+- **Planning portal**: a standalone demo built only on a documented programmatic interface the
+  portal can use later; portal login and integration come later.
+- **Out of scope**: investment recommendations (no cost data exists to ground them), forecasting
+  (Dana: "not now") and voice input. The tool presents evidence; the investment decision stays
+  with Northline.
 - **Hub locations**: each hub is represented by its city's main airport weather station and the
   county and NWS forecast zone containing that station, unless Northline supplies hub addresses
   or coordinates.
