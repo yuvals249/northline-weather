@@ -67,7 +67,7 @@ def test_d25_dates_and_season_labels_are_whole_tokens():
 
 
 def test_dashes():
-    assert normalise_dashes("Alpha — first; 2021–22") == "Alpha - first; 2021 - 22"
+    assert normalise_dashes("Alpha \u2014 first; 2021\u201322") == "Alpha - first; 2021 - 22"
 
 
 def test_question_limits(config):

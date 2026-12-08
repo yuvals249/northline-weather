@@ -45,7 +45,7 @@ _DOLLAR = re.compile(
     r"\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s?(thousand|million|billion|bn|mn|[KMB])(?![A-Za-z]))?", re.IGNORECASE
 )
 _SCALE = {"thousand": 3, "k": 3, "million": 6, "mn": 6, "m": 6, "billion": 9, "bn": 9, "b": 9}
-_DASHES = re.compile(r"\s*[–—]\s*")
+_DASHES = re.compile(r"\s*[\u2013\u2014]\s*")
 
 
 class QuestionError(ValueError):

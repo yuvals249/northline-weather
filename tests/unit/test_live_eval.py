@@ -89,7 +89,7 @@ def test_results_are_saved_as_markdown_and_jsonl(config, snapshot, runs, tmp_pat
     md3, _ = live_eval.write_results(tmp_path, "scripted-model", meta, CASES, runs, groups_, "holdout")
     assert md3.name == f"{meta['date']}-scripted-model-holdout.md"
     assert f"SHA-256 `{meta['questions_sha256']}`" in md3.read_text()
-    assert "–" not in text and "—" not in text
+    assert "\u2013" not in text and "\u2014" not in text
 
 
 @pytest.mark.parametrize("path", [QUESTIONS, HOLDOUT, Path("evals/live/extraction-probe.toml")])

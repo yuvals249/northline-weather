@@ -34,7 +34,7 @@ def test_page_is_served_and_uses_only_the_public_api(api_client):
     assert set(re.findall(r'fetch\("(/[^"]*)"', html)) <= {"/v1/ask"}
     js = api_client.get("/app.js")
     assert js.status_code == 200 and "renderAnswer" in js.text
-    assert "–" not in html + js.text and "—" not in html + js.text
+    assert "\u2013" not in html + js.text and "\u2014" not in html + js.text
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -112,7 +112,7 @@ def test_rendered_explanation_side_by_side(make_ask_client, d19_config_dir):
     # D16 location for both hubs, sources and data as of
     for h in (data["hub_a"], data["hub_b"]):
         assert h["location"]["station_id"] in html and h["location"]["event_county"] in html
-    assert f"Data as of {data['data_as_of']}" in html and "–" not in html and "—" not in html
+    assert f"Data as of {data['data_as_of']}" in html and "\u2013" not in html and "\u2014" not in html
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")

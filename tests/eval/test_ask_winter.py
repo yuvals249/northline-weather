@@ -133,7 +133,7 @@ def test_requests_are_capped(make_ask_client):
 
 
 def test_dashes_in_model_text_become_hyphens(make_ask_client):
-    client, _, _ = make_ask_client([RANK_MIDWEST, ScriptedTurn(text="Alpha leads — score 0.8333 – then Charlie.")])
+    client, _, _ = make_ask_client([RANK_MIDWEST, ScriptedTurn(text="Alpha leads \u2014 score 0.8333 \u2013 then Charlie.")])
     a = ask(client).json()
     assert a["narrative"] == "Alpha leads - score 0.8333 - then Charlie."
 

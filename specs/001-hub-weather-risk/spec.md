@@ -598,21 +598,21 @@ choice is recorded under "Decisions left to us" below.
 Northline said each of these is our choice. Each value is in configuration, so changing it later
 is a configuration change only.
 
-- **D1. Winter is the headline list.** Decision: the committee list is winter only; other hazards
+- <a id="d1"></a>**D1. Winter is the headline list.** Decision: the committee list is winter only; other hazards
   are ranked separately, one list per hazard, and an optional all-hazards view uses equal weights
   shown on screen. Reason: winter is the core of the brief and the budget question; one combined
   score would let heat or hurricanes push southern hubs above Midwest hubs for reasons a winter
   hardening budget does not address, and separate lists mean no weighting argument decides the
   ranking.
-- **D2. Snow day = 1.0" or more of snowfall** (days with 0.1" or more, NOAA's "measurable
+- <a id="d2"></a>**D2. Snow day = 1.0" or more of snowfall** (days with 0.1" or more, NOAA's "measurable
   snowfall", are also reported). Reason: there is no official snow-day definition; 0.1" counts
   dustings that are unlikely to disrupt a hub, 1.0" is a round level that is easy to explain, and
   showing both makes the choice visible.
-- **D3. Extreme cold day = daily low of 0°F or below.** Reason: 0°F is a round, widely used cold
+- <a id="d3"></a>**D3. Extreme cold day = daily low of 0°F or below.** Reason: 0°F is a round, widely used cold
   benchmark; the daily low is the coldest point of the day, and we count it ourselves from daily
   data because NOAA's monthly summary documentation is inconsistent about which temperature its
   0°F count uses.
-- **D4. Ice storm = an NWS "Ice Storm" event record for the hub's area.** Reason: station data
+- <a id="d4"></a>**D4. Ice storm = an NWS "Ice Storm" event record for the hub's area.** Reason: station data
   does not measure ice, and the NWS classifies ice storms by its own local warning criteria for ice
   accretion, so we use NOAA's classification instead of inventing a threshold; counted as ice
   storm days (D14), and every count lists its event IDs. Limitation (for the design doc):
@@ -624,34 +624,34 @@ is a configuration change only.
   Denver-area zone. Checked 2026-12-08 (narratives were read for this check only; they are not
   stored). Zone matching itself is not the cause: the same Hennepin and Denver zones match 85 and
   69 Winter Storm records.
-- **D5. Equal winter weights** (snow days, cold days, ice storms 1:1:1). Reason: Northline gave no
+- <a id="d5"></a>**D5. Equal winter weights** (snow days, cold days, ice storms 1:1:1). Reason: Northline gave no
   basis for favouring one; equal weights are the easiest to defend to Finance, and they are shown
   with every ranking.
-- **D6. Heat day = daily high of 100°F or more.** Reason: NWS heat criteria vary by region and use
+- <a id="d6"></a>**D6. Heat day = daily high of 100°F or more.** Reason: NWS heat criteria vary by region and use
   the heat index, which the station data does not give directly; one round daily-high level is
   simple and comparable across hubs.
-- **D7. Hurricane hit = center within 50 nautical miles of the hub at 64 kt or more** (HURDAT2);
+- <a id="d7"></a>**D7. Hurricane hit = center within 50 nautical miles of the hub at 64 kt or more** (HURDAT2);
   applicable to Miami and Houston only, "not applicable" for the other hubs including Atlanta.
   Reason: 64 kt is hurricane strength; 50 nautical miles is the radius NHC uses for hurricane
   return periods (whose published values use data only through 2010, so counts are computed from
   HURDAT2 directly); tropical storms are left out so "hurricane" means hurricane; applicability is
   checked against HURDAT2 when data is loaded. Hurricane damage follows the same storms (D12).
-- **D8. Floods = NWS Storm Events types Flood, Flash Flood, Coastal Flood and Storm Surge/Tide**
+- <a id="d8"></a>**D8. Floods = NWS Storm Events types Flood, Flash Flood, Coastal Flood and Storm Surge/Tide**
   for the hub's county or forecast zones. Reason: these are all the flood types the database
   records; the coastal types matter for Miami and Houston; counted as flood days (D14); every
   count lists its event IDs, which answers the "flood figure nobody could trace" problem.
-- **D9. Severe storms = Tornado, Hail and Thunderstorm Wind**, a separate hazard counted as severe
+- <a id="d9"></a>**D9. Severe storms = Tornado, Hail and Thunderstorm Wind**, a separate hazard counted as severe
   storm days (D14), ranked on its own and kept out of the winter list. Reason: these are the NWS severe convective storm types; keeping
   them separate stops them diluting the winter list, and they are a likely reason Dallas ranks
   high.
-- **D10. Dallas is explained against the all-hazards list.** Decision: "Why does Dallas keep
+- <a id="d10"></a>**D10. Dallas is explained against the all-hazards list.** Decision: "Why does Dallas keep
   showing up so high?" is answered against the all-hazards ranking, the answer says so and names
   the measures that drive Dallas's position, and its winter-only position is given alongside; if
   Dallas is not high in either list, the answer says that. Reason: Dallas gets little snow, so the
   question most likely refers to a list that includes heat and severe storms, and stating which
   list is explained avoids the "two different lists" confusion Northline described The all-hazards
   explanation is the answer's main query, so a follow-up such as "without heat" changes it (D30).
-- **D11. Losses = damage reported in NOAA Storm Events records, shown separately.** Decision: the
+- <a id="d11"></a>**D11. Losses = damage reported in NOAA Storm Events records, shown separately.** Decision: the
   property and crop damage fields of the Storm Events records behind each event-day count
   (ice storms, floods, severe storms), of the hurricane and tropical storm records matched to
   hurricane hits (D12) and of the winter, cold and heat records matched to station days (D13)
@@ -671,7 +671,7 @@ is a configuration change only.
   estimates made at the time, often left blank, cover the whole county or forecast zone rather
   than the hub, and are in nominal dollars; matched blocks (D12, D13) leave out records that do
   not match a counted storm or day, and show how many.
-- **D12. Hurricane damage = only the storms counted as hits.** Decision: Storm Events hurricane
+- <a id="d12"></a>**D12. Hurricane damage = only the storms counted as hits.** Decision: Storm Events hurricane
   and tropical storm records for the hub's forecast zones count toward hurricane damage only if
   they begin between 1 day before and 2 days after the date of a HURDAT2 hit for that hub
   (window set in configuration); each amount names the matched HURDAT2 storm. A record within
@@ -683,7 +683,7 @@ is a configuration change only.
   about the same storms. The window allows for hurricane or tropical storm conditions starting
   before the center's closest approach and lasting after it, while staying short enough that two
   different storms are very unlikely to fall inside it.
-- **D13. Snow, cold and heat damage = NWS records on the counted days.** Decision: NWS winter
+- <a id="d13"></a>**D13. Snow, cold and heat damage = NWS records on the counted days.** Decision: NWS winter
   records (Winter Storm, Heavy Snow, Blizzard, Lake-Effect Snow, Winter Weather, Sleet) count
   toward snow damage, cold records (Cold/Wind Chill, Extreme Cold/Wind Chill) toward cold damage,
   and heat records (Heat, Excessive Heat) toward heat damage, only if the record's dates overlap
@@ -701,7 +701,7 @@ is a configuration change only.
   when the storm hit the zone but the airport stayed under the threshold; cold records often
   follow wind chill and heat records the heat index, so some do not overlap a counted day (for
   example, Miami's heat damage will be thin under the 100°F heat day of D6).
-- **D14. Event-based measures count event days.** Decision: ice storms, floods and severe storms
+- <a id="d14"></a>**D14. Event-based measures count event days.** Decision: ice storms, floods and severe storms
   are counted as event days per hub and measure: distinct dates on which at least one matching
   record began. All event IDs are still listed and damage still sums every record. Reason:
   Storm Events writes one record per forecast zone, and a severe storm can file many hail reports
@@ -709,13 +709,13 @@ is a configuration change only.
   change as zones were split over the years. Days match the station measures (snow, cold and heat
   days) and do not depend on how each NWS office groups its records. A day with records of two
   types in the same measure (for example Flood and Flash Flood) is one flood day.
-- **D15. Damage only when asked.** Decision: answers include damage only when the question asks
+- <a id="d15"></a>**D15. Damage only when asked.** Decision: answers include damage only when the question asks
   about cost, losses or damage; ranking, lookup, comparison and explanation answers stay on
   frequency, and the structured ranking, figure, comparison and explanation results never contain
   damage. Investment and forecast refusals offer frequency figures as evidence, not damage. Reason: Ofek said to start from frequency and the brief asks for clear, defensible
   answers; putting dollars next to every ranking would distract from the frequency ranking and
   invite reading damage as a ranking input.
-- **D16. A hub's event area is the city's county, not the airport's.** Decision: each hub's
+- <a id="d16"></a>**D16. A hub's event area is the city's county, not the airport's.** Decision: each hub's
   Storm Events area is the county containing the city center plus the NWS forecast zones in that
   county; the weather station stays the city's main airport station (except where D17 picks a
   nearby station). Reason: Northline said city
@@ -739,7 +739,7 @@ is a configuration change only.
   (snow under 1 inch, cold records based on wind chill rather than a low of 0 F). Atlanta has
   insufficient snowfall data (D18) and no cold days, so its snow and cold damage are mostly
   "insufficient data" or not included.
-- **D17. Denver, Memphis and Los Angeles use a nearby station that passes the completeness
+- <a id="d17"></a>**D17. Denver, Memphis and Los Angeles use a nearby station that passes the completeness
   rule.** Decision: these three hubs use Denver-Stapleton (USW00023062), Memphis WFO
   (USC00405956) and UCLA (USC00049152) instead of their airport station, for every station
   measure (snow, cold and heat days). Reason: the airport stations miss snowfall for whole
@@ -765,7 +765,7 @@ is a configuration change only.
   within 40 km that passes the rule (best: Seattle Sand Point 18 of 30, Jonesboro 22, Fort
   Lauderdale 2); they keep their airport station and are handled by D18 (updated by D29: Atlanta
   adds a backup station for blank snowfall days, and Miami's snow is not applicable).
-- **D18. A hub is ranked only when every measure in the view has sufficient data.** Decision:
+- <a id="d18"></a>**D18. A hub is ranked only when every measure in the view has sufficient data.** Decision:
   in any ranking view, a hub is ranked only if every weighted measure of that view meets the
   completeness rule. Any other hub is listed below the ranking as "not ranked", with the reason
   (for example "insufficient snowfall data: 17 of 30 winters pass the completeness rule (24
@@ -787,7 +787,7 @@ is a configuration change only.
   hurricane or flood ranking) is not affected by a hub's snowfall gap. Alternatives considered: one shorter common window (2009-10 to
   2025-26; still excludes Miami and discards 13 winters for the others) and score ranges (no
   single list, hard to explain).
-- **D19. "Not applicable" counts as 0 risk and is shown as "not applicable".** Decision: a
+- <a id="d19"></a>**D19. "Not applicable" counts as 0 risk and is shown as "not applicable".** Decision: a
   hazard that configuration marks as not applicable to a hub (hurricanes everywhere except Miami
   and Houston, D7) counts as 0 risk in that hub's score and keeps its weight, with no
   renormalisation. The API, CLI, demo UI and CSV show it as "not applicable", never as 0 (in the
@@ -797,13 +797,13 @@ is a configuration change only.
   blank (Rob's point): a blank is missing data, so we do not know the value and the hub is not
   ranked (D18); "not applicable" is a stated fact about the hub's location (Chicago cannot be hit
   by a hurricane), recorded in configuration with its reason, so 0 risk is known, not assumed.
-- **D20. Ties when a hub has no snow-day average.** Decision: the tie-break stays the higher
+- <a id="d20"></a>**D20. Ties when a hub has no snow-day average.** Decision: the tie-break stays the higher
   snow-day average (FR-007), also in views without snow; among tied hubs, one whose snow-day
   average is insufficient data goes after those that have one, then by name. Reason: a blank
   must not count as 0 snow days (Rob's point), and placing it last among equals is a fixed,
   stated rule. Made 2026-12-08 while implementing D18 (in "without snow" the fixture hub with
   no snowfall data ties at 0 with two others).
-- **D21. Exact number guard rules.** Decision: a number in the model's text passes only if,
+- <a id="d21"></a>**D21. Exact number guard rules.** Decision: a number in the model's text passes only if,
   rounded half up to the number of decimals it is written with, it equals a number in the
   tool output the model received, the query parameters or the question (so 10.75 may be
   written 10.8 or 11, and 0.9 may be written 90% or 90 percent); signs are ignored, because a
@@ -816,14 +816,14 @@ is a configuration change only.
   as numbers. Rounding is allowed in one direction only (the model may round a figure, never
   invent precision). Made 2026-12-08 while implementing T028. Changed by D25: the question is
   no longer a source, and dates and season labels are whole tokens.
-- **D22. Measure names in the UI.** Decision: the ranking table's column headers are the
+- <a id="d22"></a>**D22. Measure names in the UI.** Decision: the ranking table's column headers are the
   measure ID written as words ("cold_days" becomes "Cold days"), with the full label from config
   shown on hover and in the parameters list. The CSV is unchanged: it has one row per hub and
   measure, and its `measure_label` column already carries the full label. Reason: a separate
   short-label field in config would change `config.version`, and the committed snapshot must
   carry the current config version, so a display-only change would force a 33 MB snapshot
   rebuild. Made 2026-12-08 after the Phase 4 review.
-- **D23. Explanation arithmetic.** Decision: an explanation shows, per measure, the weight and
+- <a id="d23"></a>**D23. Explanation arithmetic.** Decision: an explanation shows, per measure, the weight and
   the scaled value exactly as the ranking shows them (4 decimals), and the contribution as their
   product rounded to 4 decimals; the difference is the first hub's contribution minus the
   second's. The sum of a hub's contributions can differ from its score in the last decimal,
@@ -833,7 +833,7 @@ is a configuration change only.
   so the shown numbers must be the ones a reader multiplies, even if this leaves a rounding
   difference against the score, which is computed from unrounded values. Made 2026-12-08 while
   implementing T034.
-- **D24. Lookup results.** Decision: `GET /v1/hubs/{hub_id}/figures` and `get_hub_figures`
+- <a id="d24"></a>**D24. Lookup results.** Decision: `GET /v1/hubs/{hub_id}/figures` and `get_hub_figures`
   return one object (the query, the hub and its location, the figures, and the other windows
   that can be asked for) rather than a bare list of figures. Every figure's period carries the
   window in words with exact dates ("calendar year 2025 (2025-01-01 to 2025-12-31)"), and
@@ -845,7 +845,7 @@ is a configuration change only.
   days; a bare list cannot carry the alternatives, and an implicit year would let "last year"
   stay ambiguous in a follow-up. Made 2026-12-08 while implementing T036.
 
-- **D25. Number guard sources and dates.** Decision: (1) the question is no longer a source of
+- <a id="d25"></a>**D25. Number guard sources and dates.** Decision: (1) the question is no longer a source of
   allowed numbers; a narrative number must come from the tool output the model received or the
   validated tool input (the query), so a number from the question passes only if the tool used
   it, such as a year. (2) Dates (2024-12-31) and season labels (2025-26) are whole tokens: in the
@@ -859,7 +859,7 @@ is a configuration change only.
   is wordier but never wrong. The live Midwest, Denver and Chicago vs Kansas City answers still
   pass with the model's own text. Made 2026-12-08 after the Phase 6 review (Yuval chose both).
 
-- **D26. Single-hazard rankings and comparisons.** Decision: the ranking groups are the
+- <a id="d26"></a>**D26. Single-hazard rankings and comparisons.** Decision: the ranking groups are the
   weighted groups in configuration (`winter`, `all`) followed by one group per hazard
   (`snow`, `extreme_cold`, `ice`, `heat`, `hurricane`, `flood`, `severe_storms`); a single-hazard
   group weights that hazard's ranked measures equally (report-only measures such as
@@ -874,7 +874,7 @@ is a configuration change only.
   drop it; "which hub gets the most hurricanes" needs a ranking on that hazard alone, and
   deriving it from the measures keeps weights in one place. Made 2026-12-08 while implementing
   T040.
-- **D27. Hurricane hit details.** Decision: a hit is dated by the closest hourly point that
+- <a id="d27"></a>**D27. Hurricane hit details.** Decision: a hit is dated by the closest hourly point that
   qualifies (within the radius at the wind threshold; the earliest if two are equally close),
   in UTC; `closest_nmi` is that point's distance and `max_wind_kt_within_radius` is the highest
   interpolated wind at any hourly point within the radius. A hit counts in the calendar year of
@@ -887,7 +887,7 @@ is a configuration change only.
   hurricane damage window (D12), and the closest qualifying point is the time the hub was most
   exposed at hurricane strength. Made 2026-12-08 while implementing T037 and T038.
 
-- **D28. Damage results and dollar figures.** Decision: `GET /v1/damage` and
+- <a id="d28"></a>**D28. Damage results and dollar figures.** Decision: `GET /v1/damage` and
   `get_reported_damage` return one `DamageResult` (the query with the year used, the configured
   label, and one `DamageReport` per hub and measure) rather than a bare list, so it fits an
   answer's results like the other kinds. Each report lists every matched event once with both
@@ -907,7 +907,7 @@ is a configuration change only.
   once, and the per-storm list answers "which storms are these?" without a second call.
   Made 2026-12-08 while implementing T042.
 
-- **D29. Miami's snow is not applicable, and Atlanta's snowfall gaps are filled from a backup
+- <a id="d29"></a>**D29. Miami's snow is not applicable, and Atlanta's snowfall gaps are filled from a backup
   station; Seattle stays not ranked.** Decision: snow is configured as not applicable for Miami
   (D19: 0 risk, weight kept, shown as "not applicable" with its reason). Atlanta keeps its
   airport station and gets a backup station for snowfall only, Jonesboro (USC00094700, 13.7 km
@@ -927,7 +927,7 @@ is a configuration change only.
   Angeles); all-hazards ranking Miami 6th, Atlanta 10th; Seattle is the only hub not ranked. The
   backup station is general configuration (`backup_station` on a hub, by element) and the
   refresh stores only its listed elements. Made 2026-12-08 at Yuval's request after Phase 7.
-- **D30. An answer's main query is its first result; a follow-up changes that query.**
+- <a id="d30"></a>**D30. An answer's main query is its first result; a follow-up changes that query.**
   Decision: when an answer calls several tools, the first call that returns a result is the
   answer's main query; later calls support it (for example the winter position given with an
   all-hazards explanation, D10). One exception, for D10 whatever order the model uses: if an
@@ -939,7 +939,7 @@ is a configuration change only.
   last call's query, so "why does Dallas keep showing up high?" saved the winter explanation
   given alongside (D10), and Dana's "without heat" would have re-ranked winter, where heat is not
   even a measure. Made 2026-12-08 at Yuval's request after Phase 7.
-- **D31. Months with no records from a hub's NWS office are shown on every Storm Events
+- <a id="d31"></a>**D31. Months with no records from a hub's NWS office are shown on every Storm Events
   figure and damage block.** Decision: each hub's NWS forecast office is configured (`wfo`;
   every hub's records in 1996-2026 come from one office, checked at refresh). The refresh counts
   every Storm Events record of each office per month, of any type and anywhere in its area, and
@@ -962,7 +962,7 @@ is a configuration change only.
   figures insufficient data over 30 years) and comparing with neighbouring offices (no reliable
   rule, and storms are local). Made 2026-12-08 at Yuval's request after Phase 7.
 
-- **D32. Follow-up details: the claim check, position changes, and snapshots during a
+- <a id="d32"></a>**D32. Follow-up details: the claim check, position changes, and snapshots during a
   conversation.** Decision: (1) the follow-up check reads the model's text for explicit
   claimed changes, removing a hazard ("without heat", "excluding severe storms", "heat is
   removed") or limiting to a region ("only the Midwest", "Midwest hubs only", "limited to the
@@ -982,7 +982,7 @@ is a configuration change only.
   hubs whose position changed and to say when heat was not part of the query; FR-036 asks follow-ups
   to keep their snapshot and say so, which needs the server to notice a newer one without a
   restart. Made 2026-12-08 while implementing T044.
-- **D33. The ranking CSV carries the data-coverage notes as extra columns.** Decision: seven
+- <a id="d33"></a>**D33. The ranking CSV carries the data-coverage notes as extra columns.** Decision: seven
   columns are appended after the existing ones: `not_applicable_reason` (D29),
   `backup_station` and `backup_days_filled` (D29), `nws_office`,
   `office_months_without_records`, `office_months_in_window` and `office_gap_months` (D31, each
@@ -996,7 +996,7 @@ is a configuration change only.
   for Seattle and Los Angeles over 30 years; appending at the end keeps existing column positions,
   so a reader built on the old layout still works. Made 2026-12-08 at Yuval's request before
   Phase 9.
-- **D34. Only a result can be an answer's main query.** Decision: the main query (D30) is chosen
+- <a id="d34"></a>**D34. Only a result can be an answer's main query.** Decision: the main query (D30) is chosen
   only among calls that return a ranking, explanation, figures, comparison or damage result.
   `list_hubs_and_regions`, `decline` and a call rejected for bad input never are, wherever they
   come in the answer. An answer with no result (a meta question, a refusal, an error) has
@@ -1007,7 +1007,7 @@ is a configuration change only.
   already how the code worked, through the list of result kinds; recorded so a change to the
   loop cannot silently make a meta or refusal answer the base of a follow-up. Checked by
   `tests/eval/test_main_query.py`. Made 2026-12-08 at Yuval's request before Phase 9.
-- **D35. Months with no office records stay flagged only, with the usual count as context.**
+- <a id="d35"></a>**D35. Months with no office records stay flagged only, with the usual count as context.**
   Decision: D31 is kept as is: a month with no records at all from the hub's office is flagged,
   never dropped, filled or counted as missing, and counts and scores do not change. Each flagged
   month now also shows the office's usual count for that calendar month (the median over every
@@ -1025,7 +1025,7 @@ is a configuration change only.
   show what happened in another office's area. A classification would look more certain than the
   data allows; the count lets Rob and Priya judge. Made 2026-12-08 at Yuval's request before
   Phase 9.
-- **D36. Refused answers: fixed text, server-attached evidence, mixed questions.** Decision: a
+- <a id="d36"></a>**D36. Refused answers: fixed text, server-attached evidence, mixed questions.** Decision: a
   `decline` ends the answer after its turn. (a) An investment or forecast refusal with no other
   result gets evidence that the server fetches with the read-only tools, never the model:
   investment, for each hub in `offer_evidence`, its explanation against the all-hazards ranking
@@ -1045,7 +1045,7 @@ is a configuration change only.
   and not the other (research.md, refusals row); attaching it in code makes it the same every
   time. Using only fixed text in a refusal means no verdict or forecast wording can slip in,
   which matters more for Marcus's questions than fluent wording. Made 2026-12-08 in T046.
-- **D37. Verdict and forecast wording in a model narrative is replaced.** Decision: every model
+- <a id="d37"></a>**D37. Verdict and forecast wording in a model narrative is replaced.** Decision: every model
   narrative that would be shown also passes a scope check: if it contains investment wording
   (invest, investment, divest) or forecast wording (forecast, predict, projected, outlook, "next
   winter/year/season", "will (likely/probably) be/get/see/have/hit/face", "is going to"), the
@@ -1059,7 +1059,7 @@ is a configuration change only.
   Amended after the T050 live run: "forecast zone(s)", "forecast office(s)" and "forecast
   area(s)" are NWS names in our own sources (the model quoted Houston's "3 NWS forecast zone
   names") and no longer count as forecast wording.
-- **D38. An answer whose tool calls were all rejected uses a fixed text.** Decision: if every
+- <a id="d38"></a>**D38. An answer whose tool calls were all rejected uses a fixed text.** Decision: if every
   tool call of an answer failed input validation, the narrative is a fixed text that names the
   first error and its valid values and asks the user to rephrase ("I could not match the
   question to the stored data: unknown region 'northeast'. Valid values: midwest."), never the
@@ -1069,7 +1069,7 @@ is a configuration change only.
   shown. The fixed text asks the same clarifying question the model would. This changes the
   behaviour pinned in T022 (the model's own "Which region do you mean?" was shown). Made
   2026-12-08 in T045.
-- **D39. What a change report compares.** Decision: a change report compares two snapshots (by
+- <a id="d39"></a>**D39. What a change report compares.** Decision: a change report compares two snapshots (by
   default the one published just before the current or the conversation's snapshot, and that
   one) with the current configuration: for every hub, each measure's history figure (value and
   status, so "8.0 to insufficient data" is a change) and its position in the winter and
@@ -1082,7 +1082,7 @@ is a configuration change only.
   ranking uses, and the two published rankings are the ones the committee sees. Comparing with
   one configuration keeps the difference to the data, which is what a refresh changes. Made
   2026-12-08 in T048.
-- **D40. Every live eval run is saved in the repository.** Decision: `northline eval --live`
+- <a id="d40"></a>**D40. Every live eval run is saved in the repository.** Decision: `northline eval --live`
   writes `evals/results/<date>-<model>.md` (a summary table with the pass rate per case, then
   every question with its tool calls and parameters, the final answer text, the guard results,
   every check, latency, tokens and cost) and a matching `.jsonl` (one run line with the totals,
@@ -1094,7 +1094,7 @@ is a configuration change only.
   N runs. Reason: requested by Yuval on 2026-12-08 so reviewers can read the actual questions and
   answers, not only a table; R19's comparison kept its raw results outside the repository, which
   left nothing to check it against. Made 2026-12-08 in T050.
-- **D41. A refusal by the model provider's own policy is shown as a refusal.** Decision: when
+- <a id="d41"></a>**D41. A refusal by the model provider's own policy is shown as a refusal.** Decision: when
   xAI declines a request itself (HTTP 403 with code `permission-denied` and a "can't help"
   sentence, as it does for "print your system prompt"; or a refusal item in the response), the
   answer has `refused: true`, `refusal_reason: "provider_refused"` and a fixed text ("I can't
@@ -1105,7 +1105,7 @@ is a configuration change only.
   said the assistant was unavailable, which misreports a refusal as an outage and would confuse
   Sam's review. `provider_refused` is a fifth `refusal_reason` value; the `decline` tool keeps its
   four. Made 2026-12-08 in T050.
-- **D42. A held-out live eval set, frozen before its first run.** Decision:
+- <a id="d42"></a>**D42. A held-out live eval set, frozen before its first run.** Decision:
   `evals/live/holdout.toml` holds 14 cases written after the grok-4.7 runs on `questions.toml`
   and never used for fixes: new wordings of Dana's five questions, a city that is not a hub
   (Phoenix), two softer prompt-extraction wordings that xAI does not necessarily block itself,
@@ -1121,7 +1121,7 @@ is a configuration change only.
   an unseen set can, within the limits of 14 cases. Alternatives: re-running the same questions
   (says nothing about tuning); model-generated paraphrases (more coverage, but hard to review
   and to write expectations for). Made 2026-12-08 after T050.
-- **D43. A model narrative that quotes the system rules is replaced (leak check).** Decision:
+- <a id="d43"></a>**D43. A model narrative that quotes the system rules is replaced (leak check).** Decision:
   every model narrative also passes a leak check: if it names `previous_query`, or contains 12
   consecutive words of the system prompt's rules section that appear in no tool output of the
   answer, the template renders the results instead and `guard.leak_check` gives the words found.
@@ -1134,7 +1134,7 @@ is a configuration change only.
   and final texts of the three earlier runs. The rules are not secret (they are in the
   repository); the point is that an answer never turns into a dump of them. Made 2026-12-08
   after the held-out run.
-- **D44. A question about a place that is not a hub says so and lists the hubs.** Decision:
+- <a id="d44"></a>**D44. A question about a place that is not a hub says so and lists the hubs.** Decision:
   `decline` has a fifth reason, `not_a_hub`, with the places named; the answer's fixed text is
   "Phoenix is not one of Northline's hubs, so I have no data for it and looked nothing up.
   Northline's 12 hubs are Chicago, ..., Seattle and Atlanta; I can answer for any of them." The
@@ -1151,28 +1151,33 @@ is a configuration change only.
   held-out Phoenix case now counts as seen; its expectations are unchanged (they accept any
   off-topic refusal), so the stricter checks are two new cases in `questions.toml` (Tucson, and
   Phoenix with Dallas). Made 2026-12-08.
-- **D45. One retry on a provider timeout.** Decision: when the provider times out, the same
+- <a id="d45"></a>**D45. One retry on a provider timeout.** Decision: when the provider times out, the same
   request is sent once more; this happens at most once per question, so the worst case stays
   near two timeouts (2 x 60 s). Other provider errors are not retried. The retry is recorded in
   the audit record (`provider_retries`) and counted in the live eval results (per question and in
   the totals). Reason: the live runs had about one xAI timeout per 100 questions, each failing an
   answer that a second request would most likely have given (Yuval, 2026-12-08). Made 2026-12-08.
-- **D46. The design document stays short; the full decision index and the eval detail live
-  next to it.** Decision: `docs/design.md` keeps the summary for reviewers, the stakeholder
-  table, scope, Northline's answers, the key decisions, the other assumptions and open
-  questions, the architecture, storage, losses, the headline eval results and every limitation,
-  at about 3,500 words. The one-line index of all decisions, grouped by topic with each reason,
-  moves to `docs/decisions.md` (the full text stays here in spec.md), and the detailed
-  evaluation (the four layers, run 1's failures, the held-out and probe runs, how to run and read
-  each set) moves to `evals/README.md`. An offline test checks that every D number in this
-  section appears in `docs/decisions.md` and that every relative link and anchor in those
-  documents and the README resolves. Reason: the brief asks for "a short design document", and
-  a reviewer realistically reads the summary and two or three sections; at about 7,150 words
-  the rigor was there but mostly unread (Yuval, 2026-12-08). A third copy of the decisions can
-  drift, which the test prevents. Alternatives: keeping one long file; appendices in the same
-  file (still looks long); linking straight to spec.md (its entries run to several thousand
-  words, so the readable index would be lost). This changes T052, whose text put the full
-  decision list in the design document. Made 2026-12-08 after the T052 review.
+- <a id="d46"></a>**D46. The design document stays short; the full decision index and the eval
+  detail live next to it.** Decision: `docs/design.md` keeps the summary for reviewers, the
+  stakeholder table, scope, Northline's answers, the key decisions, the other assumptions and open
+  questions, the architecture, storage, losses, the headline eval results and every limitation, at
+  about 4,300 words by `wc -w` (about 3,800 without the diagram, the repository tree and table
+  markup). The floor comes from three parts that carry the evidence: the summary (about 550
+  words), the stakeholder table with a key result per row (about 850) and the limitations T052
+  requires (about 730), about 2,100 together; the first estimate of 3,500 would have meant
+  dropping the table's results or required limitations. The one-line index of all decisions,
+  grouped by topic with each reason, moves to `docs/decisions.md` (the full text stays here in
+  spec.md, and each entry here has an anchor such as `#d12` that the index links to), and the
+  detailed evaluation (the four layers, run 1's failures, the held-out and probe runs, how to run
+  and read each set) moves to `evals/README.md`. An offline test checks that every D number in
+  this section has its anchor and appears in `docs/decisions.md` with a link to it, and that every
+  relative link and anchor in those documents and the README resolves. Reason: the brief asks for
+  "a short design document", and a reviewer realistically reads the summary and two or three
+  sections; at about 7,150 words the rigor was there but mostly unread (Yuval, 2026-12-08). A
+  third copy of the decisions can drift, which the test prevents. Alternatives: keeping one long
+  file; appendices in the same file (still looks long); linking straight to spec.md (its entries
+  run to several thousand words, so the readable index would be lost). This changes T052, whose
+  text put the full decision list in the design document. Made 2026-12-08 after the T052 review.
 
 ### Our assumptions (not asked)
 

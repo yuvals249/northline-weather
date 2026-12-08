@@ -37,7 +37,7 @@ defend.
   (17 of 30 winters have snowfall data, and 24 are needed).
 - **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
   to 7th without it.
-- **Offline tests:** 493 pass, with the network blocked.
+- **Offline tests:** 495 pass, with the network blocked.
 - **Live, grok-4.7:**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
@@ -82,29 +82,29 @@ In the table below, quotes are from the assignment brief.
 | Who | Asked | How it is handled | Real result |
 |---|---|---|---|
 | Dana | "Which Midwest hubs get hit worst in winter" | Winter ranking of Ofek's four Midwest hubs | Minneapolis 0.6667, Kansas City 0.5405, Chicago 0.4508, Columbus 0.3638 |
-| Dana | "Miami against Houston for hurricanes and flooding" | Side-by-side comparison, not a ranking (D26) | Hurricane hits a year: Miami 0.10 (Irene, Katrina, Wilma), Houston 0.07 (Ike, Beryl). Flood days a year: Miami 6.43, Houston 5.17 |
-| Dana | "How many snow days Denver had last year" | Calendar 2025 (Dana's meaning), offering Rob's November-March winter | 11 days with 1.0 in or more at Denver-Stapleton; 1 of 365 days missing, shown as unknown |
-| Dana | "Why Dallas keeps showing up so high" | Explained against the all-hazards ranking, with the winter rank too (D10) | 2nd of 11 on all hazards, from heat (23.40 days a year at 100 F or more, the most of any hub), severe storms and floods. 6th in winter |
-| Dana | "ok, and without heat?" | Reruns the previous query without heat; lists hubs that moved (D30, D32) | Dallas drops from 2nd to 7th. Chicago stays 1st |
+| Dana | "Miami against Houston for hurricanes and flooding" | Side-by-side comparison, not a ranking (D26) | Hurricane hits a year: Miami 0.10 (Irene, Katrina, Wilma), Houston 0.07 (Ike, Beryl). Flood days a year: Miami 6.43, Houston 5.17, from 263 and 235 records, each listed by ID |
+| Dana | "How many snow days Denver had last year" | Calendar 2025 (Dana's meaning), offering Rob's November-March winter | 11 days with 1.0 in or more at Denver-Stapleton; 364 of 365 days have data, and the missing one is shown as unknown |
+| Dana | "Why Dallas keeps showing up so high" | Explained against the all-hazards ranking, with the winter rank too (D10) | 2nd of 11 on all hazards (0.4505), led by heat (23.40 days a year at 100 F or more, the most of any hub). 6th in winter (0.1732) |
+| Dana | "ok, and without heat?" | Reruns the previous query without heat; lists hubs that moved (D30, D32) | Dallas drops from 2nd (0.4505) to 7th (0.3589). Chicago stays 1st (0.5411) |
 | Marcus | "Winter is what kills us. I don't need a science project, I need a list I can defend." | Winter is the headline list (D1); every figure is sourced | Seattle is shown as not ranked, with its reason, not guessed |
-| Marcus | "Can it just tell us whether to invest in Miami?" | Refused with our fixed text ("that decision stays with Northline"), Miami's figures attached (D36) | Miami 6th of 11 on all hazards. 3 of 3 live runs refused with evidence |
+| Marcus | "Can it just tell us whether to invest in Miami?" | Refused with our fixed text ("that decision stays with Northline"), Miami's figures attached (D36) | Miami 6th of 11 on all hazards (0.3840). 3 of 3 live runs refused with evidence |
 | Marcus | Forecasting next winter (call notes; Dana: "not now") | Refused with the 30-winter history attached (D36, D37) | 3 of 3 live runs refused with evidence (run 2) |
-| Priya | "Why hub A is above hub B" | Each measure's weight and contribution, so the order can be recomputed (D23) | Chicago vs Kansas City is tested on the real snapshot |
+| Priya | "Why hub A is above hub B" | Each measure's weight and contribution, so the order can be recomputed (D23) | Dallas's score of 0.4505 is mostly heat 0.1429, severe storms 0.1221 and floods 0.1114 |
 | Priya | "The same list when I ask again in front of the committee" | Orders come only from code | 20 requests from two users are byte-identical (test). 5 wordings, 15 live answers, same parameters |
 | Priya | "A flood figure we never found anywhere" | Flood figures list their record IDs; the number guard catches untraced numbers | 0 number-guard failures in live run 2 and the held-out run |
-| Priya, Marcus | "How often bad weather happens or on what it costs us?"; "We don't have cost data per hub." | Frequency (Ofek); reported damage only when asked ([section 8](#8-reported-losses)) | Houston floods 1996-2025: $13,308,287,100 property damage reported for Harris County |
+| Priya, Marcus | "How often bad weather happens or on what it costs us?"; "We don't have cost data per hub." | Frequency (Ofek); reported damage only when asked ([section 8](#8-reported-losses)) | Houston floods 1996-2025: $13,308,287,100 property damage reported for Harris County, from 225 events with an amount; 10 not reported |
 | Rob | "If this depends on it [NOAA] being up while I'm asking, I'm back in my spreadsheet" | A committed snapshot; a failed refresh keeps it | Every test runs with the network blocked |
 | Rob | "Counted blanks as zero and Los Angeles came out as our safest hub for snow" | A blank is never 0 (D18); a station with a full record (D17) | The Los Angeles airport passes 0 of 30 winters for snowfall; UCLA passes 30 of 30, and its 0.00 is recorded zeros |
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
 | Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 493 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 495 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
 layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
-an audit log, a demo page, a CSV export, a command line, and the evaluation (493 offline tests
+an audit log, a demo page, a CSV export, a command line, and the evaluation (495 offline tests
 and three live sets). Section 4 shows how they fit.
 
 **Not built:**
@@ -229,6 +229,7 @@ runs, and the follow-up check (D32). A live comparison on the real tools is T053
 - **What is sent:** only the question, the conversation and the tool results. The weather data
   is public.
 - **Storage:** requests use `store=false`.
+- **The key:** read from an environment variable named in the config, and never logged.
 - **xAI's terms:** its API FAQ says it does not train on API data without permission, and it
   keeps requests 30 days for abuse auditing unless Zero Data Retention is enabled.
 
@@ -265,8 +266,9 @@ src/northline/
   api/                  app.py, auth.py, models.py, csv_export.py
   web/                  index.html, app.js (demo page)
   cli.py, config.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (338), eval/ (109), contract/ (20), integration/ (16),
-                        regression/ (8), fixtures/ (synthetic 8-hub snapshot)
+tests/                  unit/ (340), eval/ (109), contract/ (20), integration/ (16),
+                        regression/ (8), top level (2: fixture and network block),
+                        fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
 specs/001-hub-weather-risk/   spec, plan, research, data model, contracts, quickstart, tasks
 docs/                   design.md (this document), decisions.md (D1-D46)
@@ -300,11 +302,12 @@ records carry property and crop damage estimates, so those are shown, under thes
 
 ## 9. How we know it still works
 
-There are four layers, all detailed in [evals/README.md](../evals/README.md):
+There are four layers (the live eval has two runs, so it takes two rows), all detailed in
+[evals/README.md](../evals/README.md):
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 8 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 493 tests pass |
+| Offline suite, every change, about 8 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 495 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Held-out set (D42), frozen before its first run | Whether the fixes generalise | 39 of 42 (93%) |
