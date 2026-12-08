@@ -1,0 +1,99 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Northline hub weather risk assistant: analysts ask plain-English questions about weather risk at
+12 freight hubs and get deterministic, sourced answers from public NOAA data. The language model
+(xAI Grok, through the OpenAI SDK) only turns questions into tool calls and puts results into
+words; every number comes from the engine. The governing rules are in
+`.specify/memory/constitution.md` (deterministic rankings, every number sourced, missing data is
+never zero, not applicable is not zero, configuration over code).
+
+Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
+decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T056, marked `[X]` when done).
+
+## Commands
+
+```
+uv sync                                         # install (Python pinned to 3.13 in .python-version)
+uv run pytest                                   # all tests, offline (network is blocked in tests)
+uv run pytest tests/unit/test_ranking.py::test_d18_without_snow_ranks_every_hub   # one test
+uv run northline rank winter --region midwest   # ranking table from the committed snapshot
+uv run northline rank all --exclude hurricane   # all-hazards view (hurricane hits not built yet)
+uv run northline rank winter --json             # full RankingResult JSON
+NORTHLINE_TOKENS="analyst1:demo-token" uv run northline serve   # API on 127.0.0.1:8000
+uv run northline refresh                        # rebuild the snapshot from NOAA (needs internet)
+```
+
+`refresh` caches downloads in `var/cache/` (gitignored); with a warm cache it takes about 12 s,
+cold about 30 minutes. There is no linter configured.
+
+## Architecture
+
+- **Config** (`config/settings.toml`, `config/hubs.toml`, loaded by `src/northline/config.py`):
+  hubs, stations, event areas, regions, measures with thresholds, weights per ranking group,
+  windows, completeness rule, damage matching, LLM settings and source URLs. Frozen Pydantic
+  models with cross-checks; a bad config fails at load. `config.version` is a hash of both files
+  and is stamped on every result, so any edit to either file changes it.
+- **Snapshot** (`src/northline/snapshot.py`, `data/snapshots/<id>/weather.sqlite` +
+  `manifest.json`): the only data the engine reads, opened read-only. Built in a temp folder and
+  published by atomic rename; the newest ID is current. The snapshot is committed to git (about
+  33 MB), and its manifest must carry the current config version: after editing
+  `config/*.toml`, run `uv run northline refresh`, delete the old snapshot folder and commit the
+  new one, or `tests/integration/test_real_snapshot.py` fails.
+- **Refresh** (`src/northline/refresh/`): the only code that touches the network. `ghcn.py`
+  parses GHCN-Daily station files (a failed quality flag or a missing day is a NULL row, never
+  0); `storm_events.py` keeps Storm Events records for each hub's county (C records, by FIPS) or
+  zones (Z records, by state and zone name), parses damage strings and drops narratives;
+  `build.py` writes the tables, coverage and manifest.
+- **Engine** (`src/northline/engine/`): `seasons.py` (windows from config), `measures.py`
+  (`Figure` per hub, measure and window: station threshold counts or event days, coverage,
+  status `ok | insufficient_data | not_applicable | no_events_recorded`, source and `location`),
+  `ranking.py` (`rank()` returning `RankingResult` with `rows` and `not_ranked`).
+- **API** (`src/northline/api/app.py`, `create_app(config_dir, snapshots_root)`): FastAPI with
+  bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses contain no
+  timestamps, so the same request returns byte-identical JSON.
+- **CLI** (`src/northline/cli.py`): `refresh`, `rank`, `serve`.
+
+Ranking rules that span several files (spec D14, D16-D20):
+- Scaling divides each figure by the highest figure among all hubs with data, so a region view
+  or a not-ranked hub never changes another hub's score.
+- A hub is ranked only if every weighted measure in the view has sufficient data; others go to
+  `not_ranked` with the reason and passing seasons. Weights are never renormalised per hub.
+- A hazard in a hub's `hazards_not_applicable` counts as 0 risk with its weight kept, and is
+  shown as `"not_applicable"`, never 0.
+- Event measures count event days (distinct begin dates), not records.
+- Every figure, row and not-ranked hub carries a `location`: the station and its county, and the
+  event county (the city center's county, which differs from the station's for Chicago, Kansas
+  City and Atlanta).
+
+## Tests
+
+- `tests/fixtures/build_fixture.py` builds a synthetic 7-hub snapshot with hand-derived values in
+  `EXPECTED`; `tests/fixtures/config/` is its config. Assert against `EXPECTED`, not against
+  engine output.
+- `tests/conftest.py` blocks every non-local network connection (autouse) and provides the
+  `config`, `snapshot`, `snapshots_root` and `api_client` fixtures.
+- `tests/integration/` runs on the committed real snapshot; `tests/regression/` covers the
+  pilot's failures; `tests/contract/` covers the API.
+
+## Working rules for this repo
+
+- Use regular hyphens only, never en or em dashes, in code, comments, docs and commit messages.
+- `.env` holds `XAI_API_KEY`; do not read or print it.
+- Work on branch `001-hub-weather-risk`; one commit per task or logical step, with the task ID
+  (or decision number) in the message; push every few commits. The final PR to main is merged
+  with a merge commit, not squashed, and only after approval.
+- Any new decision made during implementation goes into `spec.md` Assumptions as the next D
+  number with its reason, and is reported in the summary. Mark finished tasks `[X]` in
+  `tasks.md`, and mark task text that a later decision changed.
+- The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
+  WMO rule; do not cite WMO for it.
+- The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
+  change must stay consistent with them and with decisions D1-D20 (and any later D numbers).
+- Rebuild and commit a snapshot only when its data or config really changes; each one adds
+  about 33 MB to the git history.
+- Work milestone by milestone and stop after each one for review.
