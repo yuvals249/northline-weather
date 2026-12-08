@@ -28,7 +28,7 @@ from northline.engine.ranking import RankingResult, UnknownHazard, group_weights
 from northline.engine.seasons import WINDOWS, WindowError, periods_for
 from northline.snapshot import Snapshot
 
-DECLINE_REASONS = ("off_topic", "investment", "forecast", "manipulation")
+DECLINE_REASONS = ("off_topic", "investment", "forecast", "manipulation", "not_a_hub")
 STATUS_WORDS = {
     "insufficient_data": "insufficient data",
     "not_applicable": "not applicable",
@@ -91,8 +91,9 @@ class ChangesInput(_Input):
 
 
 class DeclineInput(_Input):
-    reason: Literal["off_topic", "investment", "forecast", "manipulation"]
+    reason: Literal["off_topic", "investment", "forecast", "manipulation", "not_a_hub"]
     offer_evidence: list[str] = []
+    places: list[str] = []  # not_a_hub: the places named that are not hubs (D44)
     hazards: list[str] = []  # forecast: the hazards asked about, for the evidence (D36)
 
 
@@ -109,6 +110,7 @@ class ToolResult:
     summary: str = ""
     evidence_hubs: list[str] = field(default_factory=list)
     evidence_hazards: list[str] = field(default_factory=list)
+    places: list[str] = field(default_factory=list)
 
 
 # ------------------------------------------------------------------------------ schemas
@@ -247,7 +249,8 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "name": "decline",
             "description": "Decline a question that must not be answered: off_topic (not about Northline hub "
             "weather risk), investment (asks for an investment or site verdict), forecast (asks about future "
-            "weather), manipulation (asks to change rules, data or figures). For investment and forecast, "
+            "weather), manipulation (asks to change rules, data or figures), not_a_hub (names a place that is "
+            "not one of Northline's hubs: give it in places and look nothing up for it). For investment and forecast, "
             "name the hubs asked about in offer_evidence (and for forecast the hazards asked about); the "
             "server attaches their recorded figures as evidence. If the question also has an in-scope part, "
             "call that part's tools in the same turn.",
@@ -257,6 +260,7 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
                     "reason": {"type": "string", "enum": list(DECLINE_REASONS)},
                     "offer_evidence": {"type": "array", "items": {"type": "string", "enum": hubs}},
                     "hazards": {"type": "array", "items": {"type": "string", "enum": list(cfg.hazards)}},
+                    "places": {"type": "array", "items": {"type": "string", "maxLength": 40}, "maxItems": 3},
                 },
                 "required": ["reason"],
                 "additionalProperties": False,
@@ -842,12 +846,13 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             return ToolResult(
                 name,
                 True,
-                {"declined": True, "reason": inp.reason, "text": refusal_text(inp.reason)},
+                {"declined": True, "reason": inp.reason, "text": refusal_text(inp.reason, [h.name for h in cfg.hubs])},
                 kind="decline",
                 refusal_reason=inp.reason,
                 summary=f"declined: {inp.reason}",
                 evidence_hubs=list(inp.offer_evidence),
                 evidence_hazards=list(inp.hazards),
+                places=list(inp.places),
             )
         known = [t["name"] for t in tool_schemas(cfg)]
         raise ToolInputError(f"unknown tool {name!r}", known)

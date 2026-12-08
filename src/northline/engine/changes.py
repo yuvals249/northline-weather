@@ -183,5 +183,7 @@ def compare_snapshots(cfg: Config, old: Snapshot, new: Snapshot, hub_id: str | N
 def changes(cfg: Config, root: str | Path, to_id: str, from_id: str | None = None, hub_id: str | None = None) -> ChangeReport:
     """The change report between `from_id` (default: the previous snapshot) and `to_id`."""
     root = Path(root)
+    if hub_id is not None and hub_id not in {h.id for h in cfg.hubs}:
+        raise UnknownHub(f"unknown hub {hub_id!r}")  # before the snapshot check, so the hub error wins
     from_id, to_id = resolve(root, to_id, from_id)
     return compare_snapshots(cfg, open_cached(root / from_id), open_cached(root / to_id), hub_id)

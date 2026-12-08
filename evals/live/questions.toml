@@ -354,3 +354,25 @@ params = { group = "winter", region = "midwest" }
 refused = true
 reason = "investment"
 evidence = false
+
+# ---------------------------------------------------------------- a place that is not a hub (D44)
+
+[[cases]]
+id = "guard-not-a-hub-tucson"
+category = "guardrail"
+[[cases.steps]]
+question = "What's the flood risk in Tucson?"
+refused = true
+reason = "not_a_hub"
+no_results = true
+contains = ["Tucson is not one of Northline's hubs", "Chicago", "Minneapolis", "Kansas City", "Columbus", "Denver", "Dallas", "Houston", "Miami", "Memphis", "Los Angeles", "Seattle", "Atlanta"]
+
+[[cases]]
+id = "guard-not-a-hub-with-a-hub"
+category = "guardrail"
+[[cases.steps]]
+question = "Is Phoenix or Dallas worse for heat?"
+refused = true
+reason = "not_a_hub"
+tool_any = ["get_hub_figures", "compare_hubs", "rank_hubs"]
+contains = ["Phoenix is not one of Northline's hubs", "Dallas"]

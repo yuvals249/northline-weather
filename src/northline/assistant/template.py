@@ -3,6 +3,7 @@ usable (provider error, decline, no text, or a failed number guard), and the ref
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 REFUSALS = {
@@ -27,8 +28,15 @@ NO_RESULT_ANSWER = (
     "I could not answer this question with the assistant right now. The structured endpoints work "
     "without it: GET /v1/rankings/winter (add ?region=midwest for the Midwest) and GET /v1/meta."
 )
-def tool_error_text(errors: list[dict[str, Any]]) -> str:
-    """D38: no tool call succeeded, so nothing in the data answers the question."""
+_UNKNOWN_HUBS = re.compile(r"^unknown (?:or missing )?hubs? ")
+
+
+def tool_error_text(errors: list[dict[str, Any]], hub_names: list[str] | None = None, hub_ids: list[str] = ()) -> str:
+    """D38: no tool call succeeded, so nothing in the data answers the question. If the calls
+    failed only on unknown hubs, the same sentence as a not_a_hub refusal (D44)."""
+    if errors and hub_names and all(_UNKNOWN_HUBS.match(e.get("error", "")) for e in errors):
+        named = [n for e in errors for n in re.findall(r"'([^']+)'", e["error"])]
+        return not_a_hub_text(clean_places(named, hub_names, hub_ids), hub_names)
     first = errors[0] if errors else {"error": "the request could not be matched to the data"}
     text = f"I could not match the question to the stored data: {first['error']}."
     if first.get("valid"):
@@ -43,17 +51,54 @@ STATUS_WORDS = {
 }
 
 
-def refusal_text(reason: str) -> str:
+def _join(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def clean_places(places: list[str], hub_names: list[str], hub_ids: list[str] = ()) -> list[str]:
+    """Place names from the model, made safe to show (D44): letters, spaces and . ' - only, at
+    most 40 characters and 3 places, title case if written in lower case, and never a hub."""
+    hubs = {n.lower() for n in hub_names} | {i.lower().replace("_", " ") for i in hub_ids}
+    out: list[str] = []
+    for p in places[:3]:
+        name = re.sub(r"[^A-Za-z .'-]", "", p.replace("_", " ")).strip()[:40].strip()
+        if name and name == name.lower():
+            name = name.title()
+        if name and name.lower() not in hubs and name not in out:
+            out.append(name)
+    return out
+
+
+def not_a_hub_text(places: list[str], hub_names: list[str]) -> str:
+    """D44: say plainly that the place is not a hub, and list the hubs."""
+    who = (
+        f"{_join(places)} {'is' if len(places) == 1 else 'are'} not one of Northline's hubs"
+        if places
+        else "The place you asked about is not one of Northline's hubs"
+    )
+    return (
+        f"{who}, so I have no data for {'it' if len(places) <= 1 else 'them'} and looked nothing up. "
+        f"Northline's {len(hub_names)} hubs are {_join(hub_names)}; I can answer for any of them."
+    )
+
+
+def refusal_text(reason: str, hub_names: list[str] | None = None, places: list[str] | None = None) -> str:
+    if reason == "not_a_hub":
+        return not_a_hub_text(places or [], hub_names or [])
     return REFUSALS[reason]
 
 
-def refused_answer_text(reason: str, results: list[dict[str, Any]], evidence: bool) -> str:
+def refused_answer_text(
+    reason: str, results: list[dict[str, Any]], evidence: bool, hub_names: list[str] | None = None,
+    places: list[str] | None = None,
+) -> str:
     """A refused answer (D36): the fixed refusal, then the results by fixed rules: the evidence
     the server attached, or the in-scope part of a mixed question. Never the model's text."""
+    text = refusal_text(reason, hub_names, places)
     if not results:
-        return refusal_text(reason)
+        return text
     intro = EVIDENCE_INTRO.get(reason) if evidence else "The part of your question I can answer:"
-    return f"{refusal_text(reason)}\n\n{intro}\n{answer_text(results)}"
+    return f"{text}\n\n{intro}\n{answer_text(results)}"
 
 
 def _value(fig: dict[str, Any]) -> str:

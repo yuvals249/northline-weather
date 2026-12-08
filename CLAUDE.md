@@ -94,7 +94,8 @@ cold about 30 minutes. There is no linter configured.
     by the server as evidence, and a refused answer's text is always the fixed refusal plus the
     template, never the model's (D36). Model text with verdict or forecast wording is replaced
     (scope check, D37), text quoting the system rules (leak check, D43), and any text when every
-    tool call was rejected (D38). A refusal by
+    tool call was rejected (D38). A place that is not a hub gets a fixed sentence and the hub
+    list (D44); a provider timeout is retried once per question (D45). A refusal by
     xAI's own content policy (HTTP 403 permission-denied) is a refusal, not an outage (D41).
     Conversations live in memory, are pinned to one snapshot (the API switches new conversations to a newly published one and
     tells pinned ones) and belong to the user who started them.
@@ -151,7 +152,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D43 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D45 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

@@ -272,7 +272,7 @@ previous answer's), `rank_changes` (follow-up rankings: `hub_id`, `hub_name`, `b
 null for not ranked, D32), `notices` (for example "Heat is not part of the winter ranking, so
 excluding it changes nothing." or the newer-snapshot sentence), `newer_snapshot_id` (FR-036),
 `refused` (bool) with `refusal_reason` (`off_topic` |
-`investment` | `forecast` | `manipulation`, from the `decline` tool, or `provider_refused` when the
+`investment` | `forecast` | `manipulation` | `not_a_hub`, from the `decline` tool, D44, or `provider_refused` when the
 model provider's own policy declined, D41), `evidence_attached` (bool:
 the server added recorded figures to an investment or forecast refusal, D36), `guard`
 (`numbers_checked`, `passed`, `replaced`, `failed_numbers`, `followup_check`: null on a first
@@ -285,7 +285,7 @@ question, else `passed` or `failed: ...`; `scope_check`: null for template text,
 `time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `narrative_source`,
 `tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
 evidence, D36), `guard`, `refused`,
-`provider_error` (if any), `provider`, `model`, `usage` (tokens), `snapshot_id`,
+`provider_error` (if any), `provider_retries` (timeouts retried, D45), `provider`, `model`, `usage` (tokens), `snapshot_id`,
 `config_version`, `latency_ms`. No other personal data.
 
 ## 4. Validation rules from requirements

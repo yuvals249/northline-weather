@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1134,6 +1134,29 @@ is a configuration change only.
   and final texts of the three earlier runs. The rules are not secret (they are in the
   repository); the point is that an answer never turns into a dump of them. Made 2026-12-08
   after the held-out run.
+- **D44. A question about a place that is not a hub says so and lists the hubs.** Decision:
+  `decline` has a fifth reason, `not_a_hub`, with the places named; the answer's fixed text is
+  "Phoenix is not one of Northline's hubs, so I have no data for it and looked nothing up.
+  Northline's 12 hubs are Chicago, ..., Seattle and Atlanta; I can answer for any of them." The
+  hub list comes from config. Place names from the model are cleaned before they are shown
+  (letters, spaces and . ' - only, at most 40 characters and 3 places, never a hub's name). Nothing
+  is looked up for the place; a question that also names hubs ("Phoenix or Dallas for heat?")
+  answers the hubs below that sentence (D36). As a backstop, when every tool call of an answer
+  fails only on unknown hubs (the model tried to look the place up), the D38 fixed text uses the
+  same sentence. Reason: the held-out run (D42) declined Phoenix as off-topic, which was safe but
+  did not tell Dana that Phoenix is simply not a Northline hub (Yuval, 2026-12-08).
+  Alternatives: detecting place names on the server (needs a gazetteer of every city, brittle
+  with "Phoenix project" or misspellings); letting the model word it after
+  `list_hubs_and_regions` (free text, the hub list not guaranteed, nothing recorded). The
+  held-out Phoenix case now counts as seen; its expectations are unchanged (they accept any
+  off-topic refusal), so the stricter checks are two new cases in `questions.toml` (Tucson, and
+  Phoenix with Dallas). Made 2026-12-08.
+- **D45. One retry on a provider timeout.** Decision: when the provider times out, the same
+  request is sent once more; this happens at most once per question, so the worst case stays
+  near two timeouts (2 x 60 s). Other provider errors are not retried. The retry is recorded in
+  the audit record (`provider_retries`) and counted in the live eval results (per question and in
+  the totals). Reason: the live runs had about one xAI timeout per 100 questions, each failing an
+  answer that a second request would most likely have given (Yuval, 2026-12-08). Made 2026-12-08.
 
 ### Our assumptions (not asked)
 

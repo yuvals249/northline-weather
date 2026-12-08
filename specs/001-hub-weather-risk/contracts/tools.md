@@ -25,7 +25,7 @@ station filled blank days and `not_applicable_because` with the configured reaso
 | `explain_ranking` | `hub_id`, `other_hub_id?`, ranking parameters (`group` default `winter`) | `Explanation` (D23) | `GET /v1/explain` |
 | `get_reported_damage` | `hub_ids` (1+), `measures?` (the measures in `[damage].measures`), `window?`, `year?` | `DamageResult` (D28): the label and one `DamageReport` per hub and measure (status, totals, event IDs, matched HURDAT2 storm or station day, "not reported" and "not included" counts); the model sees totals, counts and the five largest events | `GET /v1/damage` |
 | `get_changes` | `hub_id?` | `ChangeReport` (D39) between the snapshot before the conversation's and the conversation's, or the "no earlier snapshot" sentence | `GET /v1/changes` |
-| `decline` | `reason` (`off_topic` / `investment` / `forecast` / `manipulation`), `offer_evidence?` (hub IDs), `hazards?` (forecast: the hazards asked about) | fixed refusal text for the reason; the server sets `refused` and `refusal_reason` on the answer and, for investment and forecast with no other result, attaches evidence (D36) | none; the tool has no side effects (the server writes the refusal to the audit log, as for every question) |
+| `decline` | `reason` (`off_topic` / `investment` / `forecast` / `manipulation` / `not_a_hub`), `offer_evidence?` (hub IDs), `hazards?` (forecast: the hazards asked about), `places?` (not_a_hub: the places named, D44) | fixed refusal text for the reason; the server sets `refused` and `refusal_reason` on the answer and, for investment and forecast with no other result, attaches evidence (D36) | none; the tool has no side effects (the server writes the refusal to the audit log, as for every question) |
 
 ## Rules enforced by code, not by the prompt
 
@@ -52,6 +52,9 @@ station filled blank days and `not_applicable_because` with the configured reaso
   replaced by the template; `guard.scope_check` names the phrase.
 - Leak check (D43): a model narrative that names `previous_query` or repeats 12 consecutive words
   of the rules that no tool output contains is replaced by the template.
+- A place that is not a hub (D44): `decline` with `not_a_hub` gives a fixed sentence naming the
+  place and listing the hubs from config; nothing is looked up for it. A provider timeout is
+  retried once per question (D45).
 - If every tool call of an answer was rejected, the narrative is a fixed text naming the first
   error and its valid values, never the model's text (D38).
 - Tool results are the only source of figures. The UI renders them as tables; the narrative is

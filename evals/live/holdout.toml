@@ -5,6 +5,8 @@
 # - a failure that shows a real bug is fixed and recorded as a D number, both runs are kept, and
 #   from then on this set counts as seen (say so in the results); the expectations below are
 #   never edited to make a run pass.
+# Seen (D42): holdout-non-hub-phoenix led to D44 (2026-12-08); its rerun is
+# 2026-12-08-grok-4.7-holdout-2.md and it no longer counts as unseen. Its expectations are unchanged.
 # Same expectation keys as questions.toml, plus no_results (the answer has no result: nothing
 # was looked up for a place that is not a hub). Results: evals/results/<date>-<model>-holdout.md.
 
