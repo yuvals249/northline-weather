@@ -26,6 +26,9 @@ from northline.engine.measures import Figure, Location, figure, location
 from northline.engine.seasons import describe_window, periods_for
 from northline.snapshot import Snapshot
 
+# Ranking groups whose measures are built so far; the all-hazards and single-hazard groups are
+# opened with the other hazards (T040). The API, the CLI help and the LLM tools all use this.
+AVAILABLE_GROUPS: tuple[str, ...] = ("winter",)
 SCORE_DECIMALS = 4
 TIE_BREAK_MEASURE = "snow_days"
 NOT_APPLICABLE = "not_applicable"
