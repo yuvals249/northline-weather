@@ -1,0 +1,160 @@
+# Northline hubs (12, confirmed by Northline on 2026-12-08: the 11 from the brief plus Atlanta).
+#
+# Station: the city's main airport GHCN-Daily station (research.md R8); lat/lon are the
+# station's coordinates from NCEI ghcnd-stations.txt, and station_name must match NCEI exactly.
+# Event area (decision D16): the county containing the city center (county_fips, state + county
+# FIPS) for county records, and the NWS forecast zones in that county (zones, by name, as
+# written in NOAA Storm Events) for zone records. Zone names change over the years; the list
+# holds every name used in the window (verified at refresh, research.md R10).
+# hazards_not_applicable: hurricanes apply only to Miami and Houston (decision D7).
+
+[[hubs]]
+id = "chicago"
+name = "Chicago"
+state = "IL"
+lat = 41.9603
+lon = -87.9317
+station_id = "USW00094846"
+station_name = "CHICAGO OHARE INTL AP"
+county_fips = "17031"                  # Cook County
+zones = ["COOK", "NORTHERN COOK COUNTY", "CENTRAL COOK COUNTY", "SOUTHERN COOK COUNTY"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "minneapolis"
+name = "Minneapolis"
+state = "MN"
+lat = 44.8853
+lon = -93.2314
+station_id = "USW00014922"
+station_name = "MINNEAPOLIS-ST PAUL INTL AP"
+county_fips = "27053"                  # Hennepin County
+zones = ["HENNEPIN"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "kansas_city"
+name = "Kansas City"
+state = "MO"
+lat = 39.2975
+lon = -94.7308
+station_id = "USW00003947"
+station_name = "KANSAS CITY INTL AP"
+county_fips = "29095"                  # Jackson County
+zones = ["JACKSON"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "columbus"
+name = "Columbus"
+state = "OH"
+lat = 39.9906
+lon = -82.8769
+station_id = "USW00014821"
+station_name = "JOHN GLENN INTL AP"
+county_fips = "39049"                  # Franklin County
+zones = ["FRANKLIN"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "denver"
+name = "Denver"
+state = "CO"
+lat = 39.8467
+lon = -104.6561
+station_id = "USW00003017"
+station_name = "DENVER INTL AP"
+county_fips = "08031"                  # Denver County
+zones = ["N DOUGLAS COUNTY BELOW 6000 FEET / DENVER / W ADAMS & ARAPAHOE COUNTIES / E BROOMFIELD COUNTY"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "dallas"
+name = "Dallas"
+state = "TX"
+lat = 32.8975
+lon = -97.0219
+station_id = "USW00003927"
+station_name = "DAL-FTW WSCMO AP"
+county_fips = "48113"                  # Dallas County
+zones = ["DALLAS"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "houston"
+name = "Houston"
+state = "TX"
+lat = 29.9844
+lon = -95.3608
+station_id = "USW00012960"
+station_name = "HOUSTON INTERCONTINENTAL AP"
+county_fips = "48201"                  # Harris County
+zones = ["HARRIS", "INLAND HARRIS", "COASTAL HARRIS"]
+hazards_not_applicable = []
+
+[[hubs]]
+id = "miami"
+name = "Miami"
+state = "FL"
+lat = 25.7881
+lon = -80.3169
+station_id = "USW00012839"
+station_name = "MIAMI INTL AP"
+county_fips = "12086"                  # Miami-Dade County
+zones = ["MIAMI-DADE", "COASTAL MIAMI-DADE COUNTY", "FAR SOUTH MIAMI-DADE COUNTY", "INLAND MIAMI-DADE", "METROPOLITAN MIAMI-DADE"]
+hazards_not_applicable = []
+
+[[hubs]]
+id = "memphis"
+name = "Memphis"
+state = "TN"
+lat = 35.0564
+lon = -89.9864
+station_id = "USW00013893"
+station_name = "MEMPHIS INTL AP"
+county_fips = "47157"                  # Shelby County
+zones = ["SHELBY"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "los_angeles"
+name = "Los Angeles"
+state = "CA"
+lat = 33.9381
+lon = -118.3867
+station_id = "USW00023174"
+station_name = "LOS ANGELES INTL AP"
+county_fips = "06037"                  # Los Angeles County
+zones = ["LOS ANGELES COUNTY BEACHES", "LOS ANGELES COUNTY SAN GABRIEL VALLEY"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "seattle"
+name = "Seattle"
+state = "WA"
+lat = 47.4447
+lon = -122.3144
+station_id = "USW00024233"
+station_name = "SEATTLE TACOMA AP"
+county_fips = "53033"                  # King County
+zones = ["CITY OF SEATTLE", "SEATTLE AND VICINITY"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "atlanta"
+name = "Atlanta"
+state = "GA"
+lat = 33.6297
+lon = -84.4422
+station_id = "USW00013874"
+station_name = "ATLANTA HARTSFIELD-JACKSON INT"
+county_fips = "13121"                  # Fulton County
+zones = ["FULTON", "NORTH FULTON", "SOUTH FULTON"]
+hazards_not_applicable = ["hurricane"]
+
+# Northline's own Midwest list (confirmed 2026-12-08), not the Census states.
+[[regions]]
+id = "midwest"
+name = "Midwest"
+source = "Northline (Ofek), 2026-12-08"
+hubs = ["chicago", "minneapolis", "kansas_city", "columbus"]
