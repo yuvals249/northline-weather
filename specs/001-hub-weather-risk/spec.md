@@ -64,14 +64,15 @@ day; see the next session, which takes precedence where the two differ.
 ### Session 2026-12-08 (Northline's answers, from Ofek)
 
 - Q: What is the ranking basis? -> A: Frequency. A public loss source, if one exists, should be
-  shown separately (decision pending; no cost figures until then). Whether winter dominates is
+  shown separately (our decision D11: damage reported in NOAA Storm Events records, in a separate
+  labelled block, never in any score). Whether winter dominates is
   our choice (D1). Northline has no closure or delay records.
 - Q: Which winter thresholds does Northline use? -> A: None formally; our choice (D2 to D5).
 - Q: Which hubs, and which are Midwest? -> A: 12 hubs, the 11 named plus Atlanta; city level is
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10).
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -185,6 +186,11 @@ confirm "not applicable" is shown instead of zero.
 2. **Given** a hazard configured as not applicable to a hub, **When** that hub is included,
    **Then** the system shows "not applicable" for that hazard and excludes it from that hub's
    score.
+3. **Given** stored event records with damage fields, **When** an analyst asks what flooding has
+   cost Houston, **Then** the system shows the reported damage in a separate block with its
+   label (community-wide, not Northline's costs, not adjusted for inflation) and the event IDs
+   behind each amount, shows events without a damage figure as "not reported", and leaves every
+   ranking unchanged.
 
 ---
 
@@ -311,6 +317,12 @@ reports pass or fail per case.
   starts a new conversation.
 - A question is ambiguous about the time window ("last year", "recently"): the system states the
   interpretation it used and offers the alternatives.
+- An event's damage field is blank: the event is listed as "not reported" and is not counted as
+  $0; if every matched event is blank, the total is "not reported". A damage field reported as
+  zero is shown as $0 with its event ID.
+- A question asks about losses for a hazard that has no damage records (snow days, cold days,
+  heat days or hurricane hits from tracks): the system says no damage figures exist for that
+  measure instead of showing $0.
 
 ## Requirements *(mandatory)*
 
@@ -352,8 +364,13 @@ reports pass or fail per case.
 - **FR-010**: The system MUST explain any hub's position and any pairwise comparison measure by
   measure, using the same figures as the ranking, so that applying the stated rule to the shown
   figures reproduces the order.
-- **FR-011**: The system MUST NOT present cost or loss figures as Northline's costs; any
-  community loss estimate shown MUST be labelled as a loss to the surrounding community.
+- **FR-011**: Monetary figures MUST be limited to damage reported in NOAA Storm Events records
+  matched to a hub, shown only in a separate block labelled as damage reported for the hub's
+  county or zone, community-wide, not Northline's costs and not adjusted for inflation. The
+  system MUST NOT present any amount as Northline's cost.
+- **FR-011a**: Reported damage MUST NOT enter any score, ranking or explanation; every amount
+  MUST list the event IDs it was summed from; a blank damage field MUST be shown as "not
+  reported" and MUST NOT be counted or shown as $0.
 
 **Provenance**
 
@@ -453,7 +470,11 @@ reports pass or fail per case.
 - **Daily Observation**: one station's value for one measure on one date, or an explicit missing
   marker.
 - **Event Record**: a recorded hazard event (for example a flood or hurricane) with date, type,
-  location or area and source.
+  location or area and source, and for NOAA Storm Events records the reported property and crop
+  damage, each either an amount or "not reported".
+- **Reported Damage**: for a hub, event measure and period, the reported damage amounts with the
+  event IDs behind them and the count of events with no damage reported, always shown with its
+  label and never used in a score.
 - **Data Snapshot**: an immutable, versioned copy of all stored data with its "data as of" date,
   sources and coverage report.
 - **Coverage**: for a hub, measure and period, the share of days with valid data and whether it
@@ -506,8 +527,8 @@ time on 2026-12-08. Ofek answered for Northline the same day. Where he left a to
 choice is recorded under "Decisions left to us" below.
 
 - **Ranking basis**: rank by frequency (how often days and events cross thresholds). If a public
-  source for losses exists, Northline would like it shown separately; how to do that is pending
-  a decision, and until then no cost figures are shown (FR-011). Northline has no closure or
+  source for losses exists, Northline would like it shown separately; this is done with damage
+  reported in NOAA Storm Events records, in a separate labelled block (D11, FR-011). Northline has no closure or
   delay records, so only public weather data is used.
 - **Hubs**: 12 hubs: Chicago, Minneapolis, Kansas City, Columbus (Ohio), Denver, Dallas,
   Houston, Miami, Memphis, Los Angeles, Seattle and Atlanta, the 12th hub not named in the brief.
@@ -574,6 +595,19 @@ is a configuration change only.
   Dallas is not high in either list, the answer says that. Reason: Dallas gets little snow, so the
   question most likely refers to a list that includes heat and severe storms, and stating which
   list is explained avoids the "two different lists" confusion Northline described.
+- **D11. Losses = damage reported in NOAA Storm Events records, shown separately.** Decision: the
+  property and crop damage fields of the Storm Events records already matched to each hub (ice
+  storms, floods, severe storms) are shown only in a separate block labelled "Damage reported
+  for the hub's county or zone (NOAA Storm Events). Community-wide, not Northline's costs, not
+  adjusted for inflation." Every amount lists the event IDs it was summed from; a blank field is
+  "not reported", never $0; damage never enters any score, ranking or explanation. Reason:
+  Northline asked for public loss figures shown separately. NOAA event damage was chosen over
+  the FEMA National Risk Index because every amount traces to individual event records, like
+  every other figure in the tool, while the Risk Index is a modelled estimate of expected annual
+  loss for the whole county that cannot be traced to events. Limitations: the amounts are NWS
+  estimates made at the time, often left blank, cover the whole county or forecast zone rather
+  than the hub, are in nominal dollars, and exist only for event-based hazards; snow days, cold
+  days, heat days and hurricane hits (from HURDAT2 tracks) have no damage figures.
 
 ### Our assumptions (not asked)
 
@@ -602,7 +636,8 @@ answers them, and a different answer would not change what we build.
   weather warnings are out of scope.
 - **Planning portal**: a standalone demo built only on a documented programmatic interface the
   portal can use later; portal login and integration come later.
-- **Out of scope**: investment recommendations (no cost data exists to ground them), forecasting
+- **Out of scope**: investment recommendations (reported community damage is not Northline's cost,
+  so it cannot ground them), forecasting
   (Dana: "not now") and voice input. The tool presents evidence; the investment decision stays
   with Northline.
 - **Committee output**: the ranking is shown on screen and can be downloaded as a spreadsheet
@@ -638,9 +673,7 @@ answers them, and a different answer would not change what we build.
   missing season lowers coverage, not the figure.
 - **Event record lag**: NOAA Storm Events records for recent months may still be incomplete;
   periods ending within 6 months (configurable) of the snapshot date are flagged.
-- **No cost data**: damage and loss columns in NOAA event records are not stored, so the system
-  holds no cost figures at all and cannot present any as Northline's (FR-011).
-- **Data sources**: only free, public data. The FEMA National Risk Index, if used, describes losses
+- **Data sources**: only free, public data. The FEMA National Risk Index is not used (D11); it describes losses
   to the surrounding community, not to Northline. NOAA's billion-dollar disasters archive covers
   1980-2024 only and is not updated.
 - **Scale**: a handful of users (two analysts plus reviewers), 12 hubs, about 30 years of daily

@@ -109,14 +109,14 @@ for each main technology choice is written to be copied into the design document
   - **NOAA Storm Events** yearly "details" CSV files (bulk download), filtered at refresh to
     the configured counties and zones and to event types Ice Storm, Flood, Flash Flood, Coastal
     Flood, Storm Surge/Tide, Tornado, Hail and Thunderstorm Wind. Free-text narrative columns
-    and all damage and loss columns (property and crop damage) are dropped, so no cost figure
-    is ever stored (FR-011).
+    are dropped. `DAMAGE_PROPERTY` and `DAMAGE_CROPS` are kept as nullable US dollar amounts
+    for the separate reported-damage block (R21, FR-011).
   - **HURDAT2** Atlantic best-track file from NHC.
   - Exact URLs and file names are stored in `config/settings.toml` and recorded in the snapshot
     manifest. They are checked when the refresh task is implemented.
 - **Rationale**: all free and official; together they cover every hazard in the spec.
-- **Alternatives**: FEMA National Risk Index (community losses, not Northline's; optional context
-  only); NOAA billion-dollar disasters (retired after 2024, national scale); paid APIs (excluded).
+- **Alternatives**: FEMA National Risk Index (modelled community losses, not traceable to events;
+  not used, see R21); NOAA billion-dollar disasters (retired after 2024, national scale); paid APIs (excluded).
 
 ## R8. Hub stations (to confirm at refresh)
 
@@ -321,16 +321,42 @@ for each main technology choice is written to be copied into the design document
     no formal definitions.
   - Security: no change in design; the provider choice is confirmed acceptable.
   - Existing material: none; FR-037 tests stay built from the descriptions.
-  - Losses: pending (FR-011 unchanged until decided).
+  - Losses: damage reported in NOAA Storm Events, shown separately (R21, spec D11).
 - **Rationale**: every answer lands in configuration or documentation, as planned, so no code
   design changes.
 - **Alternatives**: keeping the Census states for the Midwest (same four hubs today, but a future
   hub in a Census Midwest state would silently join Northline's Midwest).
 
+## R21. Reported damage (losses shown separately)
+
+- **Decision (2026-12-08, Yuval)**: keep `DAMAGE_PROPERTY` and `DAMAGE_CROPS` from the Storm
+  Events records already matched to each hub, as two nullable columns in `events`. Parsing:
+  the source strings ("25.00K", "1.2M", "0.5B", "0") become US dollars; a blank or unparseable
+  field stays NULL, meaning "not reported", and unparseable values are counted in the refresh
+  report. A separate engine module (`engine/damage.py`) returns a `DamageReport` per hub, event
+  measure and period: reported totals, the event IDs and amounts behind them, and the count of
+  events with nothing reported. It is exposed by its own endpoint (`GET /v1/damage`) and tool
+  (`get_reported_damage`) and shown in its own UI panel, always with the label from config:
+  "Damage reported for the hub's county or zone (NOAA Storm Events). Community-wide, not
+  Northline's costs, not adjusted for inflation." The ranking and explanation code never reads
+  the damage columns.
+- **Rationale**: Northline asked for public losses shown separately. The data is already in the
+  files we download, so no new source is needed, and every amount traces to event IDs like the
+  counts do. Keeping it in a separate module, endpoint and tool makes "never in a score" true by
+  construction, and a test proves rankings are identical whatever the damage values are.
+- **Alternatives**: FEMA National Risk Index expected annual loss per county (covers every
+  hazard, but it is a modelled estimate that cannot be traced to events, values buildings, crops
+  and lives rather than freight operations, and adds a new source); no cost data at all (does not
+  do what Northline asked).
+- **Limitations (stated in the design doc)**: NWS estimates made at the time and often blank;
+  for the whole county or forecast zone, not the hub; nominal dollars, not adjusted for
+  inflation; only event-based hazards (ice storms, floods, severe storms), so snow, cold and heat
+  days and hurricane hits from HURDAT2 tracks have no damage figures.
+
 ## Open items carried forward
 
 - Confirm station IDs, Storm Events zone names and the HURDAT2 file name during the refresh task.
 - WMO-No. 1203 still unread; the completeness rule remains our stated assumption.
-- Northline answered on 2026-12-08 (R20); the way to show public loss figures separately is
-  still to be decided.
-- Default model: `grok-4.7`; re-check with the live eval on the real tools (R19, T051).
+- Northline answered on 2026-12-08 (R20); all answers are now reflected, including losses
+  (R21).
+- Default model: `grok-4.7`; re-check with the live eval on the real tools (R19, T053).

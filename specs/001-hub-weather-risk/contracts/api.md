@@ -36,6 +36,7 @@ use the LLM.
 | `GET /v1/hubs/{hub_id}/figures` | `measure` (repeatable), `window`, `year` | list of `Figure` |
 | `GET /v1/compare` | `hubs` (2 or more), `hazards` (repeatable), `window` | figures per hub and hazard, with `not_applicable` where configured |
 | `GET /v1/explain` | `hub`, optional `other`, plus the ranking parameters | `Explanation` |
+| `GET /v1/damage` | `hubs` (1 or more), `measures` (repeatable; event measures only), `window`, `year` | list of `DamageReport`, each with its label and event IDs; separate from rankings |
 | `GET /v1/changes` | optional `hub`, optional `from`, `to` snapshot IDs (default: previous and current) | `ChangeReport`, or `404` with a message if there is no earlier snapshot |
 
 Unknown hub or region: `404` with the list of configured hubs or regions.
@@ -54,4 +55,6 @@ so no API caller can trigger network access to NOAA.
 
 - Same parameters, snapshot and config give byte-identical JSON for structured endpoints.
 - No endpoint writes data except the audit log.
+- Rankings, ranking CSVs and explanations never contain damage amounts; reported damage is
+  returned only by `GET /v1/damage` (and the matching tool), always with its label.
 - `/v1/ask` results contain only figures produced by the structured engine.

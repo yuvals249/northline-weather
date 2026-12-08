@@ -87,6 +87,10 @@ snow_days = 1.0
 cold_days = 1.0
 ice_storms = 1.0
 
+[damage]                            # our decision D11; shown separately, never in a score
+measures = ["ice_storms", "floods", "severe_storms"]   # event measures that have damage fields
+label = "Damage reported for the hub's county or zone (NOAA Storm Events). Community-wide, not Northline's costs, not adjusted for inflation."
+
 [limits]
 max_question_chars = 500
 max_questions_per_user_per_day = 100
@@ -112,7 +116,7 @@ zero; thresholds have units; each measure has a `source`.
 |-------|---------|-------|
 | `stations` | `station_id` PK, `name`, `lat`, `lon`, `first_date`, `last_date` | From NCEI metadata |
 | `daily_obs` | `station_id`, `date`, `element` (`SNOW`/`TMIN`/`TMAX`), `value` (US units, NULL if missing or QC-failed), `raw_value`, `qflag`, `mflag` | PK (`station_id`, `date`, `element`). One row per calendar day in the window, including days with no report (value NULL), so coverage is a simple count |
-| `events` | `event_id` PK (Storm Events ID), `event_type`, `begin_date`, `end_date`, `state`, `cz_type` (C/Z), `cz_fips`, `cz_name`, `hub_id`, `source_file` | Matched by each record's own `cz_type` (C on county FIPS, Z on state and zone name). Narrative columns and all damage and loss columns are not stored (FR-011) |
+| `events` | `event_id` PK (Storm Events ID), `event_type`, `begin_date`, `end_date`, `state`, `cz_type` (C/Z), `cz_fips`, `cz_name`, `hub_id`, `source_file`, `damage_property_usd` (REAL, NULL = not reported), `damage_crops_usd` (REAL, NULL = not reported) | Matched by each record's own `cz_type` (C on county FIPS, Z on state and zone name). Narrative columns are not stored. Damage strings ("25.00K", "1.2M", "0.5B") are parsed to US dollars; blank or unparseable stays NULL, never 0 (FR-011a) |
 | `event_years` | `year`, `source_file`, `loaded` (bool), `rows_matched` | One row per year in the window; the basis of event coverage |
 | `hurricane_hits` | `storm_id`, `storm_name`, `year`, `hub_id`, `closest_nmi`, `max_wind_kt_within_radius`, `hit_time` | Derived at refresh from HURDAT2; PK (`storm_id`, `hub_id`) |
 | `coverage_report` | `hub_id`, `measure_id`, `season`, `valid_days`, `expected_days`, `share` | Written at refresh for the manifest and the change report |
@@ -137,7 +141,7 @@ never replaces a ready snapshot. Snapshots are never edited.
 
 ### Query
 
-`kind` (`rank` | `lookup` | `compare` | `explain` | `changes`), `hazard_group` (`winter` |
+`kind` (`rank` | `lookup` | `compare` | `explain` | `changes` | `damage`), `hazard_group` (`winter` |
 `all` | a hazard), `measures`, `exclude_hazards`, `hubs`, `region`, `window` (`history` |
 `last_winter` | `calendar_year` | `snow_season`), `year`, `weights`. Follow-ups produce a new
 Query and a `changed` list of fields.
@@ -152,6 +156,16 @@ Query and a `changed` list of fields.
 
 `hub_a`, `hub_b` (optional), per measure: both figures, scaled values, weights, contribution to
 the score difference; `ranking_query` it explains.
+
+### DamageReport
+
+`hub_id`, `measure_id`, `period`, `label` (the configured label, always present), `events_matched`,
+and for each of `property` and `crops`: `reported_total_usd` (sum of reported amounts, or null
+shown as "not reported" when no event has one), `events_reported`, `events_not_reported`,
+`events` (each `event_id`, `date`, `event_type`, `amount_usd` or null for "not reported");
+`source` (dataset, area, source files), `snapshot_id`, `data_as_of`, `config_version`. Only for
+the measures in `[damage].measures`; for any other measure the result says no damage figures
+exist. Never part of `RankingResult`, `Explanation` or any score.
 
 ### ChangeReport
 
@@ -185,4 +199,9 @@ the above), `query`, `changed`, `refused` (bool) with `refusal_reason` (`off_top
   within `event_lag_months` of the snapshot date carries `recent_period_incomplete` (FR-018).
 - An event record matches a hub by its own `cz_type`: `C` on `county_fips`, `Z` on state and zone
   name (R10).
-- No damage or loss value is ever stored or returned (FR-011).
+- Damage columns are read only by `engine/damage.py`; `RankingResult` and `Explanation` never
+  contain damage, and scores are identical whatever the damage values are (FR-011a).
+- A NULL damage field is "not reported": it is excluded from `reported_total_usd`, counted in
+  `events_not_reported`, and never shown as $0; a reported zero is shown as $0 (FR-011a).
+- Every `DamageReport` carries the configured `label` and the event IDs behind each amount
+  (FR-011).

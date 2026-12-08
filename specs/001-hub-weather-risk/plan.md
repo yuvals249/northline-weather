@@ -17,7 +17,8 @@ question into calls to read-only tools and writes a short narrative around the t
 Tool inputs are validated by our own models, and if the model fails or declines, a fixed template
 renders the results instead (no fallback model). A number check rejects any figure
 in the narrative that no tool returned. A FastAPI service exposes everything (with and without
-the LLM) so the planning portal can use it later. A single static HTML page is the demo UI. An
+the LLM) so the planning portal can use it later. Reported damage from NOAA event records is
+shown in a separate labelled block and never enters a score. A single static HTML page is the demo UI. An
 offline pytest suite (engine, determinism, provenance, guardrails, the three pilot regression
 tests) plus an optional live LLM eval show it still works after a change.
 
@@ -115,6 +116,7 @@ src/northline/
 │   ├── measures.py          # per hub, measure, season counts and coverage
 │   ├── ranking.py           # scaling, weights, tie-break, ranking result
 │   ├── explain.py           # why A above B, why hub X is where it is
+│   ├── damage.py            # reported damage block (only reader of damage columns)
 │   └── changes.py           # diff between two snapshots
 ├── assistant/
 │   ├── providers/
