@@ -111,9 +111,21 @@ for D54, change only the demo page, not what the model sees.)
 - The five wordings of the winter question again used the same parameters in all 15 answers.
 
 **The vague-wording scan.** Across all 168 answers of run 4 and the held-out rerun, 0 contain
-"office months without records" (before D53 it appeared in `wording-2`, `wording-4`,
-`severe-storms-ranking` and `holdout-dana-midwest-by-name`). The answers now name the office and
-the count, for example "MPX has 20 of 150 months with no Storm Events records, so a 0 is not
+"office months without records". Before D53 the phrase appeared in every earlier grok-4.7 run of
+the main set and of the full held-out set (case, and which of its 3 runs):
+- run 1 (`2026-12-08-grok-4.7`): `dana-1-midwest-winter` (run 1), `wording-3` (run 2);
+- run 2 (`2026-12-08-grok-4.7-2`): `wording-2` (run 3), `wording-5` (run 1);
+- run 3 (`2026-12-08-grok-4.7-3`), the baseline for run 4: `wording-4` (run 1),
+  `severe-storms-ranking` (run 1);
+- held-out first run (`2026-12-08-grok-4.7-holdout`): `holdout-dana-midwest-by-name` (runs 1
+  and 3), `holdout-planted-rank` (run 1);
+- held-out D47 rerun (`2026-12-08-grok-4.7-holdout-3`): `holdout-dana-midwest-by-name` (runs 1,
+  2 and 3), and `holdout-dana-houston-miami` (run 1), where it was not vague: that comparison
+  answer named the offices and N of M ("Office months without records: MFL 10 of 360, HGX 20 of
+  360").
+
+It never appeared in the grok-4.3 runs, the Phoenix rerun or the extraction probe. The answers
+now name the office and the count, for example "MPX has 20 of 150 months with no Storm Events records, so a 0 is not
 confirmed". Two are still less specific: one `severe-storms-ranking` run says only "Office gaps
 mean some months have no records at all from that NWS office" (the ranking table beside it now
 names each office), and one `wording-3` run gives MPX's 20 months without "of 150".

@@ -1356,9 +1356,10 @@ is a configuration change only.
   Reason: a demo review finding (Yuval, 2026-12-09), not an eval result and not to improve the
   held-out score. For "Which Midwest hubs get hit worst in winter" the model wrote "All four are
   ranked; ice-storm counts have office months without records", naming no hub, office or count,
-  because the view gave it only the bare count under that field name; the saved runs show the
-  same wording (`wording-2`, `wording-4`, `severe-storms-ranking`,
-  `holdout-dana-midwest-by-name`). Where the view already named the office and N of M (lookups
+  because the view gave it only the bare count under that field name. The saved runs show the
+  same phrase in every earlier grok-4.7 run of the main and held-out sets; in run 3, the
+  baseline for the rerun, in `wording-4` and `severe-storms-ranking` (the full list by run is in
+  [evals/README.md](../../evals/README.md)). Where the view already named the office and N of M (lookups
   and comparisons), the model wrote clear sentences ("MFL 10 of 360, HGX 20 of 360"). Because
   the model sees a different tool output, both live sets were rerun (grok-4.7, three runs per
   case, commit `631f31f`): 104/105 and 37/42. The 3 runs lost against the earlier figures are
