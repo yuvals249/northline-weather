@@ -267,13 +267,17 @@ def damage_report(
         else:
             status = "ok"
     source["source_files"] = sorted({e.source_file for e in events})
+    period = _common(cfg, snapshot, hub, measure, periods)["period"]
+    # amounts are totals over the window, not averages: drop the figure's "averaged per ..." wording
+    base = period.description.removesuffix(", averaged per winter").removesuffix(", averaged per year")
+    period = period.model_copy(update={"description": f"{base}, totals"})
     reasons = Counter(r for _, r in excluded)
     return DamageReport(
         hub_id=hub.id,
         hub_name=hub.name,
         measure_id=measure.id,
         measure_label=measure.label,
-        period=_common(cfg, snapshot, hub, measure, periods)["period"],
+        period=period,
         label=dmg.label,
         note=dmg.notes.get(measure.id),
         status=status,

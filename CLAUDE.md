@@ -107,7 +107,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 
 ## Tests
 
-- `tests/fixtures/build_fixture.py` builds a synthetic 7-hub snapshot with hand-derived values in
+- `tests/fixtures/build_fixture.py` builds a synthetic 8-hub snapshot with hand-derived values in
   `EXPECTED`; `tests/fixtures/config/` is its config. Assert against `EXPECTED`, not against
   engine output.
 - `tests/conftest.py` blocks every non-local network connection (autouse) and provides the

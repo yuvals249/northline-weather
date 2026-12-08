@@ -461,6 +461,12 @@ def _usd(value: float | None) -> float | str:
     return NOT_REPORTED if value is None else value
 
 
+def _money(value: float | None) -> str:
+    from northline.assistant.template import money
+
+    return money(value)
+
+
 def damage_view(d: DamageResult) -> dict[str, Any]:
     """What the model may quote: totals, counts and the largest events; the full list stays in
     the result. Amounts are under keys ending in _usd, the only source of dollar figures for the
@@ -482,6 +488,7 @@ def damage_view(d: DamageResult) -> dict[str, Any]:
             for part in ("property", "crops"):
                 t = getattr(r, part)
                 out[part] = {
+                    "reported_total": _money(t.reported_total_usd),  # write it like this
                     "reported_total_usd": _usd(t.reported_total_usd),
                     "events_reported": t.events_reported,
                     "events_not_reported": t.events_not_reported,
@@ -492,6 +499,8 @@ def damage_view(d: DamageResult) -> dict[str, Any]:
                     "event_id": e.event_id,
                     "date": e.date,
                     "type": e.event_type,
+                    "property": _money(e.property_usd),
+                    "crops": _money(e.crops_usd),
                     "property_usd": _usd(e.property_usd),
                     "crops_usd": _usd(e.crops_usd),
                     **({"storm": f"{e.storm_name} ({e.storm_id})", "hit_date": e.hit_date} if e.storm_id else {}),
@@ -505,7 +514,7 @@ def damage_view(d: DamageResult) -> dict[str, Any]:
         if r.storms is not None:
             out["storms"] = [
                 {"storm": f"{s.name} ({s.storm_id})", "hit_date": s.hit_date, "events_matched": s.events_matched,
-                 "property_usd": _usd(s.property_usd)}
+                 "property": _money(s.property_usd), "property_usd": _usd(s.property_usd)}
                 for s in r.storms
             ]
         nr = r.records_not_included
@@ -514,6 +523,7 @@ def damage_view(d: DamageResult) -> dict[str, Any]:
         reports.append(out)
     return {
         "label": d.label,
+        "amounts": "totals over the window in nominal dollars; quote them as written in reported_total",
         "reports": reports,
         "never_in_a_score": True,
         "snapshot_id": d.snapshot_id,
