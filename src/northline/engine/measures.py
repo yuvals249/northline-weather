@@ -1,0 +1,300 @@
+"""Per hub, measure and season counts with coverage, from the snapshot (FR-006, FR-017-FR-020).
+
+Station measures count days whose valid value crosses the threshold; a NULL is never counted.
+Event measures count event days: distinct begin dates with at least one matching record (D14),
+listing every record ID. A season counts toward the average only if it meets the completeness
+rule; a hub's figure is insufficient data if too few seasons count. Nothing here estimates or
+fills a gap.
+"""
+
+from __future__ import annotations
+
+import calendar
+import operator
+from collections import defaultdict
+from datetime import date, timedelta
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import BaseModel
+
+from northline.config import Config, Hub, Measure
+from northline.engine.seasons import Season, periods_for
+from northline.snapshot import Snapshot
+
+Status = Literal["ok", "insufficient_data", "not_applicable", "no_events_recorded"]
+_OPS = {">=": operator.ge, "<=": operator.le}
+EVENT_COVERAGE_NOTE = "A missing event report cannot be detected; years with no record show as no events recorded."
+
+
+class Period(BaseModel):
+    start: str
+    end: str
+    label: str
+
+
+class SeasonValue(BaseModel):
+    season: str
+    value: int | None  # days or event days in that season; None when the season does not count
+    counted: bool
+    valid_days: int | None = None
+    expected_days: int | None = None
+    loaded: bool | None = None
+
+
+class Coverage(BaseModel):
+    share: float
+    seasons_used: int
+    seasons_total: int
+    valid_days: int | None = None
+    expected_days: int | None = None
+    years_loaded: int | None = None
+    years_expected: int | None = None
+    note: str | None = None
+
+
+class Source(BaseModel):
+    dataset: str
+    station_id: str | None = None
+    station_name: str | None = None
+    element: str | None = None
+    area: str | None = None
+    event_types: list[str] | None = None
+    record_ids: list[int] | None = None
+    url: str | None = None
+
+
+class Definition(BaseModel):
+    label: str
+    unit: str
+    threshold: float | None = None
+    threshold_unit: str | None = None
+    op: str | None = None
+    source: str
+
+
+class Figure(BaseModel):
+    hub_id: str
+    measure_id: str
+    value: float | None
+    status: Status
+    flags: list[str]
+    unit: str
+    period: Period
+    coverage: Coverage | None
+    source: Source
+    definition: Definition
+    seasons: list[SeasonValue]
+    snapshot_id: str
+    data_as_of: str
+    config_version: str
+
+
+# ------------------------------------------------------------------ snapshot reads (cached)
+
+
+@lru_cache(maxsize=256)
+def _station_series(snapshot: Snapshot, station_id: str, element: str) -> dict[date, float | None]:
+    rows = snapshot.conn.execute(
+        "SELECT date, value FROM daily_obs WHERE station_id = ? AND element = ? ORDER BY date",
+        (station_id, element),
+    ).fetchall()
+    return {date.fromisoformat(d): v for d, v in rows}
+
+
+@lru_cache(maxsize=256)
+def _hub_events(snapshot: Snapshot, hub_id: str, event_types: tuple[str, ...]) -> tuple[tuple[int, date], ...]:
+    marks = ",".join("?" for _ in event_types)
+    rows = snapshot.conn.execute(
+        f"SELECT event_id, begin_date FROM events WHERE hub_id = ? AND event_type IN ({marks})"
+        " ORDER BY begin_date, event_id",
+        (hub_id, *event_types),
+    ).fetchall()
+    return tuple((int(eid), date.fromisoformat(b)) for eid, b in rows)
+
+
+@lru_cache(maxsize=16)
+def _loaded_years(snapshot: Snapshot) -> frozenset[int]:
+    rows = snapshot.conn.execute("SELECT year FROM event_years WHERE loaded = 1").fetchall()
+    return frozenset(int(r[0]) for r in rows)
+
+
+def snapshot_date(snapshot: Snapshot) -> date:
+    created = snapshot.manifest.get("created_utc") or snapshot.manifest["data_as_of"]
+    return date.fromisoformat(created[:10])
+
+
+def _months_before(d: date, months: int) -> date:
+    y, m = divmod(d.year * 12 + (d.month - 1) - months, 12)
+    m += 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+
+
+# ------------------------------------------------------------------------------- figures
+
+
+def _common(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods: list[Season]) -> dict:
+    return {
+        "hub_id": hub.id,
+        "measure_id": measure.id,
+        "unit": measure.unit,
+        "period": Period(
+            start=periods[0].start.isoformat(),
+            end=periods[-1].end.isoformat(),
+            label=periods[0].label if len(periods) == 1 else f"{periods[0].label} to {periods[-1].label}",
+        ),
+        "definition": Definition(
+            label=measure.label,
+            unit=measure.unit,
+            threshold=measure.threshold,
+            threshold_unit=measure.threshold_unit,
+            op=measure.op,
+            source=measure.source,
+        ),
+        "snapshot_id": snapshot.snapshot_id,
+        "data_as_of": snapshot.data_as_of,
+        "config_version": cfg.version,
+    }
+
+
+def _status_and_value(cfg: Config, counted_values: list[int], total: int) -> tuple[Status, float | None]:
+    if total == 0 or len(counted_values) / total < cfg.settings.completeness.min_season_share:
+        return "insufficient_data", None
+    return "ok", sum(counted_values) / len(counted_values)
+
+
+def station_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods: list[Season]) -> Figure:
+    series = _station_series(snapshot, hub.active_station_id, measure.element)
+    test = _OPS[measure.op]
+    min_share = cfg.settings.completeness.min_day_share_per_season
+    seasons: list[SeasonValue] = []
+    counted_values: list[int] = []
+    valid_total = expected_total = 0
+    for s in periods:
+        valid = hits = 0
+        for day in _days(s):
+            v = series.get(day)
+            if v is not None:
+                valid += 1
+                if test(v, measure.threshold):
+                    hits += 1
+        expected = s.expected_days
+        valid_total += valid
+        expected_total += expected
+        counted = expected > 0 and valid / expected >= min_share
+        if counted:
+            counted_values.append(hits)
+        seasons.append(
+            SeasonValue(season=s.label, value=hits if counted else None, counted=counted, valid_days=valid, expected_days=expected)
+        )
+    status, value = _status_and_value(cfg, counted_values, len(periods))
+    station_meta = snapshot.manifest.get("sources", {}).get("ghcn_daily", {}).get("stations", {}).get(hub.active_station_id, {})
+    return Figure(
+        **_common(cfg, snapshot, hub, measure, periods),
+        value=value,
+        status=status,
+        flags=[],
+        coverage=Coverage(
+            share=round(valid_total / expected_total, 4) if expected_total else 0.0,
+            seasons_used=len(counted_values),
+            seasons_total=len(periods),
+            valid_days=valid_total,
+            expected_days=expected_total,
+        ),
+        source=Source(
+            dataset="NOAA GHCN-Daily",
+            station_id=hub.active_station_id,
+            station_name=hub.active_station_name,
+            element=measure.element,
+            url=station_meta.get("url"),
+        ),
+        seasons=seasons,
+    )
+
+
+def _days(s: Season):
+    d = s.start
+    while d <= s.end:
+        yield d
+        d += timedelta(1)
+
+
+def event_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods: list[Season]) -> Figure:
+    events = _hub_events(snapshot, hub.id, tuple(measure.event_types))
+    loaded = _loaded_years(snapshot)
+    seasons: list[SeasonValue] = []
+    counted_values: list[int] = []
+    record_ids: list[int] = []
+    years_expected = sorted({y for s in periods for y in s.years})
+    for s in periods:
+        is_loaded = all(y in loaded for y in s.years)
+        in_season = [(eid, d) for eid, d in events if s.contains(d)]
+        days = len({d for _, d in in_season})
+        if is_loaded:
+            counted_values.append(days)
+            record_ids.extend(eid for eid, _ in in_season)
+        seasons.append(SeasonValue(season=s.label, value=days if is_loaded else None, counted=is_loaded, loaded=is_loaded))
+    status, value = _status_and_value(cfg, counted_values, len(periods))
+    if status == "ok" and sum(counted_values) == 0:
+        status = "no_events_recorded"
+    flags = []
+    lag = cfg.settings.completeness.event_lag_months
+    if periods[-1].end > _months_before(snapshot_date(snapshot), lag):
+        flags.append("recent_period_incomplete")
+    years_loaded = sum(1 for y in years_expected if y in loaded)
+    area = f"county {hub.county_fips}" + (f" and zones {', '.join(hub.zones)}" if hub.zones else "")
+    return Figure(
+        **_common(cfg, snapshot, hub, measure, periods),
+        value=value,
+        status=status,
+        flags=flags,
+        coverage=Coverage(
+            share=round(years_loaded / len(years_expected), 4) if years_expected else 0.0,
+            seasons_used=len(counted_values),
+            seasons_total=len(periods),
+            years_loaded=years_loaded,
+            years_expected=len(years_expected),
+            note=EVENT_COVERAGE_NOTE,
+        ),
+        source=Source(
+            dataset="NOAA Storm Events",
+            area=area,
+            event_types=list(measure.event_types),
+            record_ids=sorted(record_ids),
+        ),
+        seasons=seasons,
+    )
+
+
+def not_applicable_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods: list[Season]) -> Figure:
+    return Figure(
+        **_common(cfg, snapshot, hub, measure, periods),
+        value=None,
+        status="not_applicable",
+        flags=[],
+        coverage=None,
+        source=Source(dataset="configuration", area="hazards_not_applicable in config/hubs.toml"),
+        seasons=[],
+    )
+
+
+def figure(cfg: Config, snapshot: Snapshot, hub_id: str, measure_id: str, window: str = "history", year: int | None = None) -> Figure:
+    """The figure for one hub and measure over a window."""
+    hub = cfg.hub(hub_id)
+    measure = cfg.measure(measure_id)
+    periods = periods_for(cfg, measure, window, year)
+    if measure.hazard in hub.hazards_not_applicable:
+        return not_applicable_figure(cfg, snapshot, hub, measure, periods)
+    if measure.kind == "station":
+        return station_figure(cfg, snapshot, hub, measure, periods)
+    if measure.kind == "events":
+        return event_figure(cfg, snapshot, hub, measure, periods)
+    raise NotImplementedError(f"measure kind {measure.kind!r} is added with the other hazards (T040)")
+
+
+def figures_by_hub(cfg: Config, snapshot: Snapshot, measure_ids: list[str], window: str = "history", year: int | None = None) -> dict[str, dict[str, Figure]]:
+    out: dict[str, dict[str, Figure]] = defaultdict(dict)
+    for hub in cfg.hubs:
+        for mid in measure_ids:
+            out[hub.id][mid] = figure(cfg, snapshot, hub.id, mid, window, year)
+    return dict(out)

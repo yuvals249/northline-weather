@@ -98,7 +98,7 @@ def new_snapshot_id(now: datetime | None = None) -> str:
     return now.strftime("%Y%m%dT%H%M%SZ")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)  # hashed by identity, so engine caches can key on it
 class Snapshot:
     snapshot_id: str
     path: Path
