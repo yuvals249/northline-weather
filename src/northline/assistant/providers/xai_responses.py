@@ -1,0 +1,91 @@
+"""xAI Grok through the Responses API, called with the OpenAI Python SDK (research.md R6).
+
+`store = false`: xAI keeps no conversation state; the server sends the full history each turn,
+including the model's own output items (with encrypted reasoning) unchanged. The API key is read
+from the environment variable named in `[llm].api_key_env` and is never logged.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Any
+
+from northline.assistant.providers.base import ProviderError, ProviderTurn, ToolCall, Usage
+from northline.config import LLM
+
+
+class XAIResponsesProvider:
+    name = "xai"
+
+    def __init__(self, settings: LLM):
+        self.settings = settings
+        self.model = settings.model
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            key = os.environ.get(self.settings.api_key_env)
+            if not key:
+                raise ProviderError("not_configured", f"environment variable {self.settings.api_key_env} is not set")
+            import openai
+
+            self._client = openai.OpenAI(
+                api_key=key, base_url=self.settings.base_url, timeout=self.settings.timeout_seconds, max_retries=1
+            )
+        return self._client
+
+    def respond(self, instructions, history, tools, tool_choice) -> ProviderTurn:
+        import openai
+
+        client = self._get_client()
+        try:
+            resp = client.responses.create(
+                model=self.model,
+                instructions=instructions,
+                input=history,
+                tools=tools,
+                tool_choice=tool_choice,
+                parallel_tool_calls=True,
+                reasoning={"effort": self.settings.reasoning_effort},
+                include=["reasoning.encrypted_content"],
+                store=False,
+            )
+        except openai.APITimeoutError as exc:
+            raise ProviderError("timeout", type(exc).__name__) from exc
+        except openai.APIStatusError as exc:
+            raise ProviderError("error", f"HTTP {exc.status_code}") from exc
+        except openai.OpenAIError as exc:
+            raise ProviderError("error", type(exc).__name__) from exc
+        return parse_response(resp)
+
+
+def parse_response(resp: Any) -> ProviderTurn:
+    """Turn a Responses API result into a ProviderTurn (separate for testing without network)."""
+    calls: list[ToolCall] = []
+    texts: list[str] = []
+    items: list[dict[str, Any]] = []
+    for item in resp.output:
+        items.append(item.model_dump(exclude_none=True))
+        if item.type == "function_call":
+            try:
+                args: dict[str, Any] | str = json.loads(item.arguments or "{}")
+            except json.JSONDecodeError:
+                args = item.arguments  # validated (and rejected) by the tool layer
+            calls.append(ToolCall(item.call_id, item.name, args))
+        elif item.type == "message":
+            for part in item.content:
+                if part.type == "output_text":
+                    texts.append(part.text)
+                elif part.type == "refusal":
+                    raise ProviderError("refusal", "the model refused to answer")
+    usage = Usage()
+    if getattr(resp, "usage", None) is not None:
+        details = getattr(resp.usage, "output_tokens_details", None)
+        usage = Usage(
+            input_tokens=resp.usage.input_tokens or 0,
+            output_tokens=resp.usage.output_tokens or 0,
+            reasoning_tokens=(getattr(details, "reasoning_tokens", 0) or 0) if details else 0,
+        )
+    text = "\n".join(t for t in texts if t).strip() or None
+    return ProviderTurn(text, calls, items, usage)
