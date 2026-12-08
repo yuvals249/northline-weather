@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -811,6 +811,13 @@ is a configuration change only.
   config hash `cc5cc63ea099` let a planted "99" through, because the digits inside it were read
   as numbers. Rounding is allowed in one direction only (the model may round a figure, never
   invent precision). Made 2026-12-08 while implementing T028.
+- **D22. Measure names in the UI.** Decision: the ranking table's column headers are the
+  measure ID written as words ("cold_days" becomes "Cold days"), with the full label from config
+  shown on hover and in the parameters list. The CSV is unchanged: it has one row per hub and
+  measure, and its `measure_label` column already carries the full label. Reason: a separate
+  short-label field in config would change `config.version`, and the committed snapshot must
+  carry the current config version, so a display-only change would force a 33 MB snapshot
+  rebuild. Made 2026-12-08 after the Phase 4 review.
 
 ### Our assumptions (not asked)
 

@@ -32,6 +32,13 @@
     return esc(text);
   }
 
+  // Short column name from the measure ID ("cold_days" -> "Cold days"); the full label from
+  // config is shown on hover and in the parameters list (decision D22).
+  function measureName(id) {
+    var words = String(id).replace(/_/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
   function locationHtml(loc) {
     var html =
       '<div class="where">Station ' + esc(loc.station_id) + " " + esc(loc.station_name) +
@@ -54,6 +61,10 @@
   function renderRanking(r) {
     var p = r.parameters_used;
     var measures = r.query.measures;
+    var labels = {};
+    p.measures.forEach(function (m) {
+      labels[m.id] = m.label;
+    });
     var windows = Object.keys(p.time_windows).map(function (k) {
       var w = p.time_windows[k];
       return esc(w.label) + " (" + (k === "winter" ? "winters" : "calendar years") + ")";
@@ -75,7 +86,7 @@
 
     html += '<table class="rank-table"><thead><tr><th>#</th><th>Hub</th><th>Score</th>';
     measures.forEach(function (m) {
-      html += "<th>" + esc(m) + "</th>";
+      html += '<th title="' + esc(labels[m] || m) + '">' + esc(measureName(m)) + "</th>";
     });
     html += "<th>Notes</th></tr></thead><tbody>";
     r.rows.forEach(function (row) {
@@ -95,7 +106,7 @@
       r.not_ranked.forEach(function (nr) {
         html += '<li data-hub="' + esc(nr.hub_id) + '"><strong>' + esc(nr.hub_name) + "</strong>: not ranked - " +
           esc(nr.reason) + ". Figures: " + nr.figures.map(function (f) {
-            return esc(f.measure_id) + " " + figureCell(f);
+            return esc(measureName(f.measure_id)) + " " + figureCell(f);
           }).join("; ") + locationHtml(nr.location) + "</li>";
       });
       html += "</ul></div>";
@@ -103,7 +114,7 @@
 
     html += '<div class="sources"><h3>Sources</h3><ul>';
     p.measures.forEach(function (m) {
-      html += "<li>" + esc(m.id) + ": " + esc(m.source) + "</li>";
+      html += "<li>" + esc(measureName(m.id)) + ": " + esc(m.source) + "</li>";
     });
     html += "</ul><p>* no events recorded in the window; a missing event report cannot be detected. " +
       "(n/m) = seasons meeting the completeness rule / seasons in the window.</p>";
@@ -132,7 +143,7 @@
     return html;
   }
 
-  var api = { esc: esc, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderAnswer: renderAnswer };
+  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

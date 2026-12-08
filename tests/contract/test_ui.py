@@ -69,6 +69,11 @@ def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_cli
     # parameters used, sources, data as of, CSV download for the same query
     assert "Parameters used" in html and "Sources" in html and f"Data as of {data['data_as_of']}" in html
     assert 'data-csv="/v1/rankings/winter.csv"' in html
+    # D22: column headers are readable names, with the full config label on hover
+    labels = {m["id"]: m["label"] for m in data["parameters_used"]["measures"]}
+    headers = re.findall(r'<th title="([^"]*)">([^<]*)</th>', html)
+    assert headers == [(labels[m], m.replace("_", " ").capitalize()) for m in data["query"]["measures"]]
+    assert "<th>cold_days</th>" not in html
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
