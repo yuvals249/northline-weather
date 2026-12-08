@@ -17,7 +17,7 @@ answer that is the same every time, with every number traced to public NOAA data
 
 The design document, [docs/design.md](docs/design.md), explains what was built and why, the
 key assumptions and decisions, the architecture and the known limitations. Every decision
-(D1-D46) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
+(D1-D47) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
 ## Setup
@@ -145,10 +145,10 @@ answer shows the configuration version (a hash of both files).
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
-- [docs/decisions.md](docs/decisions.md): every decision (D1-D46), one line each.
+- [docs/decisions.md](docs/decisions.md): every decision (D1-D47), one line each.
 - [evals/README.md](evals/README.md): the evaluation in detail.
 - [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
-  Northline's answers and the full text of decisions D1-D46.
+  Northline's answers and the full text of decisions D1-D47.
 - [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
   plan.
 - [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research

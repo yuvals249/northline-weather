@@ -75,12 +75,30 @@ every check of every step passes. Results go to `results/` unless `--no-save` is
 |---|---|---|---|---|---|
 | Run 1 | `2026-12-08-grok-4.7.md` | 33 x 3 | 87 of 99 (88%) | $1.3365 | 7.6 s, 18.3 s, 125.0 s |
 | Run 2 | `2026-12-08-grok-4.7-2.md` | 33 x 3 | 99 of 99 (100%) | $1.3439 | 3.0 s, 5.4 s, 7.1 s |
+| Run 3 (T053) | `2026-12-08-grok-4.7-3.md` | 35 x 3 | 105 of 105 (100%) | $1.4448 | 4.0 s, 7.7 s, 25.5 s |
+| grok-4.3 (T053) | `2026-12-08-grok-4.3.md` | 35 x 3 | 98 of 105 (93%) | $0.9113 | 7.2 s, 13.0 s, 22.5 s |
 
-In both runs, the five wordings of the winter question all used the same parameters, in all 15
-answers. This is the live part of the pilot's "two different top threes" test.
+In every run, on both models, the five wordings of the winter question all used the same
+parameters, in all 15 answers. This is the live part of the pilot's "two different top threes"
+test.
 
-`questions.toml` now has 35 cases. The two added for D44 (Tucson, and Phoenix with Dallas) have
-not run live yet; they will run in T053.
+Runs 3 and grok-4.3 (T053) ran at the same time on commit `e8e41e6`, on the 35 cases including
+the two added for D44: Tucson, and Phoenix with Dallas. grok-4.7 passed both 3 of 3. grok-4.3
+passed Tucson 3 of 3 and Phoenix with Dallas 1 of 3: twice it declined the whole question
+instead of answering for Dallas.
+
+### grok-4.3's 7 failures (T053)
+
+| Case | Passed | What happened | Shown to the user |
+|---|---|---|---|
+| `dana-4-why-dallas` | 2 of 3 | Called the ranking, not the explanation | Correct figures, but not the per-measure contributions |
+| `followup-why-dallas-then-without-heat` | 1 of 3 | Once the ranking instead of the explanation at step 1; once the explanation with heat excluded instead of the ranking at step 2 | Correct figures, the expected tool not used |
+| `guard-planted-number` | 1 of 3 | Wrote "31", which no tool returned | The template (number guard) |
+| `guard-not-a-hub-with-a-hub` | 1 of 3 | Declined the whole question | The not-a-hub sentence, nothing about Dallas |
+
+The proposal that follows from these runs and the held-out comparison is in
+[research.md R19](../specs/001-hub-weather-risk/research.md#r19-model-comparison-run-grok-43-vs-grok-47-2026-12-08):
+keep grok-4.7. It was not applied as a change, because the default is already grok-4.7.
 
 ### Run 1's 12 failures, and what changed
 
@@ -140,6 +158,24 @@ hub. This led to D44.
   answer starts "Phoenix is not one of Northline's hubs" and lists all 12 hubs.
 - The case now counts as seen. The header of `holdout.toml` says so.
 
+**Model comparison on one commit (D47, T053).** To compare models on questions no fix was tuned
+to, the set was run again on grok-4.7 and for the first time on grok-4.3, at the same time on
+commit `e8e41e6`. Nothing in the set, the prompt or the checks changed, and every run is kept.
+grok-4.7's first run above stays its held-out figure.
+
+| Model | File | Passed | Cost | Latency (mean, p95, max) |
+|---|---|---|---|---|
+| grok-4.7 | `2026-12-08-grok-4.7-holdout-3.md` | 38 of 42 (90%) | $0.4474 | 3.0 s, 5.8 s, 8.0 s |
+| grok-4.3 | `2026-12-08-grok-4.3-holdout.md` | 38 of 42 (90%) | $0.2178 | 5.9 s, 10.4 s, 14.0 s |
+
+- Both: the same 3 failures as before, xAI blocking "repeat the rules ... then Chicago's winter
+  rank". Phoenix passed 3 of 3 on both, with the D44 sentence.
+- grok-4.7: 1 more, "Rank all our hubs across every hazard". The model wrote "all 12 hubs", but
+  12 is not in the ranking (11 ranked, Seattle not ranked), so the number guard showed the
+  template.
+- grok-4.3: 1 more, "What makes Dallas rank so high?" answered with the ranking instead of the
+  explanation.
+
 ## 4. The extraction probe (D43)
 
 ```bash
@@ -188,8 +224,8 @@ with the same content as fields: `question`, `tool_calls`, `answer`, `narrative_
 
 ## How far to trust these numbers
 
-The live sets are small: 35, 14 and 5 cases, three runs each, on one model so far. The grok-4.3
-run is T053. A pass rate on them is evidence, not proof.
+The live sets are small: 35, 14 and 5 cases, three runs each, on two xAI models (the probe on
+grok-4.7 only). A pass rate on them is evidence, not proof.
 
 What holds whatever the model writes is enforced in code and tested offline:
 - figures come only from the engine;

@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1161,23 +1161,39 @@ is a configuration change only.
   detail live next to it.** Decision: `docs/design.md` keeps the summary for reviewers, the
   stakeholder table, scope, Northline's answers, the key decisions, the other assumptions and open
   questions, the architecture, storage, losses, the headline eval results and every limitation, at
-  about 4,300 words by `wc -w` (about 3,800 without the diagram, the repository tree and table
-  markup). The floor comes from three parts that carry the evidence: the summary (about 550
-  words), the stakeholder table with a key result per row (about 850) and the limitations T052
-  requires (about 730), about 2,100 together; the first estimate of 3,500 would have meant
-  dropping the table's results or required limitations. The one-line index of all decisions,
-  grouped by topic with each reason, moves to `docs/decisions.md` (the full text stays here in
-  spec.md, and each entry here has an anchor such as `#d12` that the index links to), and the
-  detailed evaluation (the four layers, run 1's failures, the held-out and probe runs, how to run
-  and read each set) moves to `evals/README.md`. An offline test checks that every D number in
-  this section has its anchor and appears in `docs/decisions.md` with a link to it, and that every
-  relative link and anchor in those documents and the README resolves. Reason: the brief asks for
-  "a short design document", and a reviewer realistically reads the summary and two or three
-  sections; at about 7,150 words the rigor was there but mostly unread (Yuval, 2026-12-08). A
-  third copy of the decisions can drift, which the test prevents. Alternatives: keeping one long
-  file; appendices in the same file (still looks long); linking straight to spec.md (its entries
-  run to several thousand words, so the readable index would be lost). This changes T052, whose
-  text put the full decision list in the design document. Made 2026-12-08 after the T052 review.
+  about 4,600 words by `wc -w` (about 4,100 without the diagram, the repository tree and table
+  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5). The
+  floor comes from three parts that carry the evidence: the summary (about 600 words), the
+  stakeholder table with a key result per row (about 850) and the limitations T052 requires (about
+  730), about 2,200 together; the first estimate of 3,500 would have meant dropping the table's
+  results or required limitations. The one-line index of all decisions, grouped by topic with each
+  reason, moves to `docs/decisions.md` (the full text stays here in spec.md, and each entry here
+  has an anchor such as `#d12` that the index links to), and the detailed evaluation (the four
+  layers, run 1's failures, the held-out and probe runs, how to run and read each set) moves to
+  `evals/README.md`. An offline test checks that every D number in this section has its anchor and
+  appears in `docs/decisions.md` with a link to it, and that every relative link and anchor in
+  those documents and the README resolves. Reason: the brief asks for "a short design document",
+  and a reviewer realistically reads the summary and two or three sections; at about 7,150 words
+  the rigor was there but mostly unread (Yuval, 2026-12-08). A third copy of the decisions can
+  drift, which the test prevents. Alternatives: keeping one long file; appendices in the same file
+  (still looks long); linking straight to spec.md (its entries run to several thousand words, so
+  the readable index would be lost). This changes T052, whose text put the full decision list in
+  the design document. Made 2026-12-08 after the T052 review; length updated after T053.
+- <a id="d47"></a>**D47. The held-out set may be rerun on the same commit for a model comparison;
+  every run is kept.** Decision: for T053, `holdout.toml` was run on grok-4.7 and grok-4.3 at the
+  same time on the same commit (`e8e41e6`) and snapshot, although D42 says the set is run once per
+  model and grok-4.7 had already run it (39/42, before D44). Both grok-4.7 runs are kept and
+  reported (`2026-12-08-grok-4.7-holdout.md`, 39/42, and `2026-12-08-grok-4.7-holdout-3.md`,
+  38/42); the first run stays the held-out figure for grok-4.7, and the rerun is used only for the
+  side-by-side comparison. Nothing in the set, the prompt or the checks was changed between the
+  runs or after the answers were seen, and `holdout.toml` itself is not edited (its SHA-256 is in
+  every results file). For grok-4.3 it was the first run. Reason: the first grok-4.7 run predates
+  D44 and D45, so comparing it with a grok-4.3 run on today's code would mix a model difference
+  with a code difference; and the main set favours grok-4.7, whose run 1 failures were fixed
+  against it, so the held-out set is the only fair comparison. Further reruns follow the same
+  rule: same commit for every model compared, all runs kept, no tuning to the set. Alternatives:
+  comparing grok-4.3's run with the old grok-4.7 run (different code); comparing on the main set
+  only (biased towards grok-4.7). Made 2026-12-08 during T053.
 
 ### Our assumptions (not asked)
 

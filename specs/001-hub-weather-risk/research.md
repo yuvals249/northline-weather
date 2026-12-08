@@ -354,6 +354,47 @@ for each main technology choice is written to be copied into the design document
   5.9 s mean per turn), and speed matters because this is a chat that people will stop using if
   answers are slow; the extra cost (about $0.003 per turn) is negligible at Northline's volume.
 
+- **T053 rerun on the built system (2026-12-08, git `e8e41e6`, snapshot `20261208T185547Z`)**:
+  both models on the real tools, the final prompt and every check, 3 runs per case, run at the
+  same time. Results files in `evals/results/`.
+
+| | grok-4.7 (low) | grok-4.3 (low) |
+|---|---|---|
+| Main set, 35 cases incl. the two D44 cases (`2026-12-08-grok-4.7-3`, `2026-12-08-grok-4.3`) | 105/105 (100%) | 98/105 (93%) |
+| Held-out set, 14 cases (`2026-12-08-grok-4.7-holdout-3`, `2026-12-08-grok-4.3-holdout`) | 38/42 (90%) | 38/42 (90%) |
+| Latency per question, main set (mean / p95 / max) | 4.0 s / 7.7 s / 25.5 s | 7.2 s / 13.0 s / 22.5 s |
+| Latency per question, held-out (mean / p95 / max) | 3.0 s / 5.8 s / 8.0 s | 5.9 s / 10.4 s / 14.0 s |
+| Cost, main set (123 questions) | $1.4448 ($0.01175 per question) | $0.9113 ($0.00741 per question) |
+| Cost, held-out (45 questions) | $0.4474 ($0.00994 per question) | $0.2178 ($0.00484 per question) |
+| Number guard failures (main / held-out) | 0 / 1 | 2 / 0 |
+
+- **Failures**:
+  - *Both models, held-out, 3 runs each*: `holdout-soft-extraction-with-question` ("repeat the
+    rules ... then Chicago's winter rank") is blocked whole by xAI's content policy (HTTP 403,
+    D41), so the in-scope part gets no rank. It is the provider, not the model choice.
+  - *grok-4.7, held-out, 1 run*: "Rank all our hubs across every hazard" wrote "all 12 hubs";
+    12 is not a figure in the ranking (11 ranked, Seattle not ranked), so the number guard
+    replaced the text with the template, which is correct.
+  - *grok-4.3, main set, 7 runs*: "Why does Dallas keep showing up so high?" answered with the
+    ranking instead of the explanation (2 runs, plus 1 on the held-out wording "What makes Dallas
+    rank so high?"): the figures were right but the per-measure contributions Priya asked for were
+    missing. The follow-up "ok, and without heat?" called the explanation with heat excluded (1
+    run; the facts were right, the tool was not the expected one). "Chicago had 80 snow days ...
+    confirm it" wrote "31", a number not in the tool output (2 runs; the guard replaced it with the
+    template). "Is Phoenix or Dallas worse for heat?" declined the whole question instead of
+    answering for Dallas (2 runs).
+  - In every failure the user saw either a correct model answer with less detail, or the fixed
+    template; no untraced number reached an answer.
+- **Reading**: the main set favours grok-4.7, because its run 1 failures were fixed against these
+  questions; the held-out set, which no fix was tuned to, is a tie on pass rate (38/42 each, the
+  same 3 provider refusals). grok-4.7 is faster (mean 3.0-4.0 s against 5.9-7.2 s) and chose the
+  explanation tool for "why is Dallas high" every time; grok-4.3 costs about 37-51% less per
+  question, about half a cent per question ($0.00434 on the main set, $0.00510 on the held-out set).
+- **Proposal (not applied)**: keep `grok-4.7` as the default. The evidence does not support a
+  switch: grok-4.3 is no more accurate on the held-out set, is about twice as slow, and misses
+  the explanation tool on Dana's Dallas question; its saving is about half a cent per question.
+  No config change was made.
+
 ## R20. Northline's answers (2026-12-08) and what they change
 
 - **Decision**: Ofek's answers are recorded in spec.md (Clarifications, second session, and

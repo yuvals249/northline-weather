@@ -18,7 +18,7 @@ defend.
 - **Interfaces:** an HTTP API for the planning portal, a thin demo page on it, and a command
   line that ranks without the model.
 
-**The decisions that matter most** (all 46 are in [decisions.md](decisions.md)):
+**The decisions that matter most** (all 47 are in [decisions.md](decisions.md)):
 1. **The model never supplies a number** (D21, D25). Text with a number that no lookup returned
    is replaced. This addresses the pilot's untraceable figure and its two top threes.
 2. **Winter is the headline list** (D1), with equal weights (D5), because "Winter is what kills
@@ -38,11 +38,14 @@ defend.
 - **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
   to 7th without it.
 - **Offline tests:** 495 pass, with the network blocked.
-- **Live, grok-4.7:**
+- **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
+  - run 3, with the two D44 cases: 105 of 105;
   - held-out: 39 of 42 (93%);
   - extraction probe: 14 of 15 (93%).
+- **Live, grok-4.3:** 98 of 105 on the main set. On the held-out set, run on the same commit,
+  both models pass 38 of 42 (D47); grok-4.7 is about twice as fast, so it stays the default.
 
   No live answer showed a number that no lookup returned.
 
@@ -53,7 +56,7 @@ defend.
   cannot tell which; Houston's July 2024 (Beryl) is certainly lost. They are flagged, never
   corrected.
 - The thresholds and the completeness rule are our own choices.
-- The live sets are small, and only one model has run live so far.
+- The live sets are small (35, 14 and 5 cases), and only two models, both from xAI, have run.
 
 **Details.**
 - All decisions, one line each: [decisions.md](decisions.md).
@@ -136,8 +139,8 @@ the same day:
 | Existing material | Nothing to share | The pilot's failures are regression tests built from the brief |
 | Anything open | Choose a direction and document it | The decisions below |
 
-**Our decisions.** We made 46 decisions (D1-D46) where Northline left the choice to us or the
-build raised a question. The six that matter most are in the summary; all 46, with reasons, are
+**Our decisions.** We made 47 decisions (D1-D47) where Northline left the choice to us or the
+build raised a question. The six that matter most are in the summary; all 47, with reasons, are
 in [decisions.md](decisions.md).
 
 **Other assumptions:**
@@ -223,7 +226,24 @@ result is indicative.
 
 Grok-4.7 won on accuracy and speed, and the extra cost is negligible at Northline's volume.
 Grok-4.3's failures became permanent checks whatever the model: a forced re-ask when no tool
-runs, and the follow-up check (D32). A live comparison on the real tools is T053.
+runs, and the follow-up check (D32).
+
+**Comparison on the built system** (T053, R19): the real tools, prompt and checks, three runs
+per case, both models on the same commit.
+
+| | grok-4.7 (low) | grok-4.3 (low) |
+|---|---|---|
+| Main set (35 cases) | 105 of 105 (100%) | 98 of 105 (93%) |
+| Held-out set (14 cases, D47) | 38 of 42 (90%) | 38 of 42 (90%) |
+| Mean latency, main / held-out | 4.0 s / 3.0 s | 7.2 s / 5.9 s |
+| Cost per question, main / held-out | $0.01175 / $0.00994 | $0.00741 / $0.00484 |
+
+The main set favours grok-4.7, whose earlier failures were fixed against it. On the held-out
+set the two tie, and all 3 failures common to both are xAI blocking one mixed request. grok-4.3
+answered "why is Dallas high" with the ranking instead of the explanation in 3 runs, and declined
+"Phoenix or Dallas" whole in 2. No untraced number reached an answer from either model. We
+propose keeping grok-4.7: it is about twice as fast, and grok-4.3 saves about half a cent per
+question. No configuration was changed.
 
 **Data use:**
 - **What is sent:** only the question, the conversation and the tool results. The weather data
@@ -271,7 +291,7 @@ tests/                  unit/ (340), eval/ (109), contract/ (20), integration/ (
                         fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
 specs/001-hub-weather-risk/   spec, plan, research, data model, contracts, quickstart, tasks
-docs/                   design.md (this document), decisions.md (D1-D46)
+docs/                   design.md (this document), decisions.md (D1-D47)
 ```
 
 ## 8. Reported losses
@@ -302,7 +322,8 @@ records carry property and crop damage estimates, so those are shown, under thes
 
 ## 9. How we know it still works
 
-There are four layers (the live eval has two runs, so it takes two rows), all detailed in
+There are four layers (the live eval and the held-out set have several runs, one row each), all
+detailed in
 [evals/README.md](../evals/README.md):
 
 | Layer | What it shows | Result |
@@ -310,7 +331,9 @@ There are four layers (the live eval has two runs, so it takes two rows), all de
 | Offline suite, every change, about 8 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 495 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
+| Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |
 | Held-out set (D42), frozen before its first run | Whether the fixes generalise | 39 of 42 (93%) |
+| Held-out rerun on one commit (D47, T053) | grok-4.7 against grok-4.3 on unseen questions | 38 of 42 (90%) each |
 | Extraction probe (D43) | Whether our own leak check holds | 14 of 15 (93%) |
 
 **What the failures taught.**
@@ -326,8 +349,9 @@ There are four layers (the live eval has two runs, so it takes two rows), all de
 - **Held-out set:** its failures were one mixed request that xAI blocked whole. Its Phoenix case
   led to D44.
 - **Extraction probe:** its one failure was a timeout, which led to D45.
+- **Model comparison (T053):** see [section 5](#5-language-model).
 
-The live sets are small and cover one model, so they are evidence, not proof. What holds
+The live sets are small and cover two xAI models, so they are evidence, not proof. What holds
 whatever the model writes is enforced in code and tested offline.
 
 ## 10. Limitations

@@ -1,4 +1,4 @@
-# Decisions D1-D46
+# Decisions D1-D47
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -143,3 +143,6 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D46](../specs/001-hub-weather-risk/spec.md#d46). The design document stays short.** This index and the evaluation detail
   ([evals/README.md](../evals/README.md)) live next to it. Why: the brief asks for "a short
   design document", and reviewers read the summary and a few sections.
+- **[D47](../specs/001-hub-weather-risk/spec.md#d47). The held-out set may be rerun on the same
+  commit to compare models; every run is kept.** Why: the first grok-4.7 run predates D44 and D45,
+  and the main set favours grok-4.7.

@@ -44,7 +44,7 @@ uv run northline rank winter --region midwest   # committee list without the LLM
 | CSV (FR-034) | click "Download CSV" | file with figures, sources, snapshot, config version |
 | Config only (SC-008) | add a 13th hub in a copy of `config/hubs.toml`, rerun the suite's config test | passes without code changes |
 | Live LLM eval (optional) | `uv run --env-file .env northline eval --live` (add `--model grok-4.3` to compare) | report per question: tool parameters, follow-ups, refusals, number guard, latency, cost |
-| Provider failure | run with an invalid key | answers still return, built by the template (`narrative_source: "template"`) |
+| Provider failure | run with an invalid key | the question box answers, from the template (`narrative_source: "template"`), that the assistant is unavailable and names the structured endpoints; `GET /v1/rankings/...` and the CSV keep working |
 
 ## Refresh the data (operator only, needs internet)
 
