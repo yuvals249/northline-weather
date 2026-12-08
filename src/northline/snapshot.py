@@ -12,7 +12,7 @@ import os
 import shutil
 import sqlite3
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -119,7 +119,14 @@ class SnapshotBuilder:
 
     def __init__(self, root: str | Path, snapshot_id: str | None = None):
         self.root = Path(root)
-        self.snapshot_id = snapshot_id or new_snapshot_id()
+        if snapshot_id is None:
+            # IDs sort by time; if two builds start in the same second, move to the next free one
+            now = datetime.now(UTC)
+            snapshot_id = new_snapshot_id(now)
+            while (self.root / snapshot_id).exists():
+                now += timedelta(seconds=1)
+                snapshot_id = new_snapshot_id(now)
+        self.snapshot_id = snapshot_id
         self.final_dir = self.root / self.snapshot_id
         self.tmp_dir = self.root / f"{BUILDING_PREFIX}{self.snapshot_id}"
         self.conn: sqlite3.Connection | None = None

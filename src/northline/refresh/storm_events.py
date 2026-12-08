@@ -77,6 +77,7 @@ class EventsFileResult:
     matched: Counter = field(default_factory=Counter)  # (hub_id, event_type, year) -> records
     unparseable_damage: int = 0
     records_read: int = 0
+    last_begin_date: str | None = None  # latest begin date of any record in the file
 
 
 def match_hubs(record: dict, areas: list[HubArea]) -> list[str]:
@@ -102,6 +103,12 @@ def filter_details(csv_text: str, source_file: str, hubs: list[Hub], event_types
     result = EventsFileResult()
     for rec in csv.DictReader(io.StringIO(csv_text)):
         result.records_read += 1
+        try:
+            any_begin = _ymd(rec["BEGIN_YEARMONTH"], rec["BEGIN_DAY"])
+            if result.last_begin_date is None or any_begin > result.last_begin_date:
+                result.last_begin_date = any_begin
+        except (KeyError, ValueError):
+            pass
         etype = (rec.get("EVENT_TYPE") or "").strip()
         if etype not in event_types:
             continue
