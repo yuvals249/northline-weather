@@ -170,7 +170,8 @@ never replaces a ready snapshot. Snapshots are never edited.
 spec D24), `coverage` (station measures: `valid_days`, `expected_days`, `missing_days`,
 `share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
 `years_expected`, `share`, `office_gaps` (D31: `wfo`, `months` with no records at all from the
-hub's office, `months_in_window`), plus the note that missing reports cannot be detected and,
+hub's office, `months_in_window`, `usual_records`: the office's median count for each such
+month's calendar month, context only, D35), plus the note that missing reports cannot be detected and,
 when there are such months, that a 0 there is not confirmed), `source` (`dataset`,
 `station_id` or area, `record_ids` for events, `storms` for hurricanes: `storm_id`, `name`,
 `hit_date` of each HURDAT2 hit, with the hit `rule`; `backup_station` for station measures with

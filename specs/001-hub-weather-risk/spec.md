@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31. Follow-ups: D32.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -982,6 +982,49 @@ is a configuration change only.
   hubs whose position changed and to say when heat was not part of the query; FR-036 asks follow-ups
   to keep their snapshot and say so, which needs the server to notice a newer one without a
   restart. Made 2026-12-08 while implementing T044.
+- **D33. The ranking CSV carries the data-coverage notes as extra columns.** Decision: seven
+  columns are appended after the existing ones: `not_applicable_reason` (D29),
+  `backup_station` and `backup_days_filled` (D29), `nws_office`,
+  `office_months_without_records`, `office_months_in_window` and `office_gap_months` (D31, each
+  month with the office's usual count for it, D35). They sit on the row of the figure they
+  describe and are empty where they do not apply (station measures have no office columns).
+  Reason: Priya and Rob are the likely users of the export, and they filter and pivot it; a
+  caveat that is not on the row is lost after the first filter. Alternatives considered: a notes
+  section below the table (breaks every CSV reader and pivot table, since the file stops being
+  one table) and a sidecar notes file or zip (two files to keep together, and the "Download CSV"
+  link would hand over only one). Cost: the file is wider (36 columns) and the gap list is long
+  for Seattle and Los Angeles over 30 years; appending at the end keeps existing column positions,
+  so a reader built on the old layout still works. Made 2026-12-08 at Yuval's request before
+  Phase 9.
+- **D34. Only a result can be an answer's main query.** Decision: the main query (D30) is chosen
+  only among calls that return a ranking, explanation, figures, comparison or damage result.
+  `list_hubs_and_regions`, `decline` and a call rejected for bad input never are, wherever they
+  come in the answer. An answer with no result (a meta question, a refusal, an error) has
+  `query: null` and `changed: []` and leaves the conversation's previous main query in place,
+  so "which hubs are in the Midwest?" between a ranking and "without heat" does not break the
+  follow-up. When a refusal and a result come in the same answer, the result is the main query
+  and the answer is still refused (T046 refines the text of mixed answers). Reason: this was
+  already how the code worked, through the list of result kinds; recorded so a change to the
+  loop cannot silently make a meta or refusal answer the base of a follow-up. Checked by
+  `tests/eval/test_main_query.py`. Made 2026-12-08 at Yuval's request before Phase 9.
+- **D35. Months with no office records stay flagged only, with the usual count as context.**
+  Decision: D31 is kept as is: a month with no records at all from the hub's office is flagged,
+  never dropped, filled or counted as missing, and counts and scores do not change. Each flagged
+  month now also shows the office's usual count for that calendar month (the median over every
+  loaded year, the flagged one included), for example "2024-07, usually 17" for Houston and
+  "2003-07, usually 0" for Seattle; the API (`usual_records`), the model's view, the template,
+  the UI and the CSV show it as context, never as a verdict. Reason: no rule we could check
+  separates a lost month from a quiet one. The usual count separates the extremes: the three
+  known lost months usually have 17 (HGX July), 30.5 (FWD October) and 8 (MFL January) records,
+  while 77 of Seattle's 110 flagged months usually have 0 or 1. But many months fall between
+  (usually 2 to 9: 25 of Seattle's, 46 of Los Angeles's 84, 14 of Chicago's 30), we have only
+  three confirmed lost months and no confirmed quiet ones to set a threshold with, and older
+  years have more zeros (Minneapolis's Decembers in 1997-2002), so the usual count itself is
+  lowered by lost months. Other sources are not independent: the SPC storm report files for
+  past years are compiled from the same NWS Storm Data, and neighbouring offices' records do not
+  show what happened in another office's area. A classification would look more certain than the
+  data allows; the count lets Rob and Priya judge. Made 2026-12-08 at Yuval's request before
+  Phase 9.
 
 ### Our assumptions (not asked)
 
