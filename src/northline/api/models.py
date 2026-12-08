@@ -18,7 +18,10 @@ class HubInfo(BaseModel):
     state: str
     station_id: str
     station_name: str
-    county_fips: str
+    station_county: str
+    station_county_fips: str
+    county_fips: str  # event county (D16)
+    county_name: str
     zones: list[str]
     hazards_not_applicable: list[str]
     regions: list[str]

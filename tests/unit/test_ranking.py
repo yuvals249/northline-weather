@@ -6,6 +6,11 @@ from northline.engine.ranking import UnknownRegion, rank
 from tests.fixtures.build_fixture import EXPECTED
 
 
+def _with_hub(config, hub_id, **changes):
+    hubs = tuple(h.model_copy(update=changes) if h.id == hub_id else h for h in config.hubs_file.hubs)
+    return config.model_copy(update={"hubs_file": config.hubs_file.model_copy(update={"hubs": hubs})})
+
+
 def test_winter_order_and_scores(config, snapshot):
     r = rank(config, snapshot, "winter")
     assert [row.hub_id for row in r.rows] == EXPECTED["winter_order"]
@@ -25,17 +30,59 @@ def test_scaling_divides_by_highest_hub(config, snapshot):
 
 def test_zero_maximum_scales_to_zero(config, snapshot):
     r = rank(config, snapshot, "winter", region="midwest")
-    # delta has no ice storm days; its scaled ice value is 0, not missing
+    # delta has no ice storm days recorded; its scaled ice value is 0
     assert {row.hub_id: row for row in r.rows}["delta"].scaled["ice_storms"] == 0.0
 
 
-def test_weights_renormalised_and_shown(config, snapshot):
+def test_same_weights_for_every_ranked_hub(config, snapshot):
     r = rank(config, snapshot, "winter")
     assert r.weights_used == pytest.approx({"snow_days": 1 / 3, "cold_days": 1 / 3, "ice_storms": 1 / 3}, abs=1e-4)
-    echo = {row.hub_id: row for row in r.rows}["echo"]
-    assert "snow_days" not in echo.weights_used
-    assert echo.weights_used == {"cold_days": 0.5, "ice_storms": 0.5}
-    assert "weights_renormalised" in echo.flags and "insufficient_data:snow_days" in echo.flags
+    assert all(row.weights_used == r.weights_used for row in r.rows)
+    assert not any("renormalised" in flag for row in r.rows for flag in row.flags)
+
+
+def test_d18_hub_missing_a_measure_is_not_ranked_with_reason(config, snapshot):
+    r = rank(config, snapshot, "winter")
+    assert [nr.hub_id for nr in r.not_ranked] == EXPECTED["winter_not_ranked"]
+    echo = r.not_ranked[0]
+    assert echo.reason == "insufficient snowfall data: 0 of 5 winters pass the completeness rule (4 needed)"
+    (missing,) = echo.missing
+    assert (missing.measure_id, missing.seasons_passing, missing.seasons_needed) == ("snow_days", 0, 4)
+    assert missing.passing_seasons == []
+    figs = {f.measure_id: f for f in echo.figures}  # the figures it does have
+    assert figs["snow_days"].value is None and figs["snow_days"].status == "insufficient_data"
+    assert figs["cold_days"].value == 0.0 and figs["ice_storms"].status == "no_events_recorded"
+
+
+def test_d18_without_snow_ranks_every_hub(config, snapshot):
+    r = rank(config, snapshot, "winter", exclude_hazards=["snow"])
+    assert r.query.measures == ["cold_days", "ice_storms"]
+    assert r.not_ranked == []
+    assert [row.hub_id for row in r.rows] == EXPECTED["winter_without_snow_order"]
+    for row in r.rows:
+        assert row.score == pytest.approx(EXPECTED["winter_without_snow_scores"][row.hub_id], abs=1e-4)
+
+
+def test_d18_without_heat_keeps_the_snowfall_requirement(config, snapshot):
+    # hurricanes are excluded too until hurricane hits are computed (T040)
+    r = rank(config, snapshot, "all", exclude_hazards=["heat", "hurricane"])
+    assert "heat_days" not in r.query.measures and "snow_days" in r.query.measures
+    assert [nr.hub_id for nr in r.not_ranked] == ["echo"]
+    assert r.not_ranked[0].reason.startswith("insufficient snowfall data")
+    assert len(r.rows) == 6
+
+
+def test_d19_not_applicable_counts_as_zero_and_keeps_its_weight(config, snapshot):
+    cfg = _with_hub(config, "alpha", hazards_not_applicable=("hurricane", "ice"))
+    r = rank(cfg, snapshot, "winter")
+    alpha = {row.hub_id: row for row in r.rows}["alpha"]
+    assert alpha.scaled["ice_storms"] == "not_applicable"
+    assert alpha.weights_used == r.weights_used  # weight kept, not renormalised
+    # (snow 10/10 + cold 4/8 + not applicable 0) / 3; renormalising would give 0.75
+    assert alpha.score == pytest.approx(0.5, abs=1e-4)
+    fig = next(f for f in alpha.figures if f.measure_id == "ice_storms")
+    assert fig.status == "not_applicable" and fig.value is None
+    assert '"ice_storms":"not_applicable"' in alpha.model_dump_json()  # shown as not applicable, never 0
 
 
 def test_ties_broken_by_snow_then_marked(config, snapshot):

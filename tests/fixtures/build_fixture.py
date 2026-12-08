@@ -131,11 +131,16 @@ EXPECTED = {
     "ice_storm_days_avg": {"alpha": 0.5, "bravo": 0.25, "charlie": 0.25, "foxtrot": 0.25},
     "ice_storm_record_ids": {"alpha": [1001, 1002, 1003]},
     "no_ice_events": ["delta", "echo", "golf"],
-    "winter_scores": {
-        "alpha": 0.8333, "charlie": 0.7, "bravo": 0.7, "foxtrot": 0.18, "delta": 0.0667,
-        "golf": 0.0, "echo": 0.0,
+    "winter_scores": {"alpha": 0.8333, "charlie": 0.7, "bravo": 0.7, "foxtrot": 0.18, "delta": 0.0667, "golf": 0.0},
+    # D18: echo has no snowfall data, so it is not ranked in any view that weights snow days
+    "winter_order": ["alpha", "charlie", "bravo", "foxtrot", "delta", "golf"],
+    "winter_not_ranked": ["echo"],
+    # "without snow": cold and ice at 1/2 each; cold max 8 (bravo), ice max 0.5 (alpha)
+    "winter_without_snow_scores": {
+        "alpha": 0.75, "bravo": 0.75, "charlie": 0.65, "foxtrot": 0.25, "delta": 0.0, "golf": 0.0, "echo": 0.0,
     },
-    "winter_order": ["alpha", "charlie", "bravo", "foxtrot", "delta", "golf", "echo"],
+    # ties on 0.75 and 0.0 go to the higher snow-day average; echo has none, so it is last
+    "winter_without_snow_order": ["alpha", "bravo", "charlie", "foxtrot", "delta", "golf", "echo"],
     "midwest_order": ["alpha", "charlie", "bravo", "delta"],
     "heat_days_avg": {"foxtrot": 20.0, "golf": 5.0, "alpha": 0.0},
 }

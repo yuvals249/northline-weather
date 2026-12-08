@@ -6,10 +6,13 @@ T1 = {"Authorization": "Bearer token-one"}
 T2 = {"Authorization": "Bearer token-two"}
 
 RANKING_FIELDS = {
-    "query", "parameters_used", "rows", "weights_used", "method", "excluded_hubs",
+    "query", "parameters_used", "rows", "weights_used", "method", "not_ranked",
     "snapshot_id", "data_as_of", "config_version",
 }
-ROW_FIELDS = {"rank", "hub_id", "hub_name", "score", "scaled", "weights_used", "figures", "flags", "tied_with"}
+ROW_FIELDS = {
+    "rank", "hub_id", "hub_name", "score", "scaled", "weights_used", "location", "figures", "flags", "tied_with",
+}
+LOCATION_FIELDS = {"station_id", "station_name", "station_county", "event_county"}
 
 
 def test_winter_ranking_fields(api_client):
@@ -25,6 +28,31 @@ def test_winter_ranking_fields(api_client):
             assert f["snapshot_id"] == body["snapshot_id"]
             assert f["data_as_of"] == "2026-11-30"
             assert f["config_version"] == body["config_version"]
+
+
+def test_d16_station_and_county_in_every_answer(api_client):
+    body = api_client.get("/v1/rankings/winter", headers=T1).json()
+    entries = body["rows"] + body["not_ranked"]
+    assert {e["hub_id"] for e in entries} == {"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf"}
+    for e in entries:
+        assert all(e["location"][k] for k in LOCATION_FIELDS)
+        for f in e["figures"]:
+            assert f["location"] == e["location"]
+    alpha = next(e for e in entries if e["hub_id"] == "alpha")
+    assert alpha["location"]["station_county"] == "Alpha West County, IL"
+    assert alpha["location"]["event_county"] == "Alpha County, IL"
+    assert "D16" in alpha["location"]["note"]
+    bravo = next(e for e in entries if e["hub_id"] == "bravo")
+    assert bravo["location"]["note"] is None
+
+
+def test_d18_not_ranked_hub_is_listed_with_reason(api_client):
+    body = api_client.get("/v1/rankings/winter", headers=T1).json()
+    assert [r["hub_id"] for r in body["not_ranked"]] == EXPECTED["winter_not_ranked"]
+    assert "insufficient snowfall data" in body["not_ranked"][0]["reason"]
+    without_snow = api_client.get("/v1/rankings/winter", params={"exclude": "snow"}, headers=T1).json()
+    assert without_snow["not_ranked"] == []
+    assert [r["hub_id"] for r in without_snow["rows"]] == EXPECTED["winter_without_snow_order"]
 
 
 def test_midwest_region(api_client):
@@ -67,6 +95,8 @@ def test_healthz_and_meta(api_client, config):
     assert h.status_code == 200 and h.json()["config_version"] == config.version
     meta = api_client.get("/v1/meta", headers=T1).json()
     assert len(meta["hubs"]) == 7
+    alpha = meta["hubs"][0]
+    assert (alpha["station_county"], alpha["county_name"]) == ("Alpha West County, IL", "Alpha County, IL")
     assert meta["regions"][0]["hubs"] == ["alpha", "bravo", "charlie", "delta"]
     assert meta["windows"]["in_progress_winter_excluded"] == "2026-27"
     assert all(m["source"] for m in meta["measures"])

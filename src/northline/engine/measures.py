@@ -64,6 +64,38 @@ class Source(BaseModel):
     url: str | None = None
 
 
+class Location(BaseModel):
+    """Where a hub's figures come from (D16): the station and the event county, always both."""
+
+    station_id: str
+    station_name: str
+    station_county: str
+    station_county_fips: str
+    event_county: str
+    event_county_fips: str
+    event_zone_names: int
+    note: str | None = None  # set when the station lies outside the event county
+
+
+def location(hub: Hub) -> Location:
+    outside = hub.active_station_county_fips != hub.county_fips
+    return Location(
+        station_id=hub.active_station_id,
+        station_name=hub.active_station_name,
+        station_county=hub.active_station_county_name,
+        station_county_fips=hub.active_station_county_fips,
+        event_county=hub.county_name,
+        event_county_fips=hub.county_fips,
+        event_zone_names=len(hub.zones),
+        note=(
+            f"The station is in {hub.active_station_county_name}; storm event records are for "
+            f"{hub.county_name}, the county containing the city center (decision D16)."
+            if outside
+            else None
+        ),
+    )
+
+
 class Definition(BaseModel):
     label: str
     unit: str
@@ -83,6 +115,7 @@ class Figure(BaseModel):
     period: Period
     coverage: Coverage | None
     source: Source
+    location: Location
     definition: Definition
     seasons: list[SeasonValue]
     snapshot_id: str
@@ -151,6 +184,7 @@ def _common(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods
             op=measure.op,
             source=measure.source,
         ),
+        "location": location(hub),
         "snapshot_id": snapshot.snapshot_id,
         "data_as_of": snapshot.data_as_of,
         "config_version": cfg.version,
@@ -242,7 +276,9 @@ def event_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, pe
     if periods[-1].end > _months_before(snapshot_date(snapshot), lag):
         flags.append("recent_period_incomplete")
     years_loaded = sum(1 for y in years_expected if y in loaded)
-    area = f"county {hub.county_fips}" + (f" and zones {', '.join(hub.zones)}" if hub.zones else "")
+    area = f"{hub.county_name} (FIPS {hub.county_fips})" + (
+        f" and its {len(hub.zones)} NWS forecast zone names" if hub.zones else ""
+    )
     return Figure(
         **_common(cfg, snapshot, hub, measure, periods),
         value=value,

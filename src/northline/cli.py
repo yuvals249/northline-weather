@@ -31,47 +31,59 @@ def _fmt(value: float | None, digits: int = 2) -> str:
     return "-" if value is None else f"{value:.{digits}f}"
 
 
+def _cell(f) -> str:
+    if f.status == "not_applicable":
+        return "not applicable"
+    cov = f"{f.coverage.seasons_used}/{f.coverage.seasons_total}" if f.coverage else ""
+    mark = "*" if f.status == "no_events_recorded" else ""
+    value = "insufficient" if f.status == "insufficient_data" else f"{_fmt(f.value)}{mark}"
+    return f"{value} ({cov})"
+
+
+def _where(loc) -> str:
+    text = f"station {loc.station_id} {loc.station_name} ({loc.station_county}); events: {loc.event_county}"
+    return text + (" - station outside the event county (D16)" if loc.note else "")
+
+
 def format_ranking(result) -> str:
-    """Aligned text table of a ranking with figures, coverage, flags and sources."""
+    """Aligned text table of a ranking with figures, coverage, flags, location and sources."""
     measures = result.query.measures
-    lines = []
+    width = max(18, *(len(m) for m in measures))
     p = result.parameters_used
-    lines.append(f"Ranking: {p['ranking']}   Region: {p['region']['name']} ({', '.join(p['region']['hubs'])})")
-    lines.append(f"Window: {p['time_window']['label']} ({p['time_window']['start']} to {p['time_window']['end']})")
-    lines.append("Weights: " + ", ".join(f"{m['id']}={m['weight']:.4f}" for m in p["measures"]))
-    lines.append("")
-    head = f"{'#':>2}  {'hub':<14} {'score':>6}"
-    for m in measures:
-        head += f"  {m:>18}"
-    head += "  flags"
-    lines.append(head)
+    lines = [
+        f"Ranking: {p['ranking']}   Region: {p['region']['name']} ({', '.join(p['region']['hubs'])})",
+        f"Window: {p['time_window']['label']} ({p['time_window']['start']} to {p['time_window']['end']})",
+        "Weights: " + ", ".join(f"{m['id']}={m['weight']:.4f}" for m in p["measures"])
+        + (f"   Excluded hazards: {', '.join(p['excluded_hazards'])}" if p["excluded_hazards"] else ""),
+        "",
+        f"{'#':>2}  {'hub':<14} {'score':>6}" + "".join(f"  {m:>{width}}" for m in measures) + "  flags",
+    ]
     for row in result.rows:
         line = f"{row.rank:>2}  {row.hub_name:<14} {_fmt(row.score, 4):>6}"
-        for f in row.figures:
-            cov = f"{f.coverage.seasons_used}/{f.coverage.seasons_total}" if f.coverage else "n/a"
-            mark = "*" if f.status == "no_events_recorded" else ""
-            cell = f"{_fmt(f.value)}{mark} ({cov})" if f.status != "not_applicable" else "n/a"
-            line += f"  {cell:>18}"
-        flags = list(row.flags) + ([f"tied with {', '.join(row.tied_with)}"] if row.tied_with else [])
-        line += "  " + ("; ".join(flags) if flags else "-")
-        lines.append(line)
-    for ex in result.excluded_hubs:
-        lines.append(f"    not ranked: {ex.hub_id} ({ex.reason})")
-    lines.append("")
-    lines.append("Figures are seasonal averages; (n/m) = seasons meeting the completeness rule / seasons in window.")
-    lines.append("* no events recorded in the window; a missing event report cannot be detected.")
+        line += "".join(f"  {_cell(f):>{width}}" for f in row.figures)
+        flags = [fl for fl in row.flags if not fl.startswith("not_applicable:")]
+        flags += [f"tied with {', '.join(row.tied_with)}"] if row.tied_with else []
+        lines.append(line + "  " + ("; ".join(flags) if flags else "-"))
+    if result.not_ranked:
+        lines += ["", "Not ranked (a hub is ranked only when every measure has sufficient data; blanks are never read as 0):"]
+        for nr in result.not_ranked:
+            line = f"    {nr.hub_name:<14} {'':>6}" + "".join(f"  {_cell(f):>{width}}" for f in nr.figures)
+            lines.append(line + f"  not ranked - {nr.reason}")
+    lines += [
+        "",
+        "Figures are seasonal averages; (n/m) = seasons meeting the completeness rule / seasons in window.",
+        "* no events recorded in the window; a missing event report cannot be detected.",
+        "not applicable = the hazard cannot affect the hub (configuration); it counts as 0 risk (D19).",
+    ]
     rule = p["completeness_rule"]
     lines.append(
         f"Completeness rule ({rule['source']}): a season counts if >= {rule['min_day_share_per_season']:.0%} of days"
         f" have a valid value; a hub needs >= {rule['min_season_share']:.0%} of seasons."
     )
     lines.append("Sources:")
-    for m in p["measures"]:
-        lines.append(f"  {m['id']}: {m['label']} - {m['source']}")
-    for row in result.rows:
-        st = next((f.source for f in row.figures if f.source.station_id), None)
-        if st:
-            lines.append(f"  {row.hub_name}: NOAA GHCN-Daily {st.station_id} {st.station_name}")
+    lines += [f"  {m['id']}: {m['label']} - {m['source']}" for m in p["measures"]]
+    lines.append("Where each hub's figures come from (NOAA GHCN-Daily station; NOAA Storm Events county and its zones):")
+    lines += [f"  {r.hub_name}: {_where(r.location)}" for r in list(result.rows) + list(result.not_ranked)]
     lines.append(f"Method: {result.method}")
     lines.append(f"Snapshot {result.snapshot_id}, data as of {result.data_as_of}, config {result.config_version}")
     return "\n".join(lines)
@@ -92,6 +104,9 @@ def _cmd_rank(args: argparse.Namespace) -> int:
         result = rank(cfg, snap, args.group, region=args.region, exclude_hazards=args.exclude, window=args.window, year=args.year)
     except (UnknownGroup, UnknownRegion, UnknownHazard, WindowError) as exc:
         print(exc.args[0], file=sys.stderr)
+        return 2
+    except NotImplementedError as exc:
+        print(f"{exc}; for now use --exclude hurricane", file=sys.stderr)
         return 2
     print(result.model_dump_json(indent=2) if args.json else format_ranking(result))
     return 0

@@ -27,12 +27,42 @@ def test_snapshot_matches_config(real):
 def test_winter_ranking_covers_all_twelve_hubs(real):
     cfg, snap = real
     r = rank(cfg, snap, "winter")
-    ranked = {row.hub_id for row in r.rows} | {e.hub_id for e in r.excluded_hubs}
-    assert ranked == {h.id for h in cfg.hubs} and len(ranked) == 12
-    for row in r.rows:
-        for f in row.figures:
+    ranked = [row.hub_id for row in r.rows] + [nr.hub_id for nr in r.not_ranked]
+    assert sorted(ranked) == sorted(h.id for h in cfg.hubs) and len(ranked) == 12
+    for entry in list(r.rows) + list(r.not_ranked):
+        for f in entry.figures:
             assert f.coverage is not None and f.coverage.seasons_total == 30
             assert f.source.dataset
+
+
+def test_d18_hubs_without_enough_snowfall_are_not_ranked(real):
+    cfg, snap = real
+    r = rank(cfg, snap, "winter")
+    assert {nr.hub_id for nr in r.not_ranked} == {"seattle", "atlanta", "miami"}
+    for nr in r.not_ranked:
+        assert nr.reason.startswith("insufficient snowfall data:") and "(24 needed)" in nr.reason
+        assert [m.measure_id for m in nr.missing] == ["snow_days"]
+    # D17: the hubs now on an alternative station are ranked
+    assert {"denver", "memphis", "los_angeles"} <= {row.hub_id for row in r.rows}
+
+
+def test_d18_without_snow_ranks_all_twelve(real):
+    cfg, snap = real
+    r = rank(cfg, snap, "winter", exclude_hazards=["snow"])
+    assert r.not_ranked == [] and len(r.rows) == 12
+
+
+def test_d16_station_and_county_shown_for_every_hub(real):
+    cfg, snap = real
+    r = rank(cfg, snap, "winter")
+    notes = {}
+    for entry in list(r.rows) + list(r.not_ranked):
+        loc = entry.location
+        assert loc.station_id and loc.station_county and loc.event_county
+        assert all(f.location == loc for f in entry.figures)
+        notes[entry.hub_id] = loc.note
+    assert {h for h, n in notes.items() if n} == {"chicago", "kansas_city", "atlanta"}
+    assert "DuPage County, IL" in notes["chicago"] and "Cook County, IL" in notes["chicago"]
 
 
 def test_midwest_is_exactly_the_four_hubs(real):
@@ -41,15 +71,12 @@ def test_midwest_is_exactly_the_four_hubs(real):
     assert {row.hub_id for row in r.rows} == {"chicago", "minneapolis", "kansas_city", "columbus"}
 
 
-def test_hubs_below_completeness_rule_are_flagged(real):
+def test_no_ranked_hub_has_a_measure_below_the_completeness_rule(real):
     cfg, snap = real
     for row in rank(cfg, snap, "winter").rows:
         for f in row.figures:
-            if f.status == "insufficient_data":
-                assert f"insufficient_data:{f.measure_id}" in row.flags
-                assert f.measure_id not in row.weights_used
-            if f.coverage.seasons_used / f.coverage.seasons_total < cfg.settings.completeness.min_season_share:
-                assert f.status == "insufficient_data"
+            assert f.status != "insufficient_data"
+            assert f.coverage.seasons_used / f.coverage.seasons_total >= cfg.settings.completeness.min_season_share
 
 
 def test_real_ranking_is_deterministic(real):

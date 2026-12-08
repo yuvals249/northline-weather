@@ -19,12 +19,11 @@ def test_a_blank_snowfall_is_insufficient_data_not_zero(config, snapshot):
 
 
 def test_a_blank_snowfall_never_drives_the_ranking(config, snapshot):
-    rows = {r.hub_id: r for r in rank(config, snapshot, "winter").rows}
-    echo = rows["echo"]
-    assert echo.scaled["snow_days"] is None
-    assert "snow_days" not in echo.weights_used  # its score uses only measures with data
-    assert "insufficient_data:snow_days" in echo.flags
-    assert "weights_renormalised" in echo.flags
+    """D18: a hub without snowfall data is not ranked at all, so it can never look safest."""
+    r = rank(config, snapshot, "winter")
+    assert "echo" not in {row.hub_id for row in r.rows}
+    (echo,) = [nr for nr in r.not_ranked if nr.hub_id == "echo"]
+    assert echo.reason.startswith("insufficient snowfall data")
     snow_fig = next(f for f in echo.figures if f.measure_id == "snow_days")
     assert snow_fig.value is None and snow_fig.status == "insufficient_data"
 
