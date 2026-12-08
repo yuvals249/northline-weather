@@ -1,5 +1,9 @@
 """Ranking API contract (T014, contracts/api.md, SC-001, FR-028, FR-030)."""
 
+import csv
+import io
+
+from northline.api.csv_export import COLUMNS
 from tests.fixtures.build_fixture import EXPECTED
 
 T1 = {"Authorization": "Bearer token-one"}
@@ -101,3 +105,57 @@ def test_healthz_and_meta(api_client, config):
     assert meta["windows"]["in_progress_winter_excluded"] == "2026-27"
     assert all(m["source"] for m in meta["measures"])
     assert meta["snapshot"]["data_as_of"] == "2026-11-30"
+
+
+# ------------------------------------------------------------ CSV export (T032, FR-034)
+
+
+def _rows(text):
+    return list(csv.DictReader(io.StringIO(text)))
+
+
+def test_csv_has_every_hub_and_measure_with_location_and_status(make_ask_client, d19_config_dir):
+    client, _, _ = make_ask_client([], config_dir=d19_config_dir)
+    resp = client.get("/v1/rankings/winter.csv", headers=T1)
+    assert resp.status_code == 200 and resp.headers["content-type"].startswith("text/csv")
+    assert "attachment" in resp.headers["content-disposition"]
+    rows = _rows(resp.text)
+    assert list(rows[0]) == COLUMNS
+    body = client.get("/v1/rankings/winter", headers=T1).json()
+    n_measures = len(body["parameters_used"]["measures"])
+    assert len(rows) == 7 * n_measures  # one row per hub and measure, ranked and not ranked
+
+    # D16: station, station county and event county on every row; the note where they differ
+    for r in rows:
+        assert r["station_id"] and r["station_county"] and r["event_county"]
+        assert r["snapshot_id"] == body["snapshot_id"] and r["config_version"] == body["config_version"]
+    alpha = [r for r in rows if r["hub_id"] == "alpha"]
+    assert all(r["location_note"] for r in alpha) and alpha[0]["station_county"] != alpha[0]["event_county"]
+
+    # D18: echo is listed as not ranked, with the reason, and its missing figure is a word, not 0
+    echo = [r for r in rows if r["hub_id"] == "echo"]
+    assert {r["rank"] for r in echo} == {"not ranked"} and all("insufficient" in r["not_ranked_reason"] for r in echo)
+    snow = next(r for r in echo if r["measure_id"] == "snow_days")
+    assert snow["status"] == "insufficient data" and snow["value"] == "" and snow["score"] == ""
+
+    # D19: alpha's ice is not applicable: empty value, the words in status and scaled, weight kept
+    ice = next(r for r in alpha if r["measure_id"] == "ice_storms")
+    assert ice["status"] == "not applicable" and ice["value"] == "" and ice["scaled"] == "not applicable"
+    assert float(ice["weight"]) > 0
+
+    ranked_ids = [r["hub_id"] for r in rows if r["rank"] != "not ranked"]
+    assert list(dict.fromkeys(ranked_ids)) == [r["hub_id"] for r in body["rows"]]
+
+
+def test_csv_follows_the_query_and_is_repeatable(make_ask_client):
+    client, _, _ = make_ask_client([])
+    url = "/v1/rankings/winter.csv?region=midwest"
+    a, b = client.get(url, headers=T1), client.get(url, headers=T1)
+    assert a.text == b.text
+    hubs = list(dict.fromkeys(r["hub_id"] for r in _rows(a.text)))
+    assert hubs == EXPECTED["midwest_order"]
+    assert {r["region"] for r in _rows(a.text)} == {"midwest"}
+    no_snow = _rows(client.get("/v1/rankings/winter.csv?exclude=snow", headers=T1).text)
+    assert "not ranked" not in {r["rank"] for r in no_snow}  # D18: without snow, echo is ranked
+    assert client.get("/v1/rankings/winter.csv").status_code == 401
+    assert client.get("/v1/rankings/winter.csv?region=nowhere", headers=T1).status_code == 404

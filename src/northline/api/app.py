@@ -1,4 +1,5 @@
-"""FastAPI service: structured endpoints over the engine, `POST /v1/ask` and the demo UI (contracts/api.md, Principle VIII).
+"""FastAPI service: structured endpoints over the engine, `POST /v1/ask`, the CSV export and the
+demo UI (contracts/api.md, Principle VIII).
 
 Config and the current snapshot are loaded read-only at startup. Structured responses carry
 snapshot_id, data_as_of and config_version and contain no timestamps, so the same request
@@ -12,10 +13,11 @@ import os
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
 
 from northline.api.auth import current_user, load_tokens
+from northline.api.csv_export import ranking_csv
 from northline.api.models import Health
 from northline.assistant.guard import DailyLimiter, LimitReached, QuestionError, check_question
 from northline.assistant.loop import Answer, ConversationStore, UnknownConversation, timed_ask
@@ -113,6 +115,26 @@ def create_app(
             raise _not_found(exc.args[0], list(AVAILABLE_GROUPS)) from exc
         except seasons_mod.WindowError as exc:
             raise HTTPException(status_code=400, detail={"error": str(exc), "valid": list(seasons_mod.WINDOWS)}) from exc
+
+    # Registered before /v1/rankings/{group}, which would otherwise take "winter.csv" as a group.
+    @app.get("/v1/rankings/{group}.csv", response_class=Response)
+    def rankings_csv(
+        group: str,
+        region: str | None = None,
+        exclude: list[str] = Query(default=[]),
+        window: str = "history",
+        year: int | None = None,
+        cfg: Config = Depends(get_cfg),
+        snap: Snapshot = Depends(get_snap),
+        user: str = Depends(current_user),
+    ) -> Response:
+        result = _ranking(cfg, snap, group, region, exclude, window, year)
+        name = f"northline-{group}-{region or 'all'}-{snap.snapshot_id}.csv"
+        return Response(
+            ranking_csv(result),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
 
     @app.get("/v1/rankings/{group}", response_model=RankingResult)
     def rankings(
