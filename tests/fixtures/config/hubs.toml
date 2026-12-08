@@ -1,0 +1,93 @@
+# TEST FIXTURE hubs: 7 synthetic hubs with designed values (see tests/fixtures/build_fixture.py).
+# alpha to delta: Midwest; echo: LA-like (snowfall never reported); foxtrot: Dallas-like (little
+# winter, much heat and severe weather); golf: coastal, the only hub where hurricanes apply.
+
+[[hubs]]
+id = "alpha"
+name = "Alpha"
+state = "IL"
+lat = 41.0
+lon = -88.0
+station_id = "FX000000001"
+station_name = "ALPHA TEST AP"
+county_fips = "17001"
+zones = ["ALPHA NORTH", "ALPHA SOUTH"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "bravo"
+name = "Bravo"
+state = "MN"
+lat = 45.0
+lon = -93.0
+station_id = "FX000000002"
+station_name = "BRAVO TEST AP"
+county_fips = "27001"
+zones = ["BRAVO"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "charlie"
+name = "Charlie"
+state = "MO"
+lat = 39.0
+lon = -94.0
+station_id = "FX000000003"
+station_name = "CHARLIE TEST AP"
+county_fips = "29001"
+zones = ["CHARLIE"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "delta"
+name = "Delta"
+state = "OH"
+lat = 40.0
+lon = -83.0
+station_id = "FX000000004"
+station_name = "DELTA TEST AP"
+county_fips = "39001"
+zones = ["DELTA"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "echo"
+name = "Echo"
+state = "CA"
+lat = 34.0
+lon = -118.0
+station_id = "FX000000005"
+station_name = "ECHO TEST AP"
+county_fips = "06001"
+zones = ["ECHO BEACHES"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "foxtrot"
+name = "Foxtrot"
+state = "TX"
+lat = 33.0
+lon = -97.0
+station_id = "FX000000006"
+station_name = "FOXTROT TEST AP"
+county_fips = "48001"
+zones = ["FOXTROT"]
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "golf"
+name = "Golf"
+state = "FL"
+lat = 26.0
+lon = -80.0
+station_id = "FX000000007"
+station_name = "GOLF TEST AP"
+county_fips = "12001"
+zones = ["COASTAL GOLF", "INLAND GOLF"]
+hazards_not_applicable = []
+
+[[regions]]
+id = "midwest"
+name = "Midwest"
+source = "Test fixture"
+hubs = ["alpha", "bravo", "charlie", "delta"]
