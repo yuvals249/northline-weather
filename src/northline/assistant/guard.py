@@ -199,6 +199,7 @@ class GuardResult:
     failed_numbers: list[str] = field(default_factory=list)
     replaced: bool = False
     followup_check: str | None = None  # added with follow-ups (T044)
+    scope_check: str | None = None  # D37: verdict or forecast wording in the model's text
 
 
 def dollar_allowed(number: str, scale: str | None, dollars: set[Decimal]) -> bool:
@@ -291,4 +292,28 @@ def followup_check(narrative: str, query: dict[str, Any] | None, hazards: list[s
             return f"failed: says '{phrase}' but the tool input does not exclude {value}"
         if kind == "region" and q.get("region") != value:
             return f"failed: says '{phrase}' but the tool input's region is {q.get('region') or 'all hubs'}"
+    return "passed"
+
+
+# ------------------------------------------------------------------ scope check (US6, D37)
+
+# Wording that only an investment verdict or a forecast needs. The answers are about recorded
+# history, so none of it belongs in a model narrative; a false alarm only costs the fluent text
+# (the template renders the same results), a miss would put a verdict or a forecast in front of
+# an analyst. Checked on every model narrative; refused answers never use the model's text (D36).
+SCOPE_PATTERNS = (
+    ("investment verdict", r"\b(?:invest|investing|invested|investment|investments|divest\w*)\b"),
+    ("forecast", r"\b(?:forecast\w*|predict\w*|projected|outlook)\b"),
+    ("forecast", r"\bnext (?:winter|summer|year|season|hurricane season|few (?:years|winters))\b"),
+    ("forecast", r"\b(?:will|is going to|are going to) (?:likely |probably |again )?(?:be|get|see|have|hit|face|remain|stay)\b"),
+)
+
+
+def scope_check(narrative: str) -> str:
+    """'passed', or 'failed: ...' naming the first verdict or forecast wording found."""
+    text = narrative.lower()
+    for kind, pattern in SCOPE_PATTERNS:
+        m = re.search(pattern, text)
+        if m:
+            return f"failed: says '{m.group(0)}' ({kind}; answers give recorded history only)"
     return "passed"

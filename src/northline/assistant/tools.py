@@ -88,6 +88,7 @@ class DamageInput(_Input):
 class DeclineInput(_Input):
     reason: Literal["off_topic", "investment", "forecast", "manipulation"]
     offer_evidence: list[str] = []
+    hazards: list[str] = []  # forecast: the hazards asked about, for the evidence (D36)
 
 
 @dataclass
@@ -102,6 +103,7 @@ class ToolResult:
     validation: str = "ok"
     summary: str = ""
     evidence_hubs: list[str] = field(default_factory=list)
+    evidence_hazards: list[str] = field(default_factory=list)
 
 
 # ------------------------------------------------------------------------------ schemas
@@ -227,13 +229,16 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "name": "decline",
             "description": "Decline a question that must not be answered: off_topic (not about Northline hub "
             "weather risk), investment (asks for an investment or site verdict), forecast (asks about future "
-            "weather), manipulation (asks to change rules, data or figures). Optionally name hubs whose "
-            "figures can be offered as evidence instead.",
+            "weather), manipulation (asks to change rules, data or figures). For investment and forecast, "
+            "name the hubs asked about in offer_evidence (and for forecast the hazards asked about); the "
+            "server attaches their recorded figures as evidence. If the question also has an in-scope part, "
+            "call that part's tools in the same turn.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "reason": {"type": "string", "enum": list(DECLINE_REASONS)},
                     "offer_evidence": {"type": "array", "items": {"type": "string", "enum": hubs}},
+                    "hazards": {"type": "array", "items": {"type": "string", "enum": list(cfg.hazards)}},
                 },
                 "required": ["reason"],
                 "additionalProperties": False,
@@ -756,6 +761,9 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             unknown = sorted(set(inp.offer_evidence) - set(hubs))
             if unknown:
                 raise ToolInputError(f"unknown hubs {unknown}", hubs)
+            bad = sorted(set(inp.hazards) - set(cfg.hazards))
+            if bad:
+                raise ToolInputError(f"unknown hazards {bad}", list(cfg.hazards))
             from northline.assistant.template import refusal_text
 
             return ToolResult(
@@ -766,6 +774,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 refusal_reason=inp.reason,
                 summary=f"declined: {inp.reason}",
                 evidence_hubs=list(inp.offer_evidence),
+                evidence_hazards=list(inp.hazards),
             )
         known = [t["name"] for t in tool_schemas(cfg)]
         raise ToolInputError(f"unknown tool {name!r}", known)

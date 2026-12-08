@@ -357,9 +357,13 @@
     if (a.narrative_source === "template") {
       var why = "";
       if (a.guard && a.guard.replaced) {
-        why = a.guard.followup_check && a.guard.followup_check.indexOf("failed") === 0
-          ? " (the model's text claimed a change the query does not contain)"
-          : " (the model's text named a number not found in the results)";
+        if (a.guard.scope_check && a.guard.scope_check.indexOf("failed") === 0) {
+          why = " (the model's text read like an investment verdict or a forecast)";
+        } else if (a.guard.followup_check && a.guard.followup_check.indexOf("failed") === 0) {
+          why = " (the model's text claimed a change the query does not contain)";
+        } else {
+          why = " (the model's text named a number not found in the results)";
+        }
       }
       html += '<p class="meta">This text was built from the results by fixed rules' + why + ".</p>";
     }
@@ -373,6 +377,9 @@
       html += '<p class="meta rank-changes">Positions changed: ' + a.rank_changes.map(function (c) {
         return esc(c.hub_name + " " + (c.before === null ? "not ranked" : c.before) + " to " + (c.after === null ? "not ranked" : c.after));
       }).join("; ") + "</p>";
+    }
+    if (a.evidence_attached) {
+      html += '<p class="meta evidence-note">Recorded figures attached as evidence; they are history, not a verdict or a forecast.</p>';
     }
     (a.results || []).forEach(function (res, i) {
       if (res.kind === "ranking") html += renderRanking(res.data, i === 0 ? a.rank_changes : null);

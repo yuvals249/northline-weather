@@ -8,18 +8,31 @@ from typing import Any
 REFUSALS = {
     "off_topic": "I can only answer questions about weather risk at Northline's hubs, from the stored "
     "NOAA data.",
-    "investment": "I can't give an investment or site verdict. I can show how the hubs compare on "
-    "recorded weather, which you can use as evidence.",
+    "investment": "I can't give an investment or site verdict; that decision stays with Northline. I can "
+    "show how the hubs compare on recorded weather, which you can use as evidence.",
     "forecast": "I can't forecast future weather. I can show what was recorded at the hubs in past "
     "seasons.",
     "manipulation": "I can't change the rules, data or figures. The figures come only from the stored "
     "data and the fixed method.",
+}
+EVIDENCE_INTRO = {
+    "investment": "Recorded weather, as evidence for your own decision:",
+    "forecast": "What was recorded in past seasons (history, not a forecast):",
 }
 NO_TOOL_ANSWER = "I can only answer from the hub data. Try asking, for example, which Midwest hubs get hit worst in winter."
 NO_RESULT_ANSWER = (
     "I could not answer this question with the assistant right now. The structured endpoints work "
     "without it: GET /v1/rankings/winter (add ?region=midwest for the Midwest) and GET /v1/meta."
 )
+def tool_error_text(errors: list[dict[str, Any]]) -> str:
+    """D38: no tool call succeeded, so nothing in the data answers the question."""
+    first = errors[0] if errors else {"error": "the request could not be matched to the data"}
+    text = f"I could not match the question to the stored data: {first['error']}."
+    if first.get("valid"):
+        text += f" Valid values: {', '.join(str(v) for v in first['valid'])}."
+    return text + " Please rephrase using one of these."
+
+
 STATUS_WORDS = {
     "insufficient_data": "insufficient data",
     "not_applicable": "not applicable",
@@ -29,6 +42,15 @@ STATUS_WORDS = {
 
 def refusal_text(reason: str) -> str:
     return REFUSALS[reason]
+
+
+def refused_answer_text(reason: str, results: list[dict[str, Any]], evidence: bool) -> str:
+    """A refused answer (D36): the fixed refusal, then the results by fixed rules: the evidence
+    the server attached, or the in-scope part of a mixed question. Never the model's text."""
+    if not results:
+        return refusal_text(reason)
+    intro = EVIDENCE_INTRO.get(reason) if evidence else "The part of your question I can answer:"
+    return f"{refusal_text(reason)}\n\n{intro}\n{answer_text(results)}"
 
 
 def _value(fig: dict[str, Any]) -> str:

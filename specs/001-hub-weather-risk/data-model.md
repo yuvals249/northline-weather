@@ -267,15 +267,18 @@ previous answer's), `rank_changes` (follow-up rankings: `hub_id`, `hub_name`, `b
 null for not ranked, D32), `notices` (for example "Heat is not part of the winter ranking, so
 excluding it changes nothing." or the newer-snapshot sentence), `newer_snapshot_id` (FR-036),
 `refused` (bool) with `refusal_reason` (`off_topic` |
-`investment` | `forecast` | `manipulation`, from the `decline` tool), `guard`
+`investment` | `forecast` | `manipulation`, from the `decline` tool), `evidence_attached` (bool:
+the server added recorded figures to an investment or forecast refusal, D36), `guard`
 (`numbers_checked`, `passed`, `replaced`, `failed_numbers`, `followup_check`: null on a first
-question, else `passed` or `failed: ...`), `provider`,
+question, else `passed` or `failed: ...`; `scope_check`: null for template text, else `passed` or
+`failed: says '...'`, D37), `provider`,
 `model`, `snapshot_id`, `data_as_of`, `config_version`.
 
 ### AuditRecord (JSON Lines)
 
 `time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `narrative_source`,
-`tool_calls` (name, input, validation result, result summary), `guard`, `refused`,
+`tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
+evidence, D36), `guard`, `refused`,
 `provider_error` (if any), `provider`, `model`, `usage` (tokens), `snapshot_id`,
 `config_version`, `latency_ms`. No other personal data.
 

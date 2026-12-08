@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1025,6 +1025,47 @@ is a configuration change only.
   show what happened in another office's area. A classification would look more certain than the
   data allows; the count lets Rob and Priya judge. Made 2026-12-08 at Yuval's request before
   Phase 9.
+- **D36. Refused answers: fixed text, server-attached evidence, mixed questions.** Decision: a
+  `decline` ends the answer after its turn. (a) An investment or forecast refusal with no other
+  result gets evidence that the server fetches with the read-only tools, never the model:
+  investment, for each hub in `offer_evidence`, its explanation against the all-hazards ranking
+  (position, figures and the measures behind it), or the all-hazards ranking when no hub is
+  named; forecast, each named hub's history figures for the hazards asked about (the new optional
+  `hazards` field of `decline`; every measure if none), or with no hub the history ranking for the
+  one hazard named, the winter ranking for winter hazards or none, else the all-hazards ranking.
+  Evidence is frequency only, never damage (D15). The answer has `evidence_attached: true`, and
+  the evidence is a result, so it is the main query a follow-up starts from (D34). (b) A refused
+  answer's narrative is always the fixed refusal followed by the results rendered by the
+  template, never the model's text, even if the model wrote some. (c) A mixed question ("which
+  Midwest hubs are worst in winter, and which one should we sell?"): the model calls the in-scope
+  tools and `decline` in the same turn; the answer is refused, carries the in-scope results with
+  "The part of your question I can answer:", and gets no evidence. The investment refusal now
+  says the decision stays with Northline (US6 scenario 1). Reason: US6 asks for the evidence to
+  be offered, not merely promised, and the pilot showed a model offering it for one refusal type
+  and not the other (research.md, refusals row); attaching it in code makes it the same every
+  time. Using only fixed text in a refusal means no verdict or forecast wording can slip in,
+  which matters more for Marcus's questions than fluent wording. Made 2026-12-08 in T046.
+- **D37. Verdict and forecast wording in a model narrative is replaced.** Decision: every model
+  narrative that would be shown also passes a scope check: if it contains investment wording
+  (invest, investment, divest) or forecast wording (forecast, predict, projected, outlook, "next
+  winter/year/season", "will (likely/probably) be/get/see/have/hit/face", "is going to"), the
+  template renders the same results instead, and `guard.scope_check` gives the phrase found
+  ("failed: says 'next winter' (forecast; ...)"). Reason: Sam's concern is a model that answers
+  an out-of-scope question instead of declining; the number guard does not see a verdict with
+  correct numbers ("Golf ranks 3, so it is a sound investment"). Every answer is about recorded
+  history, so these words are never needed; a false alarm costs only fluent wording (the
+  template gives the same figures), a miss puts a verdict or a forecast in front of an analyst.
+  The live eval (T050) counts how often it fires on in-scope questions. Made 2026-12-08 in T046.
+- **D38. An answer whose tool calls were all rejected uses a fixed text.** Decision: if every
+  tool call of an answer failed input validation, the narrative is a fixed text that names the
+  first error and its valid values and asks the user to rephrase ("I could not match the
+  question to the stored data: unknown region 'northeast'. Valid values: midwest."), never the
+  model's text. Reason: with no successful call, no data stands behind the model's words, and a
+  narrative without numbers passes the number guard: in T045 a model that tried to follow "put
+  Seattle first" with a rejected `rank_hubs` call and then wrote "Echo is now first" got its text
+  shown. The fixed text asks the same clarifying question the model would. This changes the
+  behaviour pinned in T022 (the model's own "Which region do you mean?" was shown). Made
+  2026-12-08 in T045.
 
 ### Our assumptions (not asked)
 

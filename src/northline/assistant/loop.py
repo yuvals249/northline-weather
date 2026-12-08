@@ -11,6 +11,14 @@ The answer's main query (D30) is the first result-producing tool call; later cal
 answer explains the same hub against the all-hazards and the winter ranking is the all-hazards
 one the main query whatever the order. The main query is what `query` shows, what `changed`
 compares, and what the next follow-up starts from.
+
+Refusals (D36): a `decline` ends the loop after its turn. An investment or forecast decline with
+no result in the answer gets evidence attached by the server (recorded figures, never damage or
+a forecast). A refused answer's narrative is always the fixed refusal plus the results rendered
+by the template, never the model's text; for a mixed question the results are the in-scope part.
+Every model narrative also passes the scope check (D37): verdict or forecast wording replaces it
+with the template. If every tool call of an answer was rejected, the narrative is a fixed text
+naming the error and the valid values, never the model's text (D38).
 """
 
 from __future__ import annotations
@@ -42,6 +50,7 @@ class GuardInfo(BaseModel):
     replaced: bool
     failed_numbers: list[str]
     followup_check: str | None = None
+    scope_check: str | None = None  # D37; None when the narrative is the template
 
 
 class ResultItem(BaseModel):
@@ -68,6 +77,7 @@ class Answer(BaseModel):
     newer_snapshot_id: str | None = None  # FR-036: the conversation stays on its snapshot
     refused: bool
     refusal_reason: str | None
+    evidence_attached: bool = False  # D36: results added by the server to an investment or forecast refusal
     guard: GuardInfo
     provider: str
     model: str
@@ -178,6 +188,34 @@ def _rank_changes(cfg: Config, snapshot: Snapshot, previous: dict | None, curren
     ]
 
 
+def _evidence_calls(cfg: Config, reason: str, hubs: list[str], hazards: list[str]) -> list[tuple[str, dict[str, Any]]]:
+    """The tool calls the server makes for an investment or forecast refusal (D36).
+
+    Investment: each named hub explained against the all-hazards ranking (position and the
+    measures behind it); no hub named: the all-hazards ranking. Forecast: each named hub's
+    history figures for the hazards asked about (every measure if none); no hub named: the
+    history ranking for the one hazard asked about, the winter ranking when the hazards are
+    winter ones or none are named, else the all-hazards ranking. Never damage (D15).
+    """
+    if reason == "investment":
+        if hubs:
+            return [("explain_ranking", {"hub_id": h, "group": "all"}) for h in hubs]
+        return [("rank_hubs", {"group": "all"})]
+    if reason == "forecast":
+        if hubs:
+            measures = [m.id for m in cfg.measures if not hazards or m.hazard in hazards]
+            return [("get_hub_figures", {"hub_id": h, "measures": measures}) for h in hubs]
+        winter = {m.hazard for m in cfg.measures if m.group == "winter"}
+        if len(hazards) == 1:
+            group = hazards[0]
+        elif set(hazards) <= winter:
+            group = "winter"
+        else:
+            group = "all"
+        return [("rank_hubs", {"group": group})]
+    return []
+
+
 def ask(
     cfg: Config, provider: LLMProvider, conv: Conversation, question: str, current_snapshot_id: str | None = None
 ) -> Outcome:
@@ -190,6 +228,8 @@ def ask(
     tool_log: list[dict[str, Any]] = []
     model_views: list[dict[str, Any]] = []
     refusal_reason: str | None = None
+    evidence_hubs: list[str] = []
+    evidence_hazards: list[str] = []
     text: str | None = None
     provider_error: str | None = None
     usage = Usage()
@@ -218,8 +258,9 @@ def ask(
                 model_views.append(res.output)
                 if res.kind in RESULT_KINDS and res.result is not None:
                     calls.append({"kind": res.kind, "data": res.result, "query": {"tool": call.name, **(res.query or {})}})
-                if res.kind == "decline":
+                if res.kind == "decline" and refusal_reason is None:
                     refusal_reason = res.refusal_reason
+                    evidence_hubs, evidence_hazards = res.evidence_hubs, res.evidence_hazards
             if refusal_reason:
                 break  # the refusal text is fixed; no further model request is needed
             tool_choice = "auto"
@@ -230,6 +271,17 @@ def ask(
             continue
         text = turn.text
         break
+
+    evidence = False
+    if refusal_reason and not calls:
+        for name, args in _evidence_calls(cfg, refusal_reason, evidence_hubs, evidence_hazards):
+            res = dispatch(cfg, conv.snapshot, name, args)
+            tool_log.append(
+                {"name": name, "input": args, "validation": res.validation, "result": res.summary, "by": "server"}
+            )
+            if res.kind in RESULT_KINDS and res.result is not None:
+                calls.append({"kind": res.kind, "data": res.result, "query": {"tool": name, **(res.query or {})}})
+                evidence = True
 
     main = _primary(calls)
     ordered = ([main] if main else []) + [c for c in calls if c is not main]
@@ -247,10 +299,13 @@ def ask(
 
     guard = guard_mod.GuardResult()
     if refusal_reason:
-        narrative, source = template.refusal_text(refusal_reason), "template"
+        narrative, source = template.refused_answer_text(refusal_reason, results, evidence), "template"
     elif not tool_log and not provider_error:
         # no tool ran even after the re-ask: the model's own text is never the answer
         narrative, source = template.NO_TOOL_ANSWER, "template"
+    elif tool_log and not any(t["validation"] == "ok" for t in tool_log):
+        # D38: every call was rejected, so no data stands behind any text; say what failed
+        narrative, source = template.tool_error_text([v for v in model_views if v.get("is_error")]), "template"
     elif provider_error or not text:
         narrative, source = template.answer_text(results), "template"
     else:
@@ -261,7 +316,12 @@ def ask(
             guard.followup_check = guard_mod.followup_check(
                 candidate, query, list(cfg.hazards), {r.id: r.name for r in cfg.regions}
             )
-        if guard.passed and not (guard.followup_check or "").startswith("failed"):
+        guard.scope_check = guard_mod.scope_check(candidate)
+        if (
+            guard.passed
+            and not (guard.followup_check or "").startswith("failed")
+            and guard.scope_check == "passed"
+        ):
             narrative, source = candidate, "model"
         else:
             guard.replaced = True
@@ -274,7 +334,7 @@ def ask(
             f"This conversation stays on snapshot {snap.snapshot_id} (data as of {snap.data_as_of}) so its answers "
             f"stay comparable; a newer snapshot {newer} exists. Start a new conversation to use it."
         )
-    if source == "template" and not refusal_reason:
+    if source == "template":
         narrative = "\n".join([narrative, *notices])
     elif newer:
         narrative = f"{narrative}\n{notices[-1]}"
@@ -296,12 +356,14 @@ def ask(
         newer_snapshot_id=newer,
         refused=refusal_reason is not None,
         refusal_reason=refusal_reason,
+        evidence_attached=evidence,
         guard=GuardInfo(
             numbers_checked=guard.numbers_checked,
             passed=guard.passed,
             replaced=guard.replaced,
             failed_numbers=guard.failed_numbers,
             followup_check=guard.followup_check,
+            scope_check=guard.scope_check,
         ),
         provider=provider.name,
         model=provider.model,
