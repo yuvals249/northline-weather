@@ -30,7 +30,7 @@ def test_rank_hubs_equals_the_engine(config, snapshot):
 
 def test_not_ranked_and_status_words_reach_the_model(config, snapshot):
     view = dispatch(config, snapshot, "rank_hubs", {"group": "winter"}).output
-    (echo,) = view["not_ranked"]
+    echo, hotel = view["not_ranked"]
     assert echo["hub_id"] == "echo" and "insufficient" in echo["reason"]
     assert echo["figures"]["snow_days"]["value"] == "insufficient data"  # a word, never 0
 

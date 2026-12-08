@@ -17,7 +17,7 @@ def test_fixture_snapshot_contents(snapshot, config):
     assert conn.execute(
         "SELECT COUNT(*) FROM daily_obs WHERE station_id = 'FX000000005' AND element = 'SNOW' AND value IS NOT NULL"
     ).fetchone()[0] == 0
-    assert len(config.hubs) == 7 and config.region("midwest").hubs == ("alpha", "bravo", "charlie", "delta")
+    assert len(config.hubs) == 8 and config.region("midwest").hubs == ("alpha", "bravo", "charlie", "delta")
 
 
 def test_external_network_is_blocked():

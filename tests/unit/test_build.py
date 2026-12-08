@@ -12,14 +12,15 @@ from tests.fixtures.build_fixture import CONFIG_DIR
 
 STATIONS_TXT = "\n".join(
     f"FX00000000{i}  4{i}.0000  -8{i}.0000  200.0 IL {name.upper()} TEST AP"
-    for i, name in enumerate(["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf"], start=1)
+    for i, name in enumerate(["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"], start=1)
 )
 CSV_HEADER = '"STATION","DATE","LATITUDE","LONGITUDE","ELEVATION","NAME","SNOW","SNOW_ATTRIBUTES","TMAX","TMAX_ATTRIBUTES","TMIN","TMIN_ATTRIBUTES"'
 STATION_CSV = "\n".join([CSV_HEADER] + [f'"X","2021-01-{d:02d}","1","2","3","N","25",",,7","100",",,7","-178",",,7"' for d in range(1, 11) if d != 5])
 EVENTS_COLUMNS = "BEGIN_YEARMONTH,BEGIN_DAY,END_YEARMONTH,END_DAY,EPISODE_ID,EVENT_ID,STATE,STATE_FIPS,EVENT_TYPE,CZ_TYPE,CZ_FIPS,CZ_NAME,DAMAGE_PROPERTY,DAMAGE_CROPS"
 EVENTS_CSV = EVENTS_COLUMNS + "\n202102,10,202102,11,1,501,ILLINOIS,17,Ice Storm,Z,5,ALPHA NORTH,10.00K,\n"
 
-# golf is at 26.0 N, 80.0 W in the fixture config; the storm passes over it at 100 kt
+# golf is at 26.0 N, 80.0 W and hotel at 25.8 N, 80.3 W in the fixture config; the storm passes
+# over golf at 100 kt and about 20 nmi from hotel
 HURDAT2 = (
     "AL011850, OLD, 1,\n18500801, 0000, , HU, 10.0N, 40.0W, 80, -999\n"
     "AL012022, ALPHA, 2,\n20220928, 0000, , HU, 26.0N, 78.0W, 100, -999\n"
@@ -57,7 +58,7 @@ def test_build_publishes_snapshot_with_manifest(tmp_path):
     m = snap.manifest
     assert m["config_version"] == cfg.version
     assert m["data_as_of"] == "2021-01-10"  # earliest of the sources' last dates
-    assert set(m["sources"]["ghcn_daily"]["stations"]) == {f"FX00000000{i}" for i in range(1, 8)}
+    assert set(m["sources"]["ghcn_daily"]["stations"]) == {f"FX00000000{i}" for i in range(1, 9)}
     assert snap.conn.execute("SELECT event_id, hub_id, damage_property_usd FROM events").fetchall()[0][:] == (501, "alpha", 10000.0)
     loaded = dict(snap.conn.execute("SELECT year, loaded FROM event_years").fetchall())
     assert loaded[2021] == 1 and loaded[2022] == 0
@@ -73,7 +74,7 @@ def test_build_publishes_snapshot_with_manifest(tmp_path):
     h = m["sources"]["hurdat2"]
     assert h["url"].endswith("hurdat2-1851-2025-092326.txt") and (h["first_year"], h["last_year"]) == (1850, 2022)
     assert [tuple(r) for r in snap.conn.execute("SELECT storm_id, hub_id, closest_nmi, hit_time FROM hurricane_hits")] == [
-        ("AL012022", "golf", 0.0, "2022-09-28T03:00Z")
+        ("AL012022", "golf", 0.0, "2022-09-28T03:00Z"), ("AL012022", "hotel", 20.2, "2022-09-28T03:00Z"),
     ]
     json.dumps(m)  # manifest is plain JSON
 

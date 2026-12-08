@@ -17,6 +17,7 @@ Winter design (5 seasons; snow days placed from December 1, cold days from Janua
 | echo    | SNOW never reported       | 0 (TMIN 50)          | none                    |
 | foxtrot | 1 in 2022-23 and 2024-25  | 0                    | 2023-02-03              |
 | golf    | 0                         | 0                    | none                    |
+| hotel   | SNOW never reported       | 0 (TMIN 50)          | none                    |
 
 - alpha winter 2023-24: SNOW is NULL on Feb 1-20, 2024 (132 of 152 days = 86.8% < 90%), so that
   season does not count for snow; alpha's snow average is mean(10, 12, 10, 8) = 10.
@@ -24,6 +25,19 @@ Winter design (5 seasons; snow days placed from December 1, cold days from Janua
   calendar-year event coverage is 4 of 5 years.
 - bravo and charlie tie on the winter score (both 0.7); charlie ranks first on its higher snow
   average (8 vs 6).
+
+Other hazards (calendar years 2021-2025; Storm Events 2021 not loaded, so event measures average
+over 4 years; HURDAT2 covers 1851-2025, so hurricanes average over 5 years):
+
+| hub     | heat days/yr | severe storm days          | flood days                         | hurricane hits      |
+|---------|--------------|----------------------------|------------------------------------|---------------------|
+| alpha   | 0            | 2023-07-01 (0.25/yr)       | none                               | not applicable      |
+| foxtrot | 20           | 3 days, 5 records (0.75/yr) | none                              | not applicable      |
+| golf    | 5            | none                       | 3 days, 4 records (0.75/yr)        | 3 (0.6/yr)          |
+| hotel   | 0            | none                       | 2 days, 3 records (0.5/yr)         | 2 (0.4/yr)          |
+
+All-hazards view (7 measures at 1/7 each): foxtrot (Dallas-like) is second, driven by heat days
+and severe storms (each 1/7 of its score); echo and hotel are not ranked (no snowfall data).
 """
 
 from __future__ import annotations
@@ -49,6 +63,7 @@ STATIONS = {
     "echo": "FX000000005",
     "foxtrot": "FX000000006",
     "golf": "FX000000007",
+    "hotel": "FX000000008",
 }
 WINTERS = [2021, 2022, 2023, 2024, 2025]  # start years of 2021-22 to 2025-26
 
@@ -60,6 +75,7 @@ SNOW_DAYS = {
     "echo": [0] * 5,
     "foxtrot": [0, 1, 0, 1, 0],
     "golf": [0] * 5,
+    "hotel": [0] * 5,
 }
 COLD_DAYS = {
     "alpha": [4] * 5,
@@ -69,6 +85,7 @@ COLD_DAYS = {
     "echo": [0] * 5,
     "foxtrot": [0] * 5,
     "golf": [0] * 5,
+    "hotel": [0] * 5,
 }
 MEASURABLE_ONLY_DAYS = {"alpha": 5}  # 0.5 in on Nov 15-19 each season (measurable, not a snow day)
 ALPHA_SNOW_GAP = (date(2024, 2, 1), date(2024, 2, 20))  # SNOW NULL: season 2023-24 below 90%
@@ -103,6 +120,12 @@ EVENTS = [
     (2703, "golf", "Tropical Storm", "2023-08-01", "2023-08-01", "Z", "COASTAL GOLF", 40000.0, None),
     (2704, "golf", "Tropical Storm", "2024-10-10", "2024-10-10", "Z", "INLAND GOLF", 75000.0, None),
     (2801, "foxtrot", "Tropical Storm", "2022-09-29", "2022-09-29", "Z", "FOXTROT", 60000.0, None),
+    # hotel (Miami-like): floods, and hurricane records for its two hits
+    (2901, "hotel", "Storm Surge/Tide", "2023-08-30", "2023-08-30", "Z", "COASTAL HOTEL", 250000.0, None),
+    (2902, "hotel", "Coastal Flood", "2023-08-30", "2023-08-31", "Z", "COASTAL HOTEL", None, None),
+    (2903, "hotel", "Flood", "2025-06-01", "2025-06-02", "C", "HOTEL", 40000.0, None),
+    (2904, "hotel", "Hurricane", "2022-09-27", "2022-09-28", "Z", "COASTAL HOTEL", None, None),
+    (2905, "hotel", "Hurricane", "2023-08-29", "2023-08-30", "Z", "COASTAL HOTEL", 900000.0, 10000.0),
     # winter, cold and heat records (station-day damage matching only, D13)
     (3001, "alpha", "Winter Storm", "2022-12-01", "2022-12-02", "Z", "ALPHA NORTH", 80000.0, None),
     (3002, "alpha", "Heavy Snow", "2023-03-15", "2023-03-15", "Z", "ALPHA SOUTH", 20000.0, None),
@@ -119,7 +142,10 @@ HURRICANE_HITS = [
     ("AL012022", "ALPHA", 2022, "golf", 18.0, 110, "2022-09-28T18:00Z"),
     ("AL022024", "BRAVO", 2024, "golf", 35.5, 80, "2024-10-09T06:00Z"),
     ("AL032024", "CHARLIE", 2024, "golf", 44.0, 65, "2024-10-11T12:00Z"),
+    ("AL012022", "ALPHA", 2022, "hotel", 30.0, 90, "2022-09-28T06:00Z"),
+    ("AL042023", "DELTA", 2023, "hotel", 12.5, 120, "2023-08-30T03:00Z"),
 ]
+HURDAT2_YEARS = (1851, 2025)
 
 # Hand-derived expectations used by the tests.
 EXPECTED = {
@@ -134,15 +160,34 @@ EXPECTED = {
     "winter_scores": {"alpha": 0.8333, "charlie": 0.7, "bravo": 0.7, "foxtrot": 0.18, "delta": 0.0667, "golf": 0.0},
     # D18: echo has no snowfall data, so it is not ranked in any view that weights snow days
     "winter_order": ["alpha", "charlie", "bravo", "foxtrot", "delta", "golf"],
-    "winter_not_ranked": ["echo"],
+    "winter_not_ranked": ["echo", "hotel"],
     # "without snow": cold and ice at 1/2 each; cold max 8 (bravo), ice max 0.5 (alpha)
     "winter_without_snow_scores": {
         "alpha": 0.75, "bravo": 0.75, "charlie": 0.65, "foxtrot": 0.25, "delta": 0.0, "golf": 0.0, "echo": 0.0,
+        "hotel": 0.0,
     },
-    # ties on 0.75 and 0.0 go to the higher snow-day average; echo has none, so it is last
-    "winter_without_snow_order": ["alpha", "bravo", "charlie", "foxtrot", "delta", "golf", "echo"],
+    # ties on 0.75 and 0.0 go to the higher snow-day average; echo and hotel have none, so they
+    # are last, by name (D20)
+    "winter_without_snow_order": ["alpha", "bravo", "charlie", "foxtrot", "delta", "golf", "echo", "hotel"],
     "midwest_order": ["alpha", "charlie", "bravo", "delta"],
-    "heat_days_avg": {"foxtrot": 20.0, "golf": 5.0, "alpha": 0.0},
+    "heat_days_avg": {"foxtrot": 20.0, "golf": 5.0, "alpha": 0.0, "hotel": 0.0},
+    # event days per loaded year (2022-2025); D14: same-day records are one day
+    "severe_storm_days_avg": {"alpha": 0.25, "foxtrot": 0.75, "golf": 0.0},
+    "severe_storm_record_ids": {"foxtrot": [2501, 2502, 2503, 2504, 2505]},
+    "flood_days_avg": {"golf": 0.75, "hotel": 0.5, "alpha": 0.0},
+    "flood_record_ids": {"golf": [2601, 2602, 2603, 2604], "hotel": [2901, 2902, 2903]},
+    # hurricane hits per year over 2021-2025
+    "hurricane_avg": {"golf": 0.6, "hotel": 0.4},
+    "hurricane_storms": {"golf": ["AL012022", "AL022024", "AL032024"], "hotel": ["AL012022", "AL042023"]},
+    # all hazards, 7 measures at 1/7 each; maxima: snow 10, cold 8, ice 0.5, heat 20, hurricanes 0.6,
+    # floods 0.75, severe storms 0.75. alpha 2.8333/7, foxtrot (0.04+0.5+1+1)/7, golf (0.25+1+1)/7,
+    # charlie and bravo 2.1/7 (tied; charlie first on snow), delta 0.2/7
+    "all_scores": {
+        "alpha": 0.4048, "foxtrot": 0.3629, "golf": 0.3214, "charlie": 0.3, "bravo": 0.3, "delta": 0.0286,
+    },
+    "all_order": ["alpha", "foxtrot", "golf", "charlie", "bravo", "delta"],
+    "all_not_ranked": ["echo", "hotel"],
+    "foxtrot_winter_rank": 4,
 }
 
 
@@ -158,9 +203,9 @@ def _daily_values() -> dict[str, dict[date, dict[str, float | None]]]:
     days = [FIRST_DAY + timedelta(n) for n in range((LAST_DAY - FIRST_DAY).days + 1)]
     data: dict[str, dict[date, dict[str, float | None]]] = {}
     for hub in STATIONS:
-        tmin_default = 50.0 if hub == "echo" else 30.0
+        tmin_default = 50.0 if hub in ("echo", "hotel") else 30.0
         per_day = {d: {"SNOW": 0.0, "TMIN": tmin_default, "TMAX": 60.0} for d in days}
-        if hub == "echo":
+        if hub in ("echo", "hotel"):
             for d in days:
                 per_day[d]["SNOW"] = None
         for i, start_year in enumerate(WINTERS):
@@ -223,6 +268,10 @@ def build_fixture(root: Path) -> Path:
             "sources": {
                 "ghcn_daily": {"url": "fixture", "first_date": FIRST_DAY.isoformat(), "last_date": LAST_DAY.isoformat()},
                 "storm_events": {"url": "fixture", "first_date": "2022-01-01", "last_date": DATA_AS_OF},
+                "hurdat2": {
+                    "url": "fixture", "first_year": HURDAT2_YEARS[0], "last_year": HURDAT2_YEARS[1],
+                    "rule": "center within 50 nmi of the hub's station at 64 kt or more",
+                },
             },
         }
         return b.publish(manifest)

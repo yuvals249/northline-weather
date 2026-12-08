@@ -64,10 +64,9 @@ def test_d18_without_snow_ranks_every_hub(config, snapshot):
 
 
 def test_d18_without_heat_keeps_the_snowfall_requirement(config, snapshot):
-    # hurricanes are excluded too until hurricane hits are computed (T040)
     r = rank(config, snapshot, "all", exclude_hazards=["heat", "hurricane"])
     assert "heat_days" not in r.query.measures and "snow_days" in r.query.measures
-    assert [nr.hub_id for nr in r.not_ranked] == ["echo"]
+    assert [nr.hub_id for nr in r.not_ranked] == ["echo", "hotel"]
     assert r.not_ranked[0].reason.startswith("insufficient snowfall data")
     assert len(r.rows) == 6
 

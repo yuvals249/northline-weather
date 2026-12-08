@@ -1,6 +1,7 @@
-# TEST FIXTURE hubs: 7 synthetic hubs with designed values (see tests/fixtures/build_fixture.py).
+# TEST FIXTURE hubs: 8 synthetic hubs with designed values (see tests/fixtures/build_fixture.py).
 # alpha to delta: Midwest; echo: LA-like (snowfall never reported); foxtrot: Dallas-like (little
-# winter, much heat and severe weather); golf: coastal, the only hub where hurricanes apply.
+# winter, much heat and severe weather); golf: Houston-like (coastal, hurricanes apply, snow data);
+# hotel: Miami-like (hurricanes apply, snowfall never reported, so not ranked in winter views).
 # alpha's station lies outside its event county (like O'Hare in DuPage, D16).
 
 [[hubs]]
@@ -106,6 +107,21 @@ station_county_name = "Golf County, FL"
 county_fips = "12001"
 county_name = "Golf County, FL"
 zones = ["COASTAL GOLF", "INLAND GOLF"]
+hazards_not_applicable = []
+
+[[hubs]]
+id = "hotel"
+name = "Hotel"
+state = "FL"
+lat = 25.8
+lon = -80.3
+station_id = "FX000000008"
+station_name = "HOTEL TEST AP"
+station_county_fips = "12003"
+station_county_name = "Hotel County, FL"
+county_fips = "12003"
+county_name = "Hotel County, FL"
+zones = ["COASTAL HOTEL", "INLAND HOTEL"]
 hazards_not_applicable = []
 
 [[regions]]

@@ -56,7 +56,7 @@ def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_cli
     alpha_loc = alpha_loc or next(r["location"] for r in data["rows"] if r["hub_id"] == "alpha")
     assert alpha_loc["note"] and alpha_loc["note"] in html
     # D18: the not-ranked hub is listed below the table with its reason and its figures
-    (echo,) = data["not_ranked"]
+    echo, hotel = data["not_ranked"]
     section = html.split('<div class="not-ranked">', 1)[1]
     assert f'data-hub="{echo["hub_id"]}"' in section and echo["reason"] in section
     assert '<span class="status">insufficient data</span>' in section

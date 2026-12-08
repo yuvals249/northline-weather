@@ -37,7 +37,7 @@ def test_winter_ranking_fields(api_client):
 def test_d16_station_and_county_in_every_answer(api_client):
     body = api_client.get("/v1/rankings/winter", headers=T1).json()
     entries = body["rows"] + body["not_ranked"]
-    assert {e["hub_id"] for e in entries} == {"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf"}
+    assert {e["hub_id"] for e in entries} == {"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"}
     for e in entries:
         assert all(e["location"][k] for k in LOCATION_FIELDS)
         for f in e["figures"]:
@@ -98,7 +98,7 @@ def test_healthz_and_meta(api_client, config):
     h = api_client.get("/healthz")
     assert h.status_code == 200 and h.json()["config_version"] == config.version
     meta = api_client.get("/v1/meta", headers=T1).json()
-    assert len(meta["hubs"]) == 7
+    assert len(meta["hubs"]) == 8
     alpha = meta["hubs"][0]
     assert (alpha["station_county"], alpha["county_name"]) == ("Alpha West County, IL", "Alpha County, IL")
     assert meta["regions"][0]["hubs"] == ["alpha", "bravo", "charlie", "delta"]
@@ -123,7 +123,7 @@ def test_csv_has_every_hub_and_measure_with_location_and_status(make_ask_client,
     assert list(rows[0]) == COLUMNS
     body = client.get("/v1/rankings/winter", headers=T1).json()
     n_measures = len(body["parameters_used"]["measures"])
-    assert len(rows) == 7 * n_measures  # one row per hub and measure, ranked and not ranked
+    assert len(rows) == 8 * n_measures  # one row per hub and measure, ranked and not ranked
 
     # D16: station, station county and event county on every row; the note where they differ
     for r in rows:
