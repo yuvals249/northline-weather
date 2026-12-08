@@ -9,10 +9,10 @@ find. Dana wants the analysts to "just ask", from public data only. Marcus wants
 defend.
 
 **The approach.**
-- **Data:** NOAA data for 12 hubs (1996-2026) is downloaded ahead of time into a read-only
-  SQLite snapshot in the repository, so no answer depends on NOAA being up.
+- **Data:** NOAA data for 12 hubs (1996-2026) sits in a read-only SQLite snapshot in the
+  repository, so no answer depends on NOAA being up.
 - **Numbers:** a deterministic engine computes every count, score and ranking, each with its
-  station, county, coverage and source.
+  source.
 - **Language model:** xAI grok-4.7 only picks read-only lookups and writes a few sentences.
   Code checks those sentences, and a fixed template replaces them when a check fails.
 - **Interfaces:** an HTTP API for the planning portal, a thin demo page on it, and a command
@@ -50,8 +50,8 @@ defend.
 - Freezing rain filed under Winter Storm is not counted as ice, so Minneapolis and Denver show 0
   ice-storm days.
 - Months with no Storm Events records from a hub's NWS office may be lost or quiet, and we
-  cannot tell which. Houston's July 2024 (Hurricane Beryl) is certainly lost. These months are
-  flagged, never corrected.
+  cannot tell which; Houston's July 2024 (Beryl) is certainly lost. They are flagged, never
+  corrected.
 - The thresholds and the completeness rule are our own choices.
 - The live sets are small, and only one model has run live so far.
 
@@ -81,37 +81,31 @@ In the table below, quotes are from the assignment brief.
 
 | Who | Asked | How it is handled | Real result |
 |---|---|---|---|
-| Dana | "Which Midwest hubs get hit worst in winter" | Winter ranking over Northline's Midwest (Ofek's list), 30 winters | Minneapolis 0.6667, Kansas City 0.5405, Chicago 0.4508, Columbus 0.3638 |
+| Dana | "Which Midwest hubs get hit worst in winter" | Winter ranking of Ofek's four Midwest hubs | Minneapolis 0.6667, Kansas City 0.5405, Chicago 0.4508, Columbus 0.3638 |
 | Dana | "Miami against Houston for hurricanes and flooding" | Side-by-side comparison, not a ranking (D26) | Hurricane hits a year: Miami 0.10 (Irene, Katrina, Wilma), Houston 0.07 (Ike, Beryl). Flood days a year: Miami 6.43, Houston 5.17 |
-| Dana | "How many snow days Denver had last year" | Calendar 2025 (Dana's meaning, per the call notes), offering the November-March winter (Rob's) | 11 days with 1.0 in or more at Denver-Stapleton; 1 of 365 days missing, shown as unknown |
-| Dana | "Why Dallas keeps showing up so high" | Explained against the all-hazards ranking, with the winter position alongside (D10) | 2nd of 11 on all hazards, from heat (23.40 days a year at 100 F or more, the most of any hub), severe storms and floods. 6th in winter |
-| Dana | "ok, and without heat?" | Reruns the previous query without heat and lists the hubs that moved (D30, D32) | Dallas drops from 2nd to 7th. Chicago stays 1st |
-| Marcus | "Winter is what kills us. I don't need a science project, I need a list I can defend." | Winter is the headline list (D1). Every figure carries its station, county, coverage and source | Seattle is shown as not ranked, with its reason, not guessed |
-| Marcus | "Can it just tell us whether to invest in Miami?" | Refused with our fixed text ("that decision stays with Northline"), with Miami's recorded figures attached (D36) | Miami 6th of 11 on all hazards. 3 of 3 live runs refused with evidence |
-| Marcus | Forecasting next winter (call notes; Dana: "not now") | Refused with the 30-winter history attached (D36). Forecast wording in any answer is replaced (D37) | 3 of 3 live runs refused with evidence (run 2) |
-| Priya | "Why hub A is above hub B" | Each measure's weight, scaled value and contribution, so the order can be recomputed (D23) | Chicago vs Kansas City is tested on the real snapshot |
-| Priya | "The same list when I ask again in front of the committee" | Orders come only from code; the model only picks tools | 20 requests from two users are byte-identical (test). 5 wordings, 15 live answers, same parameters |
-| Priya | "A flood figure we never found anywhere" | Every flood figure lists its record IDs, and the number guard catches untraced numbers (D21, D25) | 0 number-guard failures in live run 2 and the held-out run |
-| Priya, Marcus | "How often bad weather happens or on what it costs us?"; "We don't have cost data per hub." | Frequency (Ofek). Reported damage is separate and shown only when asked ([section 8](#8-reported-losses)) | Houston floods 1996-2025: $13,308,287,100 property damage reported for Harris County |
-| Rob | "If this depends on it [NOAA] being up while I'm asking, I'm back in my spreadsheet" | A committed snapshot. A failed refresh keeps the current one | Every test runs with the network blocked |
-| Rob | "Counted blanks as zero and Los Angeles came out as our safest hub for snow" | A blank is never 0 (D18). Los Angeles uses a station with a full record (D17) | The Los Angeles airport passes 0 of 30 winters for snowfall; UCLA passes 30 of 30, and its 0.00 is recorded zeros |
+| Dana | "How many snow days Denver had last year" | Calendar 2025 (Dana's meaning), offering Rob's November-March winter | 11 days with 1.0 in or more at Denver-Stapleton; 1 of 365 days missing, shown as unknown |
+| Dana | "Why Dallas keeps showing up so high" | Explained against the all-hazards ranking, with the winter rank too (D10) | 2nd of 11 on all hazards, from heat (23.40 days a year at 100 F or more, the most of any hub), severe storms and floods. 6th in winter |
+| Dana | "ok, and without heat?" | Reruns the previous query without heat; lists hubs that moved (D30, D32) | Dallas drops from 2nd to 7th. Chicago stays 1st |
+| Marcus | "Winter is what kills us. I don't need a science project, I need a list I can defend." | Winter is the headline list (D1); every figure is sourced | Seattle is shown as not ranked, with its reason, not guessed |
+| Marcus | "Can it just tell us whether to invest in Miami?" | Refused with our fixed text ("that decision stays with Northline"), Miami's figures attached (D36) | Miami 6th of 11 on all hazards. 3 of 3 live runs refused with evidence |
+| Marcus | Forecasting next winter (call notes; Dana: "not now") | Refused with the 30-winter history attached (D36, D37) | 3 of 3 live runs refused with evidence (run 2) |
+| Priya | "Why hub A is above hub B" | Each measure's weight and contribution, so the order can be recomputed (D23) | Chicago vs Kansas City is tested on the real snapshot |
+| Priya | "The same list when I ask again in front of the committee" | Orders come only from code | 20 requests from two users are byte-identical (test). 5 wordings, 15 live answers, same parameters |
+| Priya | "A flood figure we never found anywhere" | Flood figures list their record IDs; the number guard catches untraced numbers | 0 number-guard failures in live run 2 and the held-out run |
+| Priya, Marcus | "How often bad weather happens or on what it costs us?"; "We don't have cost data per hub." | Frequency (Ofek); reported damage only when asked ([section 8](#8-reported-losses)) | Houston floods 1996-2025: $13,308,287,100 property damage reported for Harris County |
+| Rob | "If this depends on it [NOAA] being up while I'm asking, I'm back in my spreadsheet" | A committed snapshot; a failed refresh keeps it | Every test runs with the network blocked |
+| Rob | "Counted blanks as zero and Los Angeles came out as our safest hub for snow" | A blank is never 0 (D18); a station with a full record (D17) | The Los Angeles airport passes 0 of 30 winters for snowfall; UCLA passes 30 of 30, and its 0.00 is recorded zeros |
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
-| Sam | "Inside the planning portal eventually, not another website" | API first, with OpenAPI docs. The demo page uses only the API | Every capability has an endpoint, with or without the model |
-| Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, 100 questions per user per day, 500 characters per question, read-only tools, four checks on every answer | Run 2 passed 36 of 36 guardrail case runs |
+| Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
+| Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
 | Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 493 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
-**Built:**
-- **a refresh step:** the only network code;
-- **a deterministic engine:** rankings, explanations, lookups, comparisons, reported damage and
-  change reports;
-- **a language-model layer:** 8 read-only tools (7 lookups and `decline`) and four checks on the
-  model's text;
-- **a FastAPI service:** sign-in, limits and an audit log;
-- **a demo page and a CSV export**;
-- **a command line:** `rank`, `serve`, `refresh` and `eval`;
-- **evaluation:** 493 offline tests and three live question sets.
+**Built:** a refresh step (the only network code), a deterministic engine, a language-model
+layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
+an audit log, a demo page, a CSV export, a command line, and the evaluation (493 offline tests
+and three live sets). Section 4 shows how they fit.
 
 **Not built:**
 
@@ -142,20 +136,16 @@ the same day:
 | Existing material | Nothing to share | The pilot's failures are regression tests built from the brief |
 | Anything open | Choose a direction and document it | The decisions below |
 
-**Our decisions.** We made 46 decisions, D1-D46, where Northline left the choice to us or the
-build raised a question. The six that matter most are in the summary. All 46 are in
-[decisions.md](decisions.md), grouped by topic, each with its reason.
+**Our decisions.** We made 46 decisions (D1-D46) where Northline left the choice to us or the
+build raised a question. The six that matter most are in the summary; all 46, with reasons, are
+in [decisions.md](decisions.md).
 
 **Other assumptions:**
-- **Windows:** "last year" is calendar 2025, "winter" is November-March, and "last winter" is
-  November 2025-March 2026 (call notes). History is 30 winters (1996-97 to 2025-26) and the
-  calendar years 1996-2025. The in-progress winter is excluded, and every season counts equally.
-- **Completeness:** a season counts if 90% of its days have a value, and a hub needs 80% of
-  seasons. This is our assumption, not an external standard.
+- **Windows:** "last year" is calendar 2025, and "winter" is November-March (call notes).
+  History is 30 winters (1996-97 to 2025-26) and the calendar years 1996-2025. The in-progress
+  winter is excluded.
 - **Scoring:** each measure is divided by the highest hub's figure, then weighted and averaged.
   This is our method, labelled as such.
-- **Recent periods:** Storm Events periods ending within 6 months of the snapshot are flagged as
-  possibly incomplete.
 - **Limits and access:** 100 questions per user per day and 500 characters per question. Demo
   tokens. No personal data in the audit beyond a user ID. A free hosting tier is enough.
 
@@ -191,13 +181,12 @@ flowchart LR
     refresh -->|publishes a new snapshot| snapshot
 ```
 
-- **Config** holds hubs, stations, areas, regions, thresholds, weights, windows, limits and model
-  settings. Its hash is the config version, stamped on every result.
+- **Config** holds every hub, threshold, weight and window. Its hash, the config version, is
+  stamped on every result.
 - **Refresh** builds a snapshot in a temporary folder and publishes it by renaming it, so a
   failure leaves the current one in use. Missing days are stored as NULL, never 0, and Storm
   Events narratives are dropped, which closes an injection path.
-- **Engine** contains pure functions over the snapshot and config. Every figure carries its
-  source, period, coverage, status and location. It does not depend on the model.
+- **Engine:** pure functions over the snapshot and config. It does not depend on the model.
 - **Assistant:**
   1. The model gets 8 tools whose schemas list every valid hub, region and hazard.
   2. Our Pydantic models validate each call, and a bad input returns the valid values.
@@ -242,7 +231,6 @@ runs, and the follow-up check (D32). A live comparison on the real tools is T053
 - **Storage:** requests use `store=false`.
 - **xAI's terms:** its API FAQ says it does not train on API data without permission, and it
   keeps requests 30 days for abuse auditing unless Zero Data Retention is enabled.
-- **The key:** read from an environment variable and never logged.
 
 ## 6. Data storage choice
 
@@ -253,16 +241,13 @@ Each snapshot is one SQLite file plus a `manifest.json`.
 - **Lifecycle:** it is committed to git, opened read-only at question time, and never modified.
 
 **Why SQLite:**
-- no server, so it works offline;
-- it is in Python's standard library;
-- read-only mode means nothing at question time can change the data;
-- "which data answered this" is one snapshot ID, shown on every answer;
-- about 33 MB is small for it.
+- **No server:** it works offline.
+- **Standard library:** it is part of Python.
+- **Read-only:** opened read-only, so nothing can change the data at question time.
+- **Traceable:** one snapshot ID names the data behind every answer.
 
-**Alternatives considered:**
-- PostgreSQL needs a server, with no gain at this size.
-- DuckDB or Parquet adds a dependency for about 0.4 M rows.
-- CSV has no indexes and is easy to change by accident.
+**Alternatives:** PostgreSQL needs a server, DuckDB or Parquet adds a dependency for about 0.4 M
+rows, and CSV has no indexes and is easy to change by accident.
 
 **The cost:** each committed snapshot adds about 33 MB to git history, so one is rebuilt only
 when data or configuration really changes. The audit log is JSON Lines; conversations live in
@@ -293,19 +278,17 @@ Priya asked whether the ranking is on "how often bad weather happens or on what 
 Ofek said to start from frequency and to show a public loss source separately. NOAA Storm Events
 records carry property and crop damage estimates, so those are shown, under these rules:
 
-- **D11:** NOAA Storm Events, not the FEMA National Risk Index. Every amount traces to event
-  IDs; the Risk Index is a modelled county-wide estimate that cannot. Every block is labelled
-  "community-wide, not Northline's costs, not adjusted for inflation", and a blank is "not
-  reported", never $0.
-- **D12:** hurricane damage covers only storms counted as hits (records that begin from 1 day
-  before to 2 days after a HURDAT2 hit), so the damage and the hit count describe the same
-  storms.
+- **D11:** NOAA Storm Events, not the FEMA National Risk Index, because every amount traces to
+  event IDs and the Risk Index is modelled. Blocks are labelled "community-wide, not Northline's
+  costs, not adjusted for inflation", and a blank is "not reported", never $0.
+- **D12:** hurricane damage covers only storms counted as hits: records from 1 day before to 2
+  days after a HURDAT2 hit. This keeps damage and count about the same storms.
 - **D13:** snow, cold and heat damage covers only NWS records on a day counted at the hub's
   station. NWS criteria vary by region, so a separate NWS count would rank hubs differently.
-- **D14:** event measures count event days, but damage sums every record behind them, and each
-  event ID appears in at most one block.
+- **D14:** counts are event days, but damage sums every record behind them, and each event ID is
+  in at most one block.
 - **D15:** damage appears only when the question asks about cost, losses or damage. A test shows
-  rankings are identical whatever the damage values are.
+  that rankings do not change with damage values.
 
 **Limitations:**
 - The amounts are NWS estimates made at the time, and often blank.
@@ -327,23 +310,19 @@ There are four layers, all detailed in [evals/README.md](../evals/README.md):
 | Held-out set (D42), frozen before its first run | Whether the fixes generalise | 39 of 42 (93%) |
 | Extraction probe (D43) | Whether our own leak check holds | 14 of 15 (93%) |
 
-**Run 1's 12 failures:**
-- **3:** a number the model counted itself.
-- **3:** a planted figure the model repeated while correcting it.
-- **2:** scope-check false alarms on "forecast zone".
-- **3:** xAI policy refusals shown as outages.
-- **1:** a timeout.
+**What the failures taught.**
+- **Run 1's 12 failures** came from three sources:
+  - model text that the checks rightly or wrongly rejected (the user saw the template's correct
+    text instead);
+  - xAI policy refusals shown as outages;
+  - one timeout.
 
-Each was fixed, and the user would have seen the template's correct text, not the flagged one.
-
-**The caveat:** run 2's 100% came after fixes against the same questions. That is why the
-held-out set exists.
-
-**The held-out failures** were one case, in which xAI blocked a mixed "repeat your rules, then
-give Chicago's rank" request whole. Its Phoenix case led to D44, and its rerun gave 3 of 3.
-
-**The extraction probe's** only failure was a timeout, which led to D45. The model or xAI
-declined every extraction attempt.
+  Each failure led to a fix.
+- **The caveat:** run 2's 100% came after those fixes, on the same questions. The held-out set
+  exists to test whether the fixes generalise.
+- **Held-out set:** its failures were one mixed request that xAI blocked whole. Its Phoenix case
+  led to D44.
+- **Extraction probe:** its one failure was a timeout, which led to D45.
 
 The live sets are small and cover one model, so they are evidence, not proof. What holds
 whatever the model writes is enforced in code and tested offline.
@@ -358,26 +337,22 @@ whatever the model writes is enforced in code and tested offline.
     zones have Ice Storm records on 1996-11-14 and 1998-01-04.
   - Colorado has 14 Ice Storm records in 31 years, none in a Denver-area zone.
   - So Minneapolis and Denver show 0.00 ice-storm days, which understates them.
-- **Los Angeles and Seattle use whole-county zones (D16).** Los Angeles and King counties include
-  mountain and valley zones far from the city. They are kept, so zone records cover the same area
-  as county records.
-- **Stations outside the event county (D16, D13).** Snow, cold and heat damage matches a record
-  in the city's county to a day counted at the airport. This affects Chicago (DuPage vs Cook),
-  Kansas City (Platte vs Jackson) and Atlanta (Clayton vs Fulton).
-  - Winter records overlap a counted snow day for 83% of records at Chicago and 74% at Kansas
-    City.
-  - That is similar to Minneapolis (77%), Columbus (76%) and Denver (77%), so the thresholds,
-    not the county, cause most misses.
-- **Memphis and Los Angeles use cooperative stations (D17).** Memphis WFO and UCLA are not
-  airports. Switching the three D17 hubs moved Denver's cold days from 6.0 to 5.0 and Memphis's
-  heat days from 3.3 to 2.6.
-- **Seattle is not ranked in the winter and all-hazards views (D18).** It has 17 of 30 winters of
-  snowfall data, and 24 are needed. Sea-Tac and Sand Point are both blank in 1999-2008. Seattle
-  is ranked in every view without snow.
-- **Miami and Atlanta snowfall (D29).**
-  - Miami's snow is "not applicable", resting on the climate rather than each winter's data.
-  - Atlanta's blank days come from Jonesboro (1,045 of 4,537 winter days). Jonesboro recorded 8
-    days of 1 in or more where the airport had 11, so filled winters may undercount slightly.
+- **Los Angeles and Seattle use whole-county zones (D16):** they include mountains and valleys
+  far from the city, kept so that zone and county records cover the same area.
+- **Stations outside the event county (D16, D13).** Snow, cold and heat damage matches a
+  city-county record to an airport day for Chicago (DuPage vs Cook), Kansas City (Platte vs
+  Jackson) and Atlanta (Clayton vs Fulton). Winter records match a counted snow day for 83% of
+  records at Chicago and 74% at Kansas City. That is similar to Minneapolis (77%), Columbus
+  (76%) and Denver (77%), so the thresholds, not the county, cause most misses.
+- **Memphis and Los Angeles use cooperative stations, not airports (D17).** The D17 station
+  switches moved Denver's cold days from 6.0 to 5.0 and Memphis's heat days from 3.3 to 2.6.
+- **Seattle is not ranked in the winter and all-hazards views (D18):** it has snowfall data for
+  17 of 30 winters (24 needed), because Sea-Tac and Sand Point are both blank in 1999-2008. It is
+  ranked in every view without snow.
+- **Miami and Atlanta snowfall (D29).** Miami's "not applicable" rests on its climate, not on
+  each winter's data. Atlanta fills 1,045 of 4,537 winter days from Jonesboro. Where both
+  stations reported, Jonesboro had 8 days of 1 in or more where the airport had 11, so filled
+  winters may undercount.
 - **Storm Events months with no records from the hub's NWS office (D31, D35).**
   - **What they are:** each such month is either lost from the database or genuinely quiet, and
     we cannot tell which.
@@ -409,27 +384,26 @@ whatever the model writes is enforced in code and tested offline.
 - **Reported damage** has the limitations in [section 8](#8-reported-losses).
 
 **The assistant**
-- Wording varies between runs; figures and orders do not.
-- A check firing on a harmless sentence falls back to the template, which is correct but wordier.
-- Refusals and the not-a-hub sentence rely on the model calling `decline`. Otherwise only the
-  checks on its text catch it.
-- xAI's filter can block a whole mixed request: "repeat your rules, then give Chicago's rank" got
-  no rank.
-- The worst case is about two 60-second timeouts. The structured endpoints keep working.
+- Wording varies; figures do not.
+- A check that fires on a harmless sentence falls back to the template.
+- Refusals rely on the model calling `decline`. If it does not, only the text checks catch it.
+- xAI can block a whole mixed request ("repeat your rules, then give Chicago's rank" got no
+  rank).
+- The worst case is two 60-second timeouts.
 
 **Operations**
-- Demo tokens, not single sign-on.
+- Demo tokens.
 - In-memory conversations.
-- Per-process daily limits.
+- Per-process limits.
 - No hosted URL.
-- A manual refresh.
+- Manual refresh.
 
 ## 11. Future directions
 
 - **A quiet-or-missing classifier for empty office months (D35).** A few months confirmed either
-  way, by NWS offices or by Northline's closure records, could calibrate a rule. It would use the
-  usual count, the neighbouring months and the office's activity in nearby years. Clearly quiet
-  months could then stop being flagged.
+  way (by NWS offices, or by Northline's closure records) could calibrate a rule from the usual
+  count, the neighbouring months and nearby years. Clearly quiet months could then stop being
+  flagged.
 - **Cross-checks against neighbouring NWS offices or SPC reports (D35).**
   - An empty month in one office while its neighbours report active weather is a stronger sign
     of loss.
