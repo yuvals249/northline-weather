@@ -51,3 +51,31 @@ def test_readme_lists_every_variable():
     readme = (ROOT / "README.md").read_text()
     for v in VARIABLES:
         assert f"| `{v.name}` |" in readme, f"README.md has no row for {v.name}"
+
+
+# ------------------------------------------------------------------------- image (D50)
+
+DOCKERFILE = ROOT / "Dockerfile"
+
+
+def test_dockerignore_keeps_secrets_data_and_the_audit_log_out_of_the_build():
+    ignored = set((ROOT / ".dockerignore").read_text().splitlines())
+    assert {".env", ".env.*", ".git", "data", "var", "config", "evals"} <= ignored
+
+
+def test_the_dockerfile_never_copies_or_sets_a_secret():
+    text = DOCKERFILE.read_text()
+    for line in text.splitlines():
+        if line.startswith(("COPY", "ADD")):
+            assert ".env" not in line and not re.search(r"\s\.\s", line + " "), f"copies too much: {line}"
+        if line.startswith(("ENV", "ARG")):
+            assert not re.search(r"KEY|TOKEN|SECRET|NORTHLINE_", line), f"sets a secret or setting: {line}"
+
+
+def test_the_image_runs_as_a_non_root_user_with_a_healthcheck_on_healthz():
+    text = DOCKERFILE.read_text()
+    users = re.findall(r"^USER (\S+)$", text, flags=re.M)
+    assert users and users[-1] not in {"root", "0"}
+    assert "HEALTHCHECK" in text and "/healthz" in text
+    assert 'CMD ["northline", "serve"]' in text
+    assert "--no-dev" in text and "--frozen" in text

@@ -1,4 +1,4 @@
-# Decisions D1-D49
+# Decisions D1-D50
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -155,3 +155,6 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D49](../specs/001-hub-weather-risk/spec.md#d49). Invalid values and missing tokens stop the
   server; a missing xAI key only disables the assistant.** Why: reviewers may not have a key, and
   everything except `/v1/ask` works without one.
+- **[D50](../specs/001-hub-weather-risk/spec.md#d50). The image holds the code and locked
+  dependencies only, runs as a non-root user, and runs one server process.** Why: conversations
+  and daily limits are in memory, and data, config and secrets stay outside the image.

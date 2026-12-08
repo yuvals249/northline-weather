@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image: D50.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1235,6 +1235,26 @@ is a configuration change only.
   every variable required (every test and local command would need a full environment, and the
   defaults would be repeated in `.env`); stopping `serve` without the key (reviewers without a
   key could not run the service). Made 2026-12-09 (Yuval).
+- <a id="d50"></a>**D50. The container image holds the code and its locked dependencies only, runs
+  as a non-root user, and runs one server process.** Decision: a two-stage `Dockerfile`. The
+  build stage is `python:3.13-slim-bookworm` (Python 3.13, as `.python-version` pins) with the uv
+  0.13.2 binary copied from `ghcr.io/astral-sh/uv:0.13.2`, and runs `uv sync --frozen --no-dev
+  --no-editable` from `uv.lock`. The run stage is the same base with only the virtual environment
+  copied in, user `northline` (uid 10001), and `northline serve` in exec form, so it receives
+  the stop signal. A healthcheck calls `/healthz` with Python's `urllib`, so no curl is installed.
+  `.dockerignore` keeps `.env`, `.env.*`, `.git`, `data/`, `var/`, `config/`, the docs, specs,
+  evals and tests out of the build, so no snapshot, config or secret is in the image (about
+  270 MB as Docker reports it; the virtual environment is 54 MB, 30 MB of it the OpenAI SDK).
+  Exactly one uvicorn process. Reason: conversations and the daily question limits are kept in
+  memory, so several processes would split them; a slim glibc base takes the prebuilt wheels;
+  the lock file makes the build repeatable; non-root limits what a fault in the service can do.
+  Alternatives: distroless (smaller, but no shell, which makes the healthcheck and debugging
+  harder); Alpine (musl, so wheels may need building); several workers (split
+  conversations and limits); baking the snapshot in (a new image for every data change; may be
+  revisited for the hosted deployment). Debian 12 (bookworm), the base agreed for this step, left
+  regular Debian security support in June 2026 and is now on Debian LTS; moving to Debian 13
+  (trixie) is a one-line change, proposed to Yuval and not applied. Made 2026-12-09 (Yuval) in
+  T059.
 
 ### Our assumptions (not asked)
 
