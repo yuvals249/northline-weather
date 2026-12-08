@@ -52,7 +52,10 @@ def format_ranking(result) -> str:
     p = result.parameters_used
     lines = [
         f"Ranking: {p['ranking']}   Region: {p['region']['name']} ({', '.join(p['region']['hubs'])})",
-        f"Window: {p['time_window']['label']} ({p['time_window']['start']} to {p['time_window']['end']})",
+        "Window: " + "; ".join(
+            f"{w['label']} ({w['start']} to {w['end']}; {'winters' if period == 'winter' else 'calendar years'})"
+            for period, w in p["time_windows"].items()
+        ),
         "Weights: " + ", ".join(f"{m['id']}={m['weight']:.4f}" for m in p["measures"])
         + (f"   Excluded hazards: {', '.join(p['excluded_hazards'])}" if p["excluded_hazards"] else ""),
         "",

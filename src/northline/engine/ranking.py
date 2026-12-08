@@ -267,6 +267,11 @@ def rank(
         ],
         "excluded_hazards": sorted(excluded),
         "time_window": describe_window(periods, window),
+        # views mixing winter and calendar-year measures state both windows
+        "time_windows": {
+            period: describe_window(periods_for(cfg, cfg.measure(m), window, year), window)
+            for period, m in sorted({cfg.measure(m).period: m for m in reversed(measure_ids)}.items())
+        },
         "completeness_rule": {
             "min_day_share_per_season": cfg.settings.completeness.min_day_share_per_season,
             "min_season_share": cfg.settings.completeness.min_season_share,

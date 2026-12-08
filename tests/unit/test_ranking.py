@@ -117,6 +117,9 @@ def test_parameters_and_method_are_shown(config, snapshot):
     r = rank(config, snapshot, "winter")
     p = r.parameters_used
     assert p["time_window"]["label"] == "2021-22 to 2025-26"
+    assert list(p["time_windows"]) == ["winter"]
+    mixed = rank(config, snapshot, "all", exclude_hazards=["hurricane"]).parameters_used["time_windows"]
+    assert {k: v["label"] for k, v in mixed.items()} == {"calendar_year": "2021 to 2025", "winter": "2021-22 to 2025-26"}
     assert [m["id"] for m in p["measures"]] == ["cold_days", "ice_storms", "snow_days"]
     assert all(m["source"] for m in p["measures"])
     assert "highest figure" in r.method
