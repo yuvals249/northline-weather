@@ -1,0 +1,55 @@
+# HTTP API Contract
+
+Base path `/v1`. JSON in and out, except the CSV export. FastAPI also serves the generated
+OpenAPI schema at `/openapi.json` and docs at `/docs`; this file is the human-readable contract.
+
+All `/v1` endpoints require `Authorization: Bearer <token>` (demo tokens from the environment).
+Every response that contains figures includes `snapshot_id`, `data_as_of` and `config_version`.
+Field shapes are defined in [data-model.md](../data-model.md) section 3.
+
+## Natural-language questions (uses the LLM)
+
+### `POST /v1/ask`
+
+Request:
+
+```json
+{ "question": "Which Midwest hubs get hit worst in winter?", "conversation_id": null }
+```
+
+Response `200`: `Answer` (narrative, structured results, query, changed fields, refusal flag,
+guard result, snapshot and config version). A follow-up sends the returned `conversation_id`.
+
+Errors: `400` question empty or over `max_question_chars`; `401` missing or unknown token;
+`429` daily question limit reached; `503` LLM unavailable (structured endpoints below still
+work).
+
+## Structured endpoints (no LLM; same engine the tools use)
+
+| Method and path | Query parameters | Returns |
+|-----------------|------------------|---------|
+| `GET /v1/meta` | none | hubs, regions, hazards, measures with thresholds and sources, windows, current snapshot, config version |
+| `GET /v1/rankings/{group}` | `group` = `winter` or `all` or a hazard; `region`, `exclude` (hazards, repeatable), `window`, `year` | `RankingResult` |
+| `GET /v1/rankings/{group}.csv` | same as above | CSV, one row per hub and measure, with source, coverage, snapshot and config version columns |
+| `GET /v1/hubs/{hub_id}/figures` | `measure` (repeatable), `window`, `year` | list of `Figure` |
+| `GET /v1/compare` | `hubs` (2 or more), `hazards` (repeatable), `window` | figures per hub and hazard, with `not_applicable` where configured |
+| `GET /v1/explain` | `hub`, optional `other`, plus the ranking parameters | `Explanation` |
+| `GET /v1/changes` | optional `hub`, optional `from`, `to` snapshot IDs (default: previous and current) | `ChangeReport`, or `404` with a message if there is no earlier snapshot |
+
+Unknown hub or region: `404` with the list of configured hubs or regions.
+
+## Operations
+
+| Method and path | Auth | Purpose |
+|-----------------|------|---------|
+| `GET /healthz` | none | liveness, current snapshot ID, config version |
+| `GET /` | none | demo UI (static page that calls the endpoints above) |
+
+Data refresh is not an HTTP endpoint: it runs from the CLI (`northline refresh`) by an operator,
+so no API caller can trigger network access to NOAA.
+
+## Guarantees
+
+- Same parameters, snapshot and config give byte-identical JSON for structured endpoints.
+- No endpoint writes data except the audit log.
+- `/v1/ask` results contain only figures produced by the structured engine.

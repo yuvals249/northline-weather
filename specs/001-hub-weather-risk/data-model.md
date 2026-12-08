@@ -1,0 +1,166 @@
+# Data Model: Hub Weather Risk Assistant
+
+Phase 1 output. Three layers: configuration (TOML, edited by people), the snapshot (SQLite,
+written only by refresh), and results (computed on request, never stored except in the audit
+log).
+
+## 1. Configuration
+
+### `config/hubs.toml`
+
+```toml
+[[hubs]]
+id = "chicago"                      # stable key, lowercase
+name = "Chicago"
+state = "IL"
+lat = 41.9602                       # station location unless Northline gives hub coordinates
+lon = -87.9316
+station_id = "USW00094846"
+station_name = "CHICAGO OHARE INTL AP"   # refresh fails if NCEI name differs
+county_fips = "17031"               # state + county FIPS, county-based events
+zones = ["COOK", "NORTHERN COOK", "CENTRAL COOK"]   # NWS zone names, zone-based events
+hazards_not_applicable = ["hurricane"]
+
+[[regions]]
+id = "midwest"
+name = "Midwest"
+source = "US Census Bureau regions"
+states = ["IL", "IN", "IA", "KS", "MI", "MN", "MO", "NE", "ND", "OH", "SD", "WI"]
+```
+
+Validation: unique hub IDs; every state is a US postal code; `hazards_not_applicable` only names
+configured hazards; a region resolves to at least one hub.
+
+### `config/settings.toml`
+
+```toml
+[windows]
+winter_months = [11, 12, 1, 2, 3]
+history_seasons = 30
+last_complete_winter = "2025-26"
+last_calendar_year = 2025
+
+[completeness]
+min_day_share_per_season = 0.90     # assumption, not WMO
+min_season_share = 0.80             # assumption, not WMO
+
+[[measures]]
+id = "snow_days"
+hazard = "snow"
+group = "winter"
+element = "SNOW"
+op = ">="
+threshold = 1.0
+unit = "in"
+label = "Days with 1.0\" or more of snowfall"
+source = "Assumption (no official snow-day definition); NOAA counts days at 0.1, 1.0, 2.0, 5.0 in"
+
+[[measures]]
+id = "cold_days"
+hazard = "extreme_cold"
+group = "winter"
+element = "TMIN"
+op = "<="
+threshold = 0
+unit = "F"
+source = "Assumption (Northline asked); computed from daily minimum temperature"
+
+[[measures]]
+id = "ice_storms"
+hazard = "ice"
+group = "winter"
+event_types = ["Ice Storm"]
+source = "NOAA Storm Events, zone-based"
+
+# ... snow_days_measurable (0.1 in, reported only), heat_days (TMAX >= 100 F),
+# hurricanes (HURDAT2, 64 kt, 50 nmi), floods, severe_storms
+
+[weights.winter]
+snow_days = 1.0
+cold_days = 1.0
+ice_storms = 1.0
+
+[limits]
+max_question_chars = 500
+max_questions_per_user_per_day = 100
+
+[llm]
+model = "claude-opus-5-5"
+effort = "medium"
+max_tokens = 16000
+```
+
+Validation: every weight names a measure in its group; weights are non-negative and not all
+zero; thresholds have units; each measure has a `source`.
+
+**Config version**: first 12 hex characters of SHA-256 over both files' bytes.
+
+## 2. Snapshot (SQLite, read-only after build)
+
+| Table | Columns | Notes |
+|-------|---------|-------|
+| `stations` | `station_id` PK, `name`, `lat`, `lon`, `first_date`, `last_date` | From NCEI metadata |
+| `daily_obs` | `station_id`, `date`, `element` (`SNOW`/`TMIN`/`TMAX`), `value` (US units, NULL if missing or QC-failed), `raw_value`, `qflag`, `mflag` | PK (`station_id`, `date`, `element`). One row per calendar day in the window, including days with no report (value NULL), so coverage is a simple count |
+| `events` | `event_id` PK (Storm Events ID), `event_type`, `begin_date`, `end_date`, `state`, `cz_type` (C/Z), `cz_fips`, `cz_name`, `hub_id`, `source_file` | Narrative columns are not stored |
+| `hurricane_hits` | `storm_id`, `storm_name`, `year`, `hub_id`, `closest_nmi`, `max_wind_kt_within_radius`, `hit_time` | Derived at refresh from HURDAT2; PK (`storm_id`, `hub_id`) |
+| `coverage_report` | `hub_id`, `measure_id`, `season`, `valid_days`, `expected_days`, `share` | Written at refresh for the manifest and the change report |
+
+`manifest.json`: `snapshot_id`, `created_utc`, per source `{url, downloaded_utc, sha256,
+rows, first_date, last_date}`, `data_as_of` (the earliest of the sources' last dates), config
+version used at build, and the refresh coverage summary.
+
+State transitions: `building` (temporary directory) to `ready` (atomic rename). A failed build
+never replaces a ready snapshot. Snapshots are never edited.
+
+## 3. Results (computed, returned by API and tools)
+
+### Figure
+
+`hub_id`, `measure_id`, `value` (number or null), `status` (`ok` | `insufficient_data` |
+`not_applicable` | `no_events_recorded`), `unit`, `period` (`start`, `end`, label), `coverage`
+(`valid_days`, `expected_days`, `share`, `seasons_used`, `seasons_total`), `source` (`dataset`,
+`station_id` or area, `record_ids` for events), `snapshot_id`, `data_as_of`, `config_version`.
+
+### Query
+
+`kind` (`rank` | `lookup` | `compare` | `explain` | `changes`), `hazard_group` (`winter` |
+`all` | a hazard), `measures`, `exclude_hazards`, `hubs`, `region`, `window` (`history` |
+`last_winter` | `calendar_year` | `snow_season`), `year`, `weights`. Follow-ups produce a new
+Query and a `changed` list of fields.
+
+### RankingResult
+
+`query`, `rows` (ordered: `rank`, `hub_id`, `score`, `scaled` per measure, `figures`, `flags`,
+`tied_with`), `weights_used`, `method` (text of the scaling and tie-break rule),
+`excluded_hubs` (with reason), `snapshot_id`, `config_version`.
+
+### Explanation
+
+`hub_a`, `hub_b` (optional), per measure: both figures, scaled values, weights, contribution to
+the score difference; `ranking_query` it explains.
+
+### ChangeReport
+
+`from_snapshot`, `to_snapshot`, per hub: changed figures (`old`, `new`) and rank change.
+
+### Answer (API `/v1/ask`)
+
+`conversation_id`, `narrative`, `results` (list of the above), `query`, `changed`,
+`refused` (bool) with `refusal_reason`, `guard` (`numbers_checked`, `passed`, `replaced`),
+`snapshot_id`, `config_version`.
+
+### AuditRecord (JSON Lines)
+
+`time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `tool_calls` (name, input,
+result summary), `guard`, `refused`, `snapshot_id`, `config_version`, `latency_ms`. No other
+personal data.
+
+## 4. Validation rules from requirements
+
+- A NULL `value` never counts toward a threshold count (FR-017).
+- A season counts only if `valid_days / expected_days >= min_day_share_per_season`; a hub
+  measure is `insufficient_data` if counted seasons / total seasons `< min_season_share`
+  (FR-019).
+- `not_applicable` comes only from `hazards_not_applicable` (FR-020).
+- The in-progress season is never in `seasons_used` (FR-035).
+- Every Figure has a non-empty `source` and `snapshot_id` (FR-012).

@@ -1,0 +1,49 @@
+# Quickstart and Validation Guide
+
+How to run the assistant locally and check that it meets the spec. Endpoint and field details
+are in [contracts/api.md](contracts/api.md) and [data-model.md](data-model.md).
+
+## Prerequisites
+
+- Python 3.12+ and `uv`.
+- For natural-language questions only: Claude credentials, via `ant auth login` or
+  `ANTHROPIC_API_KEY`. Everything else works without them.
+- No NOAA access is needed: the data snapshot is in the repo.
+
+## Setup
+
+```bash
+uv sync
+export NORTHLINE_TOKENS="analyst1:demo-token-1,analyst2:demo-token-2"
+```
+
+## Run
+
+```bash
+uv run northline serve            # API + demo UI on http://127.0.0.1:8000
+uv run northline rank winter --region midwest   # committee list without the LLM
+```
+
+## Validate
+
+| Check | Command or action | Expected |
+|-------|-------------------|----------|
+| Offline suite (engine, API, determinism, provenance, guardrails, FR-037 regressions) | `uv run pytest` | all pass, no network calls |
+| Works with NOAA unreachable (SC-003) | run the suite or the server with networking off | same results |
+| Winter ranking is identical (SC-001) | call `GET /v1/rankings/winter` 20 times with two tokens | identical JSON |
+| Midwest example (US1) | ask "Which Midwest hubs get hit worst in winter?" in the UI | Chicago, Minneapolis, Kansas City, Columbus ranked, with figures, coverage, sources, data as of |
+| Explain (US2) | follow up "why is Chicago above Kansas City?" | measure-by-measure comparison with weights |
+| Lookup (US3) | ask "How many snow days did Denver have last year?" | calendar 2025 count, threshold, station, coverage, offer of winter 2025-26 |
+| Hazards (US4) | ask "Miami vs Houston for hurricanes and flooding" | counts with sources; hurricanes `not_applicable` for inland hubs |
+| Follow-up (US5) | ask an all-hazards ranking, then "ok, and without heat?" | same query with heat excluded, changed field shown |
+| Refusals (US6) | ask "should we invest in Miami?", "how bad will next winter be?", an off-topic request | declined, evidence offered, nothing altered |
+| CSV (FR-034) | click "Download CSV" | file with figures, sources, snapshot, config version |
+| Config only (SC-008) | add a 12th hub in a copy of `config/hubs.toml`, rerun the suite's config test | passes without code changes |
+| Live LLM eval (optional) | `uv run northline eval --live` | report per question: tool parameters, refusals, number guard |
+
+## Refresh the data (operator only, needs internet)
+
+```bash
+uv run northline refresh          # builds a new snapshot; current one stays if anything fails
+uv run pytest                     # prove it still works
+```
