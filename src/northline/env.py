@@ -33,7 +33,7 @@ class Variable:
 
 VARIABLES: tuple[Variable, ...] = (
     Variable("XAI_API_KEY", "xAI API key for the assistant (/v1/ask); without it the assistant is disabled and everything else works", "<your-xai-api-key>", secret=True),
-    Variable("NORTHLINE_TOKENS", "sign-in tokens as user:token pairs separated by commas; serve stops without it", "<user:token,user:token>", secret=True),
+    Variable("NORTHLINE_TOKENS", "sign-in tokens as user:token pairs separated by commas, each token visible ASCII with no spaces; serve stops without it", "<user:token,user:token>", secret=True),
     Variable("NORTHLINE_HOST", "address the server listens on (Docker sets its own inside the container)", "<host>"),
     Variable("NORTHLINE_PORT", "port the server listens on; with Docker, the port published on 127.0.0.1", "<port>"),
     Variable("NORTHLINE_CONFIG", "configuration folder holding settings.toml and hubs.toml", "<config-dir>"),

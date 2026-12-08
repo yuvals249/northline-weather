@@ -17,7 +17,7 @@ answer that is the same every time, with every number traced to public NOAA data
 
 The design document, [docs/design.md](docs/design.md), explains what was built and why, the
 key assumptions and decisions, the architecture and the known limitations. Every decision
-(D1-D51) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
+(D1-D52) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
 ## Quick start with Docker (no xAI key needed)
@@ -30,7 +30,7 @@ You need Docker with Compose v2.
    uncomment `XAI_API_KEY` and add your key; every other line is optional and commented out
    ([Environment variables](#environment-variables)).
 3. Run `docker compose up --build`, open http://127.0.0.1:8000 (or the port you set in
-   `NORTHLINE_PORT`) and sign in with one of your tokens.
+   `NORTHLINE_PORT`) and enter one of your tokens in the sign-in bar at the top.
 
 Without a key, everything except the assistant works: every structured endpoint (rankings,
 figures, explanations, comparisons, damage, changes), the CSV export and the command line. The
@@ -71,8 +71,9 @@ The API needs at least one sign-in token, given as `user:token` pairs in `NORTHL
 uv run --env-file .env northline serve        # API and demo page on http://127.0.0.1:8000
 ```
 
-- **Demo page:** open http://127.0.0.1:8000. It asks once for a token (for example
-  `demo-token-1`) and keeps it for the browser session.
+- **Demo page:** open http://127.0.0.1:8000 and enter a token (for example `demo-token-1`) in
+  the sign-in bar at the top; it is kept for the browser session. A wrong token is cleared with
+  "Invalid sign-in token. Please enter it again.", and "Change token" switches to another (D52).
 - **API documentation:** the OpenAPI pages are at http://127.0.0.1:8000/docs.
 - **Without a key:** `serve` starts with a warning that the assistant is disabled. The question
   box then replies that the assistant is unavailable and points to the structured endpoints,
@@ -110,7 +111,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 554 tests and runs in about 8 seconds. A fixture blocks every network
+The offline suite has 565 tests and runs in about 8 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -179,7 +180,7 @@ every audit line.
 | Variable | What it does | Default when unset |
 |---|---|---|
 | `XAI_API_KEY` | xAI API key for the assistant | none: the assistant is disabled, everything else works |
-| `NORTHLINE_TOKENS` | sign-in tokens, `user:token` pairs separated by commas | none: `serve` stops |
+| `NORTHLINE_TOKENS` | sign-in tokens, `user:token` pairs separated by commas; each token visible ASCII with no spaces (D52) | none: `serve` stops |
 | `NORTHLINE_HOST` | address the server listens on | `127.0.0.1` |
 | `NORTHLINE_PORT` | port the server listens on (Docker: the port published on 127.0.0.1) | `8000` |
 | `NORTHLINE_CONFIG` | configuration folder | `config` |
@@ -199,10 +200,10 @@ startup, without secrets.
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
-- [docs/decisions.md](docs/decisions.md): every decision (D1-D51), one line each.
+- [docs/decisions.md](docs/decisions.md): every decision (D1-D52), one line each.
 - [evals/README.md](evals/README.md): the evaluation in detail.
 - [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
-  Northline's answers and the full text of decisions D1-D51.
+  Northline's answers and the full text of decisions D1-D52.
 - [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
   plan.
 - [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research
