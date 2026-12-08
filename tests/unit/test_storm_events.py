@@ -79,6 +79,9 @@ def test_damage_parsing_blank_zero_and_suffixes():
     assert parse_damage("0.5B") == 500_000_000.0
     assert parse_damage("12") == 12.0
     assert parse_damage("abc") is None
+    # 1996-2006 files omit the leading zero
+    assert parse_damage(".5K") == 500.0
+    assert parse_damage(".01M") == 10_000.0
 
 
 def test_damage_stored_null_when_blank_and_unparseable_counted():

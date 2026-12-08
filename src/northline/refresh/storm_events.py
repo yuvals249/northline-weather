@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from northline.config import Hub
 
 DETAILS_RE = re.compile(r"StormEvents_details-ftp_v1\.0_d(\d{4})_c(\d{8})\.csv\.gz")
-_DAMAGE_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([KMB]?)\s*$", re.IGNORECASE)
+_DAMAGE_RE = re.compile(r"^\s*(\d+(?:\.\d*)?|\.\d+)\s*([KMB]?)\s*$", re.IGNORECASE)
 _MULTIPLIER = {"": 1, "K": 1_000, "M": 1_000_000, "B": 1_000_000_000}
 
 
