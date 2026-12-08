@@ -224,3 +224,20 @@ def test_d31_office_months_without_records(real):
     assert "BERYL (2024-07-08)" in h.coverage_note
     ike = next(s for s in h.storms if s.name == "IKE")
     assert not ike.hit_month_without_office_records
+
+
+def test_d53_midwest_winter_view_names_each_office(real):
+    """The demo question "Which Midwest hubs get hit worst in winter": each hub's ice-storm figure
+    names its NWS office and N of M months, so the answer can say which hub and how many."""
+    from northline.assistant.tools import dispatch
+
+    cfg, snap = real
+    view = dispatch(cfg, snap, "rank_hubs", {"group": "winter", "region": "midwest"}).output
+    gaps = {row["hub_id"]: row["figures"]["ice_storms"]["office_gaps"] for row in view["ranked"]}
+    assert gaps == {
+        "minneapolis": {"office": "MPX", "months_without_records": 20, "months_in_window": 150},
+        "kansas_city": {"office": "EAX", "months_without_records": 17, "months_in_window": 150},
+        "chicago": {"office": "LOT", "months_without_records": 21, "months_in_window": 150},
+        "columbus": {"office": "ILN", "months_without_records": 15, "months_in_window": 150},
+    }
+    assert all(gaps[h]["office"] == cfg.hub(h).wfo for h in gaps)

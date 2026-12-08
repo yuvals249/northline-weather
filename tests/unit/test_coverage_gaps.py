@@ -1,4 +1,4 @@
-"""Snowfall gaps and Storm Events gaps (D29, D31).
+"""Snowfall gaps and Storm Events gaps (D29, D31, D53).
 
 D29: a hazard that cannot occur at a hub is configured as not applicable with its reason, and a
 backup station fills only the days the hub's station leaves blank. D31: months in which a hub's
@@ -6,6 +6,7 @@ NWS office has no Storm Events records at all are listed on every Storm Events f
 block they fall in. Expected values come from the fixture design in tests/fixtures/build_fixture.py.
 """
 
+import json
 import shutil
 import sqlite3
 from datetime import date, timedelta
@@ -13,6 +14,7 @@ from datetime import date, timedelta
 import pytest
 from pydantic import ValidationError
 
+from northline.assistant.providers.scripted import ScriptedTurn
 from northline.assistant.template import lookup_text
 from northline.assistant.tools import dispatch
 from northline.config import load_config
@@ -280,3 +282,39 @@ def test_d33_csv_backup_and_reason_columns(with_backup, hotel_without_snow, snap
     hotel = rows[("hotel", "snow_days")]
     assert hotel["status"] == "not applicable" and hotel["value"] == ""
     assert hotel["not_applicable_reason"] == "No snowfall of 1 inch or more on record."
+
+
+# ---------------------------------------------------------------- D53: the office and N of M in the ranking view
+
+
+def _figs(view, hub_id):
+    return next(e for e in view["ranked"] + view["not_ranked"] if e["hub_id"] == hub_id)["figures"]
+
+
+def test_d53_ranking_view_names_the_office_and_the_months(config, snapshot):
+    """Demo review: the bare count ("office_months_without_records": 20) led to "ice-storm counts
+    have office months without records", with no hub, office or N of M. The view now gives all three."""
+    view = dispatch(config, snapshot, "rank_hubs", {"group": "winter"}).output
+    for hub in ("alpha", "bravo"):  # one office, one gap month in the 20 winter months
+        assert _figs(view, hub)["ice_storms"]["office_gaps"] == {"office": "FXA", "months_without_records": 1, "months_in_window": 20}
+    assert "office_gaps" not in _figs(view, "charlie")["ice_storms"]
+    assert "office_months_without_records" not in json.dumps(view)  # neither the bare count nor the flag
+    assert view["office_gaps_meaning"].endswith("so a 0 there is not confirmed")
+    floods = dispatch(config, snapshot, "rank_hubs", {"group": "all"}).output
+    assert _figs(floods, "golf")["floods"]["office_gaps"] == {"office": "FXG", "months_without_records": 1, "months_in_window": 48}
+    # the explanation uses the same figure view
+    ex = dispatch(config, snapshot, "explain_ranking", {"group": "winter", "hub_id": "alpha"}).output
+    (ice,) = [ln for ln in ex["measures"] if ln["id"] == "ice_storms"]
+    assert ice["hub_a"]["figure"]["office_gaps"]["office"] == "FXA" and "office_gaps_meaning" in ex
+
+
+def test_d53_no_meaning_when_no_figure_has_gaps(config, snapshot):
+    view = dispatch(config, snapshot, "rank_hubs", {"group": "snow_days"}).output
+    assert "office_gaps_meaning" not in view
+
+
+def test_d53_a_sentence_naming_the_office_passes_the_number_guard(make_ask_client):
+    text = "Alpha and Bravo share NWS office FXA, which has no records in 1 of 20 months, so an ice-storm 0 there is not confirmed."
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text=text)])
+    a = client.post("/v1/ask", json={"question": "Which hubs get hit worst in winter?"}, headers={"Authorization": "Bearer token-one"}).json()
+    assert a["narrative_source"] == "model" and a["narrative"] == text and a["guard"]["failed_numbers"] == []

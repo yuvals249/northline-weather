@@ -186,6 +186,23 @@ def test_rendered_damage_is_a_separate_labelled_panel(make_ask_client, config):
     assert "Records not included: 1 (station days unknown 1)" in echo
 
 
+def _row(html: str, hub_id: str) -> str:
+    return html.split(f'<tr data-hub="{hub_id}"', 1)[1].split("</tr>", 1)[0]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d53_ranking_table_names_the_office_and_the_months(make_ask_client):
+    """Demo review: the page showed office gaps only in the CSV. Each ranked or not-ranked hub with
+    a gap now says, in its notes, which measure, which NWS office and N of M months."""
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    html = render(client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json())
+    note = "Ice storms: NWS office FXA has no records in 1 of 20 months; a 0 there is not confirmed"
+    for hub in ("alpha", "bravo"):
+        assert note in _row(html, hub)
+    assert "office-gaps" not in _row(html, "charlie")
+
+
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
     turns = [

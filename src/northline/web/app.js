@@ -104,7 +104,7 @@
         html += "<td>" + figureCell(f) + "</td>";
       });
       var notes = row.tied_with.length ? "tied with " + row.tied_with.join(", ") : "";
-      html += "<td>" + esc(notes) + "</td></tr>";
+      html += "<td>" + esc(notes) + gapsNotes(row.figures) + "</td></tr>";
     });
     html += "</tbody></table>";
 
@@ -115,7 +115,7 @@
         html += '<li data-hub="' + esc(nr.hub_id) + '"><strong>' + esc(nr.hub_name) + "</strong>: not ranked - " +
           esc(nr.reason) + ". Figures: " + nr.figures.map(function (f) {
             return esc(measureName(f.measure_id)) + " " + figureCell(f);
-          }).join("; ") + locationHtml(nr.location) + "</li>";
+          }).join("; ") + gapsNotes(nr.figures) + locationHtml(nr.location) + "</li>";
       });
       html += "</ul></div>";
     }
@@ -201,6 +201,18 @@
     var b = f.source.backup_station;
     if (b) text += "; " + b.days_filled + " blank days filled from " + b.station_id + " " + b.station_name + " (" + b.distance_km + " km)";
     return esc(text) + gapsHtml(c.office_gaps);
+  }
+
+  // D53: one short line per figure whose NWS office has months with no records, for the ranking
+  // table, naming the measure, the office and N of M months.
+  function gapsNotes(figures) {
+    return figures.map(function (f) {
+      var g = f.coverage && f.coverage.office_gaps;
+      if (!g || !g.months || !g.months.length) return "";
+      return '<div class="note office-gaps" data-wfo="' + esc(g.wfo) + '">' + esc(measureName(f.measure_id)) +
+        ": NWS office " + esc(g.wfo) + " has no records in " + g.months.length + " of " + g.months_in_window +
+        " months; a 0 there is not confirmed</div>";
+    }).join("");
   }
 
   // D31: months with no Storm Events records at all from the hub's NWS office.
@@ -581,7 +593,7 @@
     };
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);
