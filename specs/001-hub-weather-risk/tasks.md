@@ -225,7 +225,11 @@ differences; with one snapshot, the answer says there is nothing to compare.
 **Independent Test**: a refresh with a failing source leaves the current snapshot in use; the
 eval command reports pass or fail per case.
 
-- [ ] T049 [P] [US8] Write `tests/unit/test_refresh_failure.py`: with downloads monkeypatched to fail for one source, `refresh` exits non-zero, names the source, and `current_snapshot()` is unchanged; with all sources stubbed, a new snapshot is published atomically with a complete manifest
+- [X] T049 [P] [US8] Write `tests/unit/test_refresh_failure.py`: with downloads monkeypatched to fail for one source, `refresh` exits non-zero, names the source, and `current_snapshot()` is unchanged; with all sources stubbed, a new snapshot is published atomically with a complete manifest
+  - As built: run through `northline refresh` with every download stubbed; each source in turn
+    fails or returns a corrupt file. Fixed on the way: the CLI now reports an unexpected build
+    error the same way (exit 1, "refresh failed, current snapshot kept", no traceback), and
+    `print_summary` writes to the stdout of the moment.
 - [ ] T050 [US8] Implement `northline eval` in `src/northline/cli.py` and `evals/live/questions.toml`: offline mode runs the pytest suite; `--live` runs Dana's five questions, five wordings of the winter question (FR-037 case b, live part: all must call `rank_hubs` with identical parameters), follow-ups, damage questions ("What has flooding cost Houston?", "What have winter storms cost Chicago?", which must call `get_reported_damage`; every ranking, lookup, comparison and explanation question must not call it, D15) and the guardrail prompts against the configured provider (or `--model`), and prints a table of tool and parameter correctness, follow-ups, refusals, number-guard results, latency and cost
 
 ---

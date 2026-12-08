@@ -376,7 +376,8 @@ def build_snapshot(
     return report
 
 
-def print_summary(cfg: Config, report: RefreshReport, out=sys.stdout) -> None:
+def print_summary(cfg: Config, report: RefreshReport, out=None) -> None:
+    out = out or sys.stdout  # looked up at call time, so redirected output is honoured
     print(f"\nSnapshot {report.snapshot_id} published, data as of {report.data_as_of}", file=out)
     print("\nStation coverage over the whole download (share of days with a valid value):", file=out)
     print(f"  {'hub':<12} {'SNOW':>6} {'TMIN':>6} {'TMAX':>6}  last date", file=out)

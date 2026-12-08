@@ -23,6 +23,9 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
     except SourceFailed as exc:
         print(f"refresh failed, current snapshot kept: source {exc}", file=sys.stderr)
         return 1
+    except Exception as exc:  # a bug or a local problem (disk, permissions): same promise, no traceback
+        print(f"refresh failed, current snapshot kept: unexpected error {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
     print_summary(cfg, report)
     return 0
 
