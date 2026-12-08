@@ -292,6 +292,7 @@ def create_app(
                 "refused": a.refused,
                 "refusal_reason": a.refusal_reason,
                 "provider_error": outcome.provider_error,
+                "provider_retries": outcome.provider_retries,
                 "provider": a.provider,
                 "model": a.model,
                 "usage": {**vars(outcome.usage), "model_requests": outcome.model_requests},

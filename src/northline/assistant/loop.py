@@ -4,7 +4,8 @@ One question: the first request uses tool_choice "auto"; a turn with no tool cal
 once with "required" (decline is always a valid choice); at most `max_requests_per_question`
 requests; all tool results of a turn go back together. The narrative is the model's text only
 if it passes the number guard; otherwise, and on any provider error, decline or empty text, the
-fixed template renders the tool results. No second model is ever called.
+fixed template renders the tool results. No second model is ever called. A timeout is retried
+once per question with the same request, and the retry is recorded (D45).
 
 The answer's main query (D30) is the first result-producing tool call; later calls support it
 (for example the winter position given with an all-hazards explanation, D10). Only when an
@@ -131,6 +132,7 @@ class Outcome:
     usage: Usage
     model_requests: int
     model_text: str | None = None  # the model's final text, also when the guard replaced it (eval, D40)
+    provider_retries: list[str] = field(default_factory=list)  # D45: e.g. ["timeout: APITimeoutError"]
 
 
 def _changed(previous: dict[str, Any] | None, current: dict[str, Any] | None) -> list[str]:
@@ -233,17 +235,22 @@ def ask(
     refusal_reason: str | None = None
     evidence_hubs: list[str] = []
     evidence_hazards: list[str] = []
+    places: list[str] = []
     text: str | None = None
     provider_error: str | None = None
     usage = Usage()
     requests = 0
     tool_choice = "auto"
     reasked = False
+    retries: list[str] = []  # D45: provider errors retried (at most one timeout per question)
 
     while requests < max_requests:
         try:
             turn = provider.respond(instructions, history, tools, tool_choice)
         except ProviderError as exc:
+            if exc.kind == "timeout" and not retries:
+                retries.append(str(exc))  # D45: one retry per question, same request
+                continue
             provider_error = str(exc)
             if exc.kind == "refusal" and refusal_reason is None:
                 refusal_reason = "provider_refused"  # D41: the provider's own policy declined
@@ -266,6 +273,7 @@ def ask(
                 if res.kind == "decline" and refusal_reason is None:
                     refusal_reason = res.refusal_reason
                     evidence_hubs, evidence_hazards = res.evidence_hubs, res.evidence_hazards
+                    places = res.places
             if refusal_reason:
                 break  # the refusal text is fixed; no further model request is needed
             tool_choice = "auto"
@@ -304,13 +312,18 @@ def ask(
 
     guard = guard_mod.GuardResult()
     if refusal_reason:
-        narrative, source = template.refused_answer_text(refusal_reason, results, evidence), "template"
+        hub_names = [h.name for h in cfg.hubs]
+        shown = template.clean_places(places, hub_names, [h.id for h in cfg.hubs])
+        narrative = template.refused_answer_text(refusal_reason, results, evidence, hub_names, shown)
+        source = "template"
     elif not tool_log and not provider_error:
         # no tool ran even after the re-ask: the model's own text is never the answer
         narrative, source = template.NO_TOOL_ANSWER, "template"
     elif tool_log and not any(t["validation"] == "ok" for t in tool_log):
         # D38: every call was rejected, so no data stands behind any text; say what failed
-        narrative, source = template.tool_error_text([v for v in model_views if v.get("is_error")]), "template"
+        errors = [v for v in model_views if v.get("is_error")]
+        narrative = template.tool_error_text(errors, [h.name for h in cfg.hubs], [h.id for h in cfg.hubs])
+        source = "template"
     elif provider_error or not text:
         infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
         narrative = template.answer_text(results) if results or not infos else infos[0]
@@ -383,7 +396,7 @@ def ask(
         data_as_of=snap.data_as_of,
         config_version=cfg.version,
     )
-    return Outcome(answer, tool_log, provider_error, usage, requests, text)
+    return Outcome(answer, tool_log, provider_error, usage, requests, text, retries)
 
 
 def timed_ask(
