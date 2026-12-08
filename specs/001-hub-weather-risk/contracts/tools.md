@@ -1,9 +1,11 @@
 # LLM Tool Contract
 
-The tools Claude may call. All are read-only wrappers over the same engine functions as the
+The tools the LLM may call. All are read-only wrappers over the same engine functions as the
 structured API endpoints in [api.md](api.md). Each tool is defined with a JSON schema that sets
-`additionalProperties: false` and `strict: true`; inputs are validated again with Pydantic
-before running. There are no tools that write data, fetch URLs or run code.
+`additionalProperties: false`, with enums for hubs, regions, hazards, measures and windows. xAI
+documents no strict-schema mode, so every input is validated with our own Pydantic models before
+running (types, enums, `year` within the configured history); an invalid input returns an error
+result listing valid values. There are no tools that write data, fetch URLs or run code.
 
 | Tool | Input | Output | Maps to |
 |------|-------|--------|---------|
@@ -16,6 +18,13 @@ before running. There are no tools that write data, fetch URLs or run code.
 
 ## Rules enforced by code, not by the prompt
 
+- The first request of a turn uses `tool_choice: "auto"`; an in-scope question or follow-up that
+  produced no tool call is re-asked once with `tool_choice: "required"`.
+- For a follow-up, code compares the new tool input with the previous query and shows the changed
+  parameters; a narrative that claims a change the tool input does not contain fails the
+  follow-up check and is replaced by the template.
+- If the provider errors, times out, declines or returns no usable text, the fixed template
+  renders the tool results; no other model is called.
 - Tool results are the only source of figures. The UI renders them as tables; the narrative is
   checked by the number guard.
 - Unknown hub, region, measure or window returns an error result (`is_error: true`) listing valid

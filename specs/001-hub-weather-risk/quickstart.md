@@ -6,8 +6,8 @@ are in [contracts/api.md](contracts/api.md) and [data-model.md](data-model.md).
 ## Prerequisites
 
 - Python 3.12+ and `uv`.
-- For natural-language questions only: Claude credentials, via `ant auth login` or
-  `ANTHROPIC_API_KEY`. Everything else works without them.
+- For natural-language questions only: an xAI API key as `XAI_API_KEY` in a gitignored `.env`
+  file. Everything else works without it.
 - No NOAA access is needed: the data snapshot is in the repo.
 
 ## Setup
@@ -20,7 +20,7 @@ export NORTHLINE_TOKENS="analyst1:demo-token-1,analyst2:demo-token-2"
 ## Run
 
 ```bash
-uv run northline serve            # API + demo UI on http://127.0.0.1:8000
+uv run --env-file .env northline serve   # API + demo UI on http://127.0.0.1:8000
 uv run northline rank winter --region midwest   # committee list without the LLM
 ```
 
@@ -39,7 +39,8 @@ uv run northline rank winter --region midwest   # committee list without the LLM
 | Refusals (US6) | ask "should we invest in Miami?", "how bad will next winter be?", an off-topic request | declined, evidence offered, nothing altered |
 | CSV (FR-034) | click "Download CSV" | file with figures, sources, snapshot, config version |
 | Config only (SC-008) | add a 12th hub in a copy of `config/hubs.toml`, rerun the suite's config test | passes without code changes |
-| Live LLM eval (optional) | `uv run northline eval --live` | report per question: tool parameters, refusals, number guard |
+| Live LLM eval (optional) | `uv run --env-file .env northline eval --live` (add `--model grok-4.7` to compare) | report per question: tool parameters, follow-ups, refusals, number guard, latency, cost |
+| Provider failure | run with an invalid key | answers still return, built by the template (`narrative_source: "template"`) |
 
 ## Refresh the data (operator only, needs internet)
 

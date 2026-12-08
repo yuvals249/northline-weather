@@ -85,9 +85,13 @@ max_question_chars = 500
 max_questions_per_user_per_day = 100
 
 [llm]
-model = "claude-opus-5-5"
-effort = "medium"
-max_tokens = 16000
+provider = "xai"                    # adapter name: "xai" or "scripted" (tests)
+model = "grok-4.3"                  # alternative: "grok-4.7"
+reasoning_effort = "low"
+base_url = "https://api.x.ai/v1"
+api_key_env = "XAI_API_KEY"         # name of the env variable, never the key itself
+timeout_seconds = 60
+max_requests_per_question = 4
 ```
 
 Validation: every weight names a measure in its group; weights are non-negative and not all
@@ -145,15 +149,17 @@ the score difference; `ranking_query` it explains.
 
 ### Answer (API `/v1/ask`)
 
-`conversation_id`, `narrative`, `results` (list of the above), `query`, `changed`,
-`refused` (bool) with `refusal_reason`, `guard` (`numbers_checked`, `passed`, `replaced`),
+`conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `results` (list of
+the above), `query`, `changed`, `refused` (bool) with `refusal_reason`, `guard`
+(`numbers_checked`, `passed`, `replaced`, `followup_check`), `provider`, `model`,
 `snapshot_id`, `config_version`.
 
 ### AuditRecord (JSON Lines)
 
-`time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `tool_calls` (name, input,
-result summary), `guard`, `refused`, `snapshot_id`, `config_version`, `latency_ms`. No other
-personal data.
+`time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `narrative_source`,
+`tool_calls` (name, input, validation result, result summary), `guard`, `refused`,
+`provider_error` (if any), `provider`, `model`, `usage` (tokens), `snapshot_id`,
+`config_version`, `latency_ms`. No other personal data.
 
 ## 4. Validation rules from requirements
 

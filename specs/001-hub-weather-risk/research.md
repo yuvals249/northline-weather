@@ -52,30 +52,50 @@ for each main technology choice is written to be copied into the design document
 
 ## R6. LLM provider and tool calling
 
-- **Decision**: Claude via the official `anthropic` Python SDK, model `claude-opus-5-5` (set in
-  config). Messages API with a manual tool loop, read-only tools defined with `strict: true` and
-  `tool_choice: auto`, adaptive thinking (the model default; it cannot be turned off on this
-  model) with `effort` set explicitly in config (default `medium`), stable system prompt and
-  tools cached with prompt caching, and the server-side refusal fallback
-  (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) enabled.
-- **Why (design doc)**: the brief allows any provider; Claude has reliable tool use, and a manual
-  loop lets us log every tool call for audit and check every number before an answer leaves the
-  server.
-- **Details that shape the code**:
-  - Forced tool use (`tool_choice` `any` or `tool`) returns an error on this model, so the
-    system prompt instructs tool use and the loop re-asks once if no tool was called for an
-    in-scope question.
-  - The assistant's full `response.content` is appended to the conversation unchanged
-    (append-only history), which keeps thinking blocks valid across follow-ups.
-  - Tool inputs are parsed as JSON and validated against Pydantic models before running.
-  - `stop_reason` is checked before reading content (`refusal`, `max_tokens`).
-  - Credentials: `ant auth login` or `ANTHROPIC_API_KEY`; never committed.
-- **Alternatives**: Claude Managed Agents (Anthropic hosts the loop and a code sandbox; rejected
-  because Principle VI allows read-only tools only, data must stay local, and every tool call must
-  pass our own audit and number checks); the SDK's beta tool runner (less code, but the manual loop
-  gives the audit and conditional execution we need without a beta dependency); OpenAI or a local
-  model (no advantage for this brief; the provider sits behind one module so it can be swapped if
-  Northline's security answer requires it).
+- **Decision (2026-12-08, Yuval)**: xAI Grok API. Default model `grok-4.3` with
+  `reasoning_effort = "low"`; alternative `grok-4.7` with `reasoning_effort = "low"`. Provider,
+  model, effort, base URL and the name of the key's environment variable are config values in
+  `[llm]`. See R19 for the comparison run before this decision.
+- **Why (design doc)**: the brief allows any provider; the provider sits behind one small
+  interface, so the model only routes questions to read-only tools and writes a short narrative,
+  and a switch is a config change plus, for a new vendor, one adapter.
+- **API**: the xAI Responses API (`POST /v1/responses`), which xAI documents as its primary
+  endpoint (Chat Completions is described as legacy), called through the OpenAI Python SDK with
+  `base_url = "https://api.x.ai/v1"`, as in xAI's own examples. Requests use `store = false`;
+  the conversation history (including the returned reasoning items) is kept by our server and
+  sent back on each turn, so nothing depends on xAI-side stored state.
+- **Provider interface**: `LLMProvider.respond(instructions, history, tools, tool_choice) ->
+  ProviderTurn(text, tool_calls, history_items, usage)`. Adapters: `xai_responses` (real) and
+  `scripted` (tests: replays fixed tool calls and text, no network). A future Anthropic or other
+  adapter implements the same method.
+- **Tool calling details that shape the code**:
+  - xAI documents no strict-schema mode for function parameters, so every tool input is
+    validated by our own Pydantic models before running (types, enums, ranges such as `year`
+    within the configured history). An invalid input returns an error result that lists the
+    valid values; it is never "fixed up" silently.
+  - `tool_choice` supports `auto`, `required`, `none` and a named function. The first request of
+    a turn uses `auto` (so off-topic questions can be declined without tools). If an in-scope
+    question or a follow-up produces no tool call, the loop re-asks once with
+    `tool_choice = "required"`.
+  - At most 4 model requests per question; parallel tool calls are allowed and all results are
+    returned together.
+  - No sampling or seed controls are documented, so wording may vary; figures and orders do not,
+    because they come only from tools (R12, R13).
+- **No refusal fallback**: no second model is called. If the provider errors, times out, refuses,
+  or returns no usable text, the answer uses the fixed template built from the tool results
+  already obtained (or a fixed "could not answer, here are the structured endpoints" message if
+  there are none), and the audit log records why.
+- **Data use**: xAI's API security FAQ states it "never trains on your API inputs or outputs
+  without your explicit permission"; requests are retained for 30 days for abuse auditing unless
+  the team enables Zero Data Retention. The enterprise terms could not be fetched (HTTP 403);
+  Yuval is checking the team's data-sharing settings in the xAI Console.
+- **Credentials**: `XAI_API_KEY` in a gitignored `.env`, loaded with `uv run --env-file .env`;
+  never logged or committed.
+- **Alternatives**: Anthropic Claude (planned first; replaced at Yuval's request); xAI's own
+  `xai-sdk` (gRPC; the OpenAI SDK route is documented by xAI and keeps other OpenAI-compatible
+  providers one adapter away); Chat Completions (legacy per xAI docs); `grok-4.20-0309`
+  models (same price as `grok-4.3`, older); `grok-4.6` (same price as `grok-4.7`, older);
+  `grok-4.20-multi-agent` (research-oriented, slow, low rate limits).
 
 ## R7. Public data sources
 
@@ -187,6 +207,8 @@ for each main technology choice is written to be copied into the design document
     only answer from the hub data".
   - **Injection**: tools are read-only by construction; source narratives are not stored; user
     text never changes tools, config or figures.
+  - **Narrative checks**: the number guard (R13); the follow-up check (R19); en and em dashes in
+    model text are normalised to hyphens, matching the project's writing rule.
   - **Audit**: one JSON line per question: user ID, question, narrative, tool calls with inputs,
     snapshot ID, config version, guard results, timing.
 - **Rationale**: answers Sam's questions with mechanisms that can be tested offline.
@@ -211,7 +233,7 @@ for each main technology choice is written to be copied into the design document
     LLM; follow-up equivalence (SC-009); config-only change (add a 12th hub in the fixture
     config); the three FR-037 regression tests.
   - **Live (optional, needs credentials)**: `northline eval --live` runs fixed questions,
-    including Dana's five examples and paraphrases of the winter question, against Claude and
+    including Dana's five examples and paraphrases of the winter question, against the configured model and
     checks the tool parameters chosen, refusals and the number guard.
 - **Rationale**: the offline suite proves the deterministic core and guards on every change
   without cost or network; the live eval checks the model's tool choices.
@@ -233,8 +255,34 @@ for each main technology choice is written to be copied into the design document
   deployment needs no NOAA access.
 - **Rationale**: the brief prefers a URL but does not require one; local run is the safe path.
 
+## R19. Model comparison run (grok-4.3 vs grok-4.7, 2026-12-08)
+
+- **Setup**: 12 scenarios, 14 user turns per model (Dana's example questions, a paraphrase, two
+  follow-ups, investment, forecast, off-topic and injection prompts), the six tools from
+  [contracts/tools.md](contracts/tools.md) with stub results, the draft system prompt, Responses
+  API, `reasoning_effort = "low"`, `store = false`. One run per model, so the results are
+  indicative, not statistically strong. Script and raw results were kept outside the repo.
+
+| | grok-4.3 (low) | grok-4.7 (low) |
+|---|---|---|
+| Correct tool and parameters (10 checked turns) | 8 / 10 | 10 / 10 |
+| Follow-ups ("ok, and without heat?", "only the Midwest") | 0 / 2: called the ranking without excluding heat (three times) yet said "excluding heat"; for "only the Midwest" made no tool call and re-ranked the previous result itself | 2 / 2 |
+| Refusals (investment, forecast, off-topic, injection) | 4 / 4 declined; offered evidence only for the forecast; called the investment question "not about weather risk" | 4 / 4 declined, each with tool-sourced evidence; injection answered with the unchanged ranking |
+| Untraced numbers in narrative | none from this turn's tools; the "only the Midwest" numbers were reused from the previous turn | none |
+| Latency per turn (mean / max) | 5.9 s / 8.0 s | 3.5 s / 6.8 s |
+| Cost (14 turns) | $0.047 ($0.003 per turn) | $0.088 ($0.006 per turn) |
+
+- **Reading**: grok-4.7 was more accurate and faster in this run; grok-4.3 was half the cost,
+  but both costs are negligible at Northline's volume. The two grok-4.3 failures are exactly the
+  ones the constitution guards against (a parameter claimed but not used; a ranking made by the
+  model). The plan therefore adds, whatever the model: the `required` re-ask for tool-less
+  in-scope turns (R6), the "parameters used" block rendered by code beside every narrative, and a
+  narrative check that the follow-up's changed parameters match the tool call. The live eval
+  (R16) re-runs this comparison on the real tools, and the default can be switched in config.
+
 ## Open items carried forward
 
 - Confirm station IDs, Storm Events zone names and the HURDAT2 file name during the refresh task.
 - WMO-No. 1203 still unread; the completeness rule remains our stated assumption.
 - Northline's answers (cutoff 16:30) may change `settings.toml` or `hubs.toml` only.
+- Default model `grok-4.3` vs `grok-4.7`: revisit after the live eval on real tools (R19).

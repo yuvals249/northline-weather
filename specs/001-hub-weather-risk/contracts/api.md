@@ -21,8 +21,10 @@ Response `200`: `Answer` (narrative, structured results, query, changed fields, 
 guard result, snapshot and config version). A follow-up sends the returned `conversation_id`.
 
 Errors: `400` question empty or over `max_question_chars`; `401` missing or unknown token;
-`429` daily question limit reached; `503` LLM unavailable (structured endpoints below still
-work).
+`429` daily question limit reached. If the LLM provider fails or declines, the response is still
+`200`, with `narrative_source: "template"` and the reason in the audit log; if it failed before
+any tool ran, the narrative says so and points to the structured endpoints below, which do not
+use the LLM.
 
 ## Structured endpoints (no LLM; same engine the tools use)
 
