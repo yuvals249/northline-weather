@@ -1,0 +1,179 @@
+# Northline weather risk settings. Every value here can change without a code change.
+# Sources and decisions (D1 to D16) are in specs/001-hub-weather-risk/spec.md, Assumptions.
+
+[windows]
+winter_months = [11, 12, 1, 2, 3]   # call notes: winter = November to March
+history_seasons = 30                # 30 complete winters: 1996-97 to 2025-26
+last_complete_winter = "2025-26"    # the in-progress winter 2026-27 is excluded (FR-035)
+last_calendar_year = 2025           # calendar-year window: 1996-2025
+
+[completeness]
+min_day_share_per_season = 0.90     # our assumption, not WMO (WMO-No. 1203 not yet read)
+min_season_share = 0.80             # our assumption, not WMO
+event_lag_months = 6                # periods ending this close to the snapshot date are flagged
+
+# ---------------------------------------------------------------- winter measures
+
+[[measures]]
+id = "snow_days"
+hazard = "snow"
+group = "winter"
+kind = "station"
+period = "winter"
+element = "SNOW"
+op = ">="
+threshold = 1.0
+threshold_unit = "in"
+unit = "days"
+label = "Days with 1.0 in or more of snowfall"
+source = "Our decision D2 (Northline has no formal threshold; no official snow-day definition); NOAA GHCN-Daily SNOW"
+
+[[measures]]
+id = "snow_days_measurable"
+hazard = "snow"
+group = "winter"
+kind = "station"
+period = "winter"
+element = "SNOW"
+op = ">="
+threshold = 0.1
+threshold_unit = "in"
+unit = "days"
+label = "Days with 0.1 in or more of snowfall (NOAA measurable snowfall), reported only"
+source = "NOAA measurable snowfall (0.1 in); NOAA GHCN-Daily SNOW; reported alongside D2, not ranked"
+report_only = true
+
+[[measures]]
+id = "cold_days"
+hazard = "extreme_cold"
+group = "winter"
+kind = "station"
+period = "winter"
+element = "TMIN"
+op = "<="
+threshold = 0
+threshold_unit = "F"
+unit = "days"
+label = "Days with a low of 0 F or below"
+source = "Our decision D3 (Northline has no formal threshold); computed from NOAA GHCN-Daily TMIN"
+
+[[measures]]
+id = "ice_storms"
+hazard = "ice"
+group = "winter"
+kind = "events"
+period = "winter"
+event_types = ["Ice Storm"]
+unit = "event days"                 # decision D14: distinct days with a record, not records
+label = "Days with an NWS Ice Storm record for the hub's county or zones"
+source = "NOAA Storm Events 'Ice Storm' (NWS classification); our decisions D4 and D14"
+
+# ----------------------------------------------------------------- other hazards
+
+[[measures]]
+id = "heat_days"
+hazard = "heat"
+group = "other"
+kind = "station"
+period = "calendar_year"
+element = "TMAX"
+op = ">="
+threshold = 100
+threshold_unit = "F"
+unit = "days"
+label = "Days with a high of 100 F or more"
+source = "Our decision D6 (NWS heat criteria vary by region); computed from NOAA GHCN-Daily TMAX"
+
+[[measures]]
+id = "hurricanes"
+hazard = "hurricane"
+group = "other"
+kind = "hurricane"
+period = "calendar_year"
+unit = "hurricane hits"
+label = "Hurricanes whose center passed within 50 nautical miles of the hub at 64 kt or more"
+source = "NHC HURDAT2 Atlantic best track; our decision D7 (64 kt, 50 nmi, NHC return-period radius)"
+
+[[measures]]
+id = "floods"
+hazard = "flood"
+group = "other"
+kind = "events"
+period = "calendar_year"
+event_types = ["Flood", "Flash Flood", "Coastal Flood", "Storm Surge/Tide"]
+unit = "event days"                 # decision D14
+label = "Days with an NWS flood record (Flood, Flash Flood, Coastal Flood, Storm Surge/Tide)"
+source = "NOAA Storm Events; our decisions D8 and D14"
+
+[[measures]]
+id = "severe_storms"
+hazard = "severe_storms"
+group = "other"
+kind = "events"
+period = "calendar_year"
+event_types = ["Tornado", "Hail", "Thunderstorm Wind"]
+unit = "event days"                 # decision D14
+label = "Days with an NWS severe storm record (Tornado, Hail, Thunderstorm Wind)"
+source = "NOAA Storm Events; our decisions D9 and D14"
+
+# ------------------------------------------------------------------------ weights
+
+[weights.winter]                    # our decision D5: equal weights
+snow_days = 1.0
+cold_days = 1.0
+ice_storms = 1.0
+
+[weights.all]                       # optional all-hazards view (D1): equal weights, shown
+snow_days = 1.0
+cold_days = 1.0
+ice_storms = 1.0
+heat_days = 1.0
+hurricanes = 1.0
+floods = 1.0
+severe_storms = 1.0
+
+# ------------------------------------------------------------------------- damage
+
+[damage]                            # decisions D11 to D13, D15; separate, only when asked, never in a score
+measures = ["snow_days", "cold_days", "ice_storms", "heat_days", "floods", "severe_storms", "hurricanes"]
+label = "Damage reported for the hub's county or zone (NOAA Storm Events). Community-wide, not Northline's costs, not adjusted for inflation."
+
+[damage.notes]                      # shown with the label for that measure
+floods = "Flood totals include flooding and storm surge caused by hurricanes and tropical storms."
+hurricanes = "Only hurricane and tropical storm records during storms counted as hurricane hits for this hub; each amount names its storm. Storm surge and flooding from the same storms are under floods."
+snow_days = "Only NWS winter records whose dates overlap a day counted as a snow day at the hub's station; each amount names its day. Records on other days are not included."
+cold_days = "Only NWS cold records whose dates overlap a day counted as a cold day at the hub's station; each amount names its day. Records on other days are not included."
+heat_days = "Only NWS heat records whose dates overlap a day counted as a heat day at the hub's station; each amount names its day. Records on other days are not included."
+
+[damage.station_days]               # decision D13: match = overlap with a counted station day
+snow_days = ["Winter Storm", "Heavy Snow", "Blizzard", "Lake-Effect Snow", "Winter Weather", "Sleet"]
+cold_days = ["Cold/Wind Chill", "Extreme Cold/Wind Chill"]
+heat_days = ["Heat", "Excessive Heat"]
+
+[damage.hurricanes]                 # decision D12
+event_types = ["Hurricane (Typhoon)", "Hurricane", "Tropical Storm"]
+match_days_before = 1               # a record may begin 1 day before the hit date
+match_days_after = 2                # and up to 2 days after it
+
+# -------------------------------------------------------------------- limits, LLM
+
+[limits]
+max_question_chars = 500
+max_questions_per_user_per_day = 100
+
+[llm]
+provider = "xai"                    # adapter name: "xai" or "scripted" (tests)
+model = "grok-4.7"                  # alternative: "grok-4.3"
+reasoning_effort = "low"
+base_url = "https://api.x.ai/v1"
+api_key_env = "XAI_API_KEY"         # name of the env variable, never the key itself
+timeout_seconds = 60
+max_requests_per_question = 4
+
+# ------------------------------------------------------------------------ sources
+
+[sources]
+ghcn_daily_base_url = "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/"
+ghcn_stations_url = "https://www.ncei.noaa.gov/pub/data/ghcn/daily/ghcnd-stations.txt"
+storm_events_base_url = "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/"
+hurdat2_base_url = "https://www.nhc.noaa.gov/data/hurdat/"

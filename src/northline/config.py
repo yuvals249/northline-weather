@@ -121,14 +121,17 @@ class Measure(_Frozen):
     element: Literal["SNOW", "TMIN", "TMAX"] | None = None
     op: Literal[">=", "<="] | None = None
     threshold: float | None = None
+    threshold_unit: str | None = None
     event_types: tuple[str, ...] = ()
     report_only: bool = False
 
     @model_validator(mode="after")
     def _kind_fields(self) -> "Measure":
         if self.kind == "station":
-            if self.element is None or self.op is None or self.threshold is None:
-                raise ValueError(f"measure {self.id}: station measures need element, op and threshold")
+            if self.element is None or self.op is None or self.threshold is None or not self.threshold_unit:
+                raise ValueError(
+                    f"measure {self.id}: station measures need element, op, threshold and threshold_unit"
+                )
         if self.kind == "events" and not self.event_types:
             raise ValueError(f"measure {self.id}: event measures need event_types")
         return self
@@ -167,7 +170,7 @@ class Sources(_Frozen):
     ghcn_daily_base_url: str
     ghcn_stations_url: str
     storm_events_base_url: str
-    hurdat2_url: str
+    hurdat2_base_url: str
 
 
 class SettingsFile(_Frozen):
