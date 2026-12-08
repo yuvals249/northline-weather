@@ -72,7 +72,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -186,8 +186,8 @@ confirm "not applicable" is shown instead of zero.
    definition and source of each, and no damage figures, because the question is about
    frequency (D15).
 2. **Given** a hazard configured as not applicable to a hub, **When** that hub is included,
-   **Then** the system shows "not applicable" for that hazard and excludes it from that hub's
-   score.
+   **Then** the system shows "not applicable" for that hazard (never 0) and counts it as 0 risk
+   in that hub's score, keeping its weight (D19).
 3. **Given** stored event records with damage fields, **When** an analyst asks what flooding has
    cost Houston, **Then** the system shows the reported damage in a separate block with its
    label (community-wide, not Northline's costs, not adjusted for inflation) and the event IDs
@@ -382,8 +382,11 @@ reports pass or fail per case.
   how often its threshold is crossed and averaged over the seasons that meet the completeness
   rule in the history window. Measures from event records are counted as event days (D14).
 - **FR-008a**: Each hub's score MUST be the weighted average of its measures, each scaled by
-  dividing by the highest hub's figure for that measure; the scaled values and weights MUST be
-  shown with the result.
+  dividing by the highest hub's figure for that measure, with the same weights for every ranked
+  hub (no renormalisation); the scaled values and weights MUST be shown with the result. A hub
+  with insufficient data for any weighted measure of the view MUST NOT be ranked in that view; it
+  MUST be listed as not ranked with the reason, the seasons that pass and the figures it has
+  (D18).
 - **FR-009**: The system MUST offer per-hazard rankings for non-winter hazards and MAY offer a
   combined all-hazards view; any combined view MUST use the configured weights (equal by
   default) and show them with the result.
@@ -411,7 +414,8 @@ reports pass or fail per case.
 **Provenance**
 
 - **FR-012**: Every figure MUST be shown with its dataset, station or area, date range and
-  "data as of" date (Principle II).
+  "data as of" date (Principle II), and every answer MUST show each hub's station and event
+  county, with a note when the station lies outside the event county (D16).
 - **FR-013**: The system MUST NOT show any figure that did not come from a stored-data lookup;
   if a figure cannot be sourced, it MUST say so.
 
@@ -429,9 +433,11 @@ reports pass or fail per case.
   floods, severe storms), the share of years whose source records were loaded, together with the
   stated limitation that a missing event report cannot be detected.
 - **FR-019**: A hub, measure or season below the configured completeness rule MUST be flagged as
-  insufficient data and MUST NOT be presented as low risk.
+  insufficient data and MUST NOT be presented as low risk; in a ranking, such a hub is listed as
+  not ranked (D18).
 - **FR-020**: Hazards that cannot affect a hub MUST be shown as "not applicable", not zero, and
-  excluded from that hub's score; applicability MUST come from configuration (Principle X).
+  count as 0 risk in that hub's score with their weight kept (D19); applicability MUST come from
+  configuration (Principle X).
 - **FR-021**: The system MUST report changes between the current and previous snapshots, per hub,
   with old and new values.
 
@@ -607,7 +613,15 @@ is a configuration change only.
 - **D4. Ice storm = an NWS "Ice Storm" event record for the hub's area.** Reason: station data
   does not measure ice, and the NWS classifies ice storms by its own local warning criteria for ice
   accretion, so we use NOAA's classification instead of inventing a threshold; counted as ice
-  storm days (D14), and every count lists its event IDs.
+  storm days (D14), and every count lists its event IDs. Limitation (for the design doc):
+  freezing rain that NWS files inside a Winter Storm record is not counted as an ice storm. For
+  example, the Hennepin County zone (Minneapolis) has no Ice Storm record in the 30-winter window
+  (its only one, 1996-01-17, is in the 1995-96 winter), while 22 of its Winter Storm records
+  mention freezing rain or glaze in their narratives; neighbouring metro zones have Ice Storm
+  records on 1996-11-14 and 1998-01-04. Colorado has 14 Ice Storm records in 31 years, none in a
+  Denver-area zone. Checked 2026-12-08 (narratives were read for this check only; they are not
+  stored). Zone matching itself is not the cause: the same Hennepin and Denver zones match 85 and
+  69 Winter Storm records.
 - **D5. Equal winter weights** (snow days, cold days, ice storms 1:1:1). Reason: Northline gave no
   basis for favouring one; equal weights are the easiest to defend to Finance, and they are shown
   with every ranking.
@@ -700,14 +714,28 @@ is a configuration change only.
   invite reading damage as a ranking input.
 - **D16. A hub's event area is the city's county, not the airport's.** Decision: each hub's
   Storm Events area is the county containing the city center plus the NWS forecast zones in that
-  county; the weather station stays the city's main airport station. Reason: Northline said city
+  county; the weather station stays the city's main airport station (except where D17 picks a
+  nearby station). Reason: Northline said city
   level is fine, and three airports sit outside the city's county (O'Hare's station is in DuPage
   County, not Cook; Kansas City Intl's in Platte, not Jackson; Hartsfield-Jackson's in Clayton,
   not Fulton), so using the station's county would describe the airport, not the city. The
-  station and the county are both shown in every answer, so the difference is visible. Made
-  during the data refresh (2026-12-08), after checking station coordinates against the Census
-  geocoder. Limitation: for large counties (Los Angeles, King) the county's zones include
-  mountain areas far from the city.
+  station and the county are both shown in every answer, so the difference is visible: every
+  figure and every ranked or not-ranked hub carries a `location` (station, station county, event
+  county, and a note when they differ), and the API, CLI, demo UI and CSV show it. Made during
+  the data refresh (2026-12-08), after checking station coordinates against the Census geocoder.
+  After D17 the station is outside the event county only for Chicago (DuPage), Kansas City
+  (Platte) and Atlanta (Clayton). Limitations: for large counties (Los Angeles, King) the
+  county's zones include mountain and valley areas far from the city (kept on purpose, so zone
+  records cover the same area as county records). Snow, cold and heat damage (D13) matches a
+  record in the event county to a counted day at the station by date, so it works when the two
+  counties differ, but a day counted at the airport may not match the weather in the city
+  county, and the reverse. Checked on the 2026-12-08 snapshot: Winter Storm, Heavy Snow and
+  similar records overlap a counted snow day for 83% of records at Chicago and 74% at Kansas
+  City, about the same as hubs whose station is in the event county (Minneapolis 77%, Columbus
+  76%, Denver 77%), so the county difference is not the main source of misses; thresholds are
+  (snow under 1 inch, cold records based on wind chill rather than a low of 0 F). Atlanta has
+  insufficient snowfall data (D18) and no cold days, so its snow and cold damage are mostly
+  "insufficient data" or not included.
 - **D17. Denver, Memphis and Los Angeles use a nearby station that passes the completeness
   rule.** Decision: these three hubs use Denver-Stapleton (USW00023062), Memphis WFO
   (USC00405956) and UCLA (USC00049152) instead of their airport station, for every station
@@ -733,6 +761,39 @@ is a configuration change only.
   Denver stations report snowfall they broadly agree. Seattle, Atlanta and Miami have no station
   within 40 km that passes the rule (best: Seattle Sand Point 18 of 30, Jonesboro 22, Fort
   Lauderdale 2); they keep their airport station and are handled by D18.
+- **D18. A hub is ranked only when every measure in the view has sufficient data.** Decision:
+  in any ranking view, a hub is ranked only if every weighted measure of that view meets the
+  completeness rule. Any other hub is listed below the ranking as "not ranked", with the reason
+  (for example "insufficient snowfall data: 17 of 30 winters pass the completeness rule (24
+  needed)"), the seasons that pass, and the figures it does have; the missing figure is shown as
+  "insufficient data", never 0. Weights are never renormalised. Follow-ups apply the same rule to
+  the new view: "without snow" removes snow days from the view, so a hub missing only snowfall is
+  ranked again; "without heat" in the all-hazards view leaves snow days in, so it stays not
+  ranked. Scaling still divides by the highest figure among all hubs with data for that measure,
+  so ranked hubs' scores do not change when another hub is not ranked. Reason: renormalising
+  scored hubs on different measures (Seattle was scored on cold and ice storms only and ranked
+  5th, above Atlanta and Dallas), so "why is A above B" had no consistent answer, which repeats
+  the pilot's problem; Marcus asked for a defensible list, and Rob's point that a blank is never
+  zero rules out filling the gap. With D17, Seattle, Atlanta and Miami are not ranked in the
+  winter and all-hazards views. Alternatives considered: one shorter common window (2009-10 to
+  2025-26; still excludes Miami and discards 13 winters for the others) and score ranges (no
+  single list, hard to explain).
+- **D19. "Not applicable" counts as 0 risk and is shown as "not applicable".** Decision: a
+  hazard that configuration marks as not applicable to a hub (hurricanes everywhere except Miami
+  and Houston, D7) counts as 0 risk in that hub's score and keeps its weight, with no
+  renormalisation. The API, CLI, demo UI and CSV show it as "not applicable", never as 0 (in the
+  API the scaled value is the string `"not_applicable"` and the figure's status is
+  `not_applicable`). Reason: renormalising would give an inland hub's other measures more weight
+  and inflate it against Miami and Houston in the all-hazards view. This is different from a
+  blank (Rob's point): a blank is missing data, so we do not know the value and the hub is not
+  ranked (D18); "not applicable" is a stated fact about the hub's location (Chicago cannot be hit
+  by a hurricane), recorded in configuration with its reason, so 0 risk is known, not assumed.
+- **D20. Ties when a hub has no snow-day average.** Decision: the tie-break stays the higher
+  snow-day average (FR-007), also in views without snow; among tied hubs, one whose snow-day
+  average is insufficient data goes after those that have one, then by name. Reason: a blank
+  must not count as 0 snow days (Rob's point), and placing it last among equals is a fixed,
+  stated rule. Made 2026-12-08 while implementing D18 (in "without snow" the fixture hub with
+  no snowfall data ties at 0 with two others).
 
 ### Our assumptions (not asked)
 

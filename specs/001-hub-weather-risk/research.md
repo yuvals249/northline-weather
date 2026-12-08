@@ -224,8 +224,12 @@ for each main technology choice is written to be copied into the design document
 ## R12. Scoring and determinism
 
 - **Decision**: per measure, each hub's figure is divided by the highest hub's figure (0 to 1;
-  if the highest is 0, all scaled values are 0). Score = weighted average over the measures that
-  apply and have sufficient data, with weights renormalised over those measures and shown. Ties
+  if the highest is 0, all scaled values are 0; the highest is taken over all hubs with data, so
+  a region view or a not-ranked hub does not change anyone's score). Score = weighted average of
+  the view's measures with the same weights for every ranked hub. A hub with insufficient data
+  for any weighted measure is not ranked and is listed with the reason (spec D18); a measure
+  that is not applicable to a hub by configuration counts as 0 risk and keeps its weight (spec
+  D19). Weights are never renormalised per hub. Ties
   (scores equal after rounding to 4 decimals) are broken by higher snow-day average, then hub
   name, and marked as tied. Results are computed with sorted inputs and rounded only for display.
 - **Rationale**: simple, explainable to Finance, and identical on every run.

@@ -31,8 +31,8 @@ use the LLM.
 | Method and path | Query parameters | Returns |
 |-----------------|------------------|---------|
 | `GET /v1/meta` | none | hubs, regions, hazards, measures with thresholds and sources, windows, current snapshot, config version |
-| `GET /v1/rankings/{group}` | `group` = `winter` or `all` or a hazard; `region`, `exclude` (hazards, repeatable), `window`, `year` | `RankingResult` |
-| `GET /v1/rankings/{group}.csv` | same as above | CSV, one row per hub and measure, with source, coverage, snapshot and config version columns |
+| `GET /v1/rankings/{group}` | `group` = `winter` or `all` or a hazard; `region`, `exclude` (hazards, repeatable), `window`, `year` | `RankingResult`: ranked `rows` and `not_ranked` hubs with reasons (spec D18); every row, not-ranked hub and figure has a `location` (station and event county, D16); a measure that does not apply is `"not_applicable"`, never 0 (D19) |
+| `GET /v1/rankings/{group}.csv` | same as above | CSV, one row per hub and measure (ranked and not-ranked hubs), with rank or "not ranked" and its reason, value or status ("insufficient data", "not applicable"; never 0 for either), source, coverage, station, station county, event county, snapshot and config version columns |
 | `GET /v1/hubs/{hub_id}/figures` | `measure` (repeatable), `window`, `year` | list of `Figure` |
 | `GET /v1/compare` | `hubs` (2 or more), `hazards` (repeatable), `window` | figures per hub and hazard, with `not_applicable` where configured |
 | `GET /v1/explain` | `hub`, optional `other`, plus the ranking parameters | `Explanation` |

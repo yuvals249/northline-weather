@@ -19,11 +19,14 @@ lat = 41.9602                       # station location unless Northline gives hu
 lon = -87.9316
 station_id = "USW00094846"
 station_name = "CHICAGO OHARE INTL AP"   # refresh fails if NCEI name differs
-county_fips = "17031"               # state + county FIPS, county-based events
-zones = ["COOK", "NORTHERN COOK", "CENTRAL COOK"]   # NWS zone names, zone-based events
-hazards_not_applicable = ["hurricane"]
-# alternative_station_id = "..."   # optional, only if the main station fails completeness
-# use_alternative_station = false  # switched on only with explicit approval
+station_county_fips = "17043"       # county the station lies in (shown in answers, D16)
+station_county_name = "DuPage County, IL"
+county_fips = "17031"               # event county: the city center's (D16), county-based events
+county_name = "Cook County, IL"
+zones = ["COOK", "NORTHERN COOK COUNTY", "CENTRAL COOK COUNTY"]   # NWS zone names, zone-based events
+hazards_not_applicable = ["hurricane"]   # counts as 0 risk, shown as "not applicable" (D19)
+# alternative_station_id / _name / _county_fips / _county_name: optional nearby station
+# use_alternative_station = true   # on for Denver, Memphis and Los Angeles (D17)
 
 [[regions]]
 id = "midwest"
@@ -158,7 +161,10 @@ never replaces a ready snapshot. Snapshots are never edited.
 `unit`, `period` (`start`, `end`, label), `coverage` (station measures: `valid_days`,
 `expected_days`, `share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
 `years_expected`, `share`, plus the note that missing reports cannot be detected), `source` (`dataset`,
-`station_id` or area, `record_ids` for events), `snapshot_id`, `data_as_of`, `config_version`.
+`station_id` or area, `record_ids` for events), `location` (`station_id`, `station_name`,
+`station_county`, `station_county_fips`, `event_county`, `event_county_fips`,
+`event_zone_names`, `note` when the station lies outside the event county; spec D16),
+`snapshot_id`, `data_as_of`, `config_version`.
 
 ### Query
 
@@ -169,9 +175,14 @@ Query and a `changed` list of fields.
 
 ### RankingResult
 
-`query`, `rows` (ordered: `rank`, `hub_id`, `score`, `scaled` per measure, `figures`, `flags`,
-`tied_with`), `weights_used`, `method` (text of the scaling and tie-break rule),
-`excluded_hubs` (with reason), `snapshot_id`, `config_version`.
+`query`, `parameters_used`, `rows` (ordered: `rank`, `hub_id`, `hub_name`, `score`, `scaled`
+per measure (a number, or `"not_applicable"` for a measure that does not apply, which counts as
+0 risk; spec D19), `weights_used` (the same for every ranked hub), `location`, `figures`,
+`flags`, `tied_with`), `weights_used`, `method` (text of the scaling, applicability and
+tie-break rules), `not_ranked` (hubs lacking sufficient data for a weighted measure, spec D18:
+`hub_id`, `hub_name`, `reason`, `missing` (per measure: `measure_id`, `label`, `data`,
+`seasons_passing`, `seasons_total`, `seasons_needed`, `season_unit`, `passing_seasons`),
+`location`, `figures`), `snapshot_id`, `data_as_of`, `config_version`.
 
 ### Explanation
 
