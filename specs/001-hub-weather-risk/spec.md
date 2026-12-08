@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -854,6 +854,34 @@ is a configuration change only.
   did not use, or a date written another way ("Nov 1, 2025"), falls back to the template, which
   is wordier but never wrong. The live Midwest, Denver and Chicago vs Kansas City answers still
   pass with the model's own text. Made 2026-12-08 after the Phase 6 review (Yuval chose both).
+
+- **D26. Single-hazard rankings and comparisons.** Decision: the ranking groups are the
+  weighted groups in configuration (`winter`, `all`) followed by one group per hazard
+  (`snow`, `extreme_cold`, `ice`, `heat`, `hurricane`, `flood`, `severe_storms`); a single-hazard
+  group weights that hazard's ranked measures equally (report-only measures such as
+  `snow_days_measurable` are left out), so it needs no extra configuration. A comparison
+  (`GET /v1/compare`, `compare_hubs`) is not a ranking: it shows each hub's own figure per
+  measure for the chosen hazards (all hazards when none is named), nothing scaled or weighted,
+  and names the highest hub only among hubs whose figure has sufficient data; a hub without
+  enough data for one measure is still compared on the others (D18 applies to rankings only),
+  and with `calendar_year` or `snow_season` and no year the year used is resolved and recorded,
+  as for lookups (D24). Reason: Dana's "Miami vs Houston for hurricanes and flooding" asks for
+  figures side by side, and Miami has no usable snowfall record, so a ranking-based answer would
+  drop it; "which hub gets the most hurricanes" needs a ranking on that hazard alone, and
+  deriving it from the measures keeps weights in one place. Made 2026-12-08 while implementing
+  T040.
+- **D27. Hurricane hit details.** Decision: a hit is dated by the closest hourly point that
+  qualifies (within the radius at the wind threshold; the earliest if two are equally close),
+  in UTC; `closest_nmi` is that point's distance and `max_wind_kt_within_radius` is the highest
+  interpolated wind at any hourly point within the radius. A hit counts in the calendar year of
+  that date. The radius and wind threshold are fields of the `hurricanes` measure in
+  configuration (50 nmi, 64 kt), measured from the hub's station coordinates. Hits are computed
+  for every hub at refresh, so a hit at a hub configured as not applicable is reported (none in
+  1996-2025); the engine uses only the applicable hubs' hits. A year counts when the HURDAT2 file
+  covers it, and a year with no hit shows "no events recorded", like event measures. Reason: R11
+  fixes the rule but not which time, distance and wind are reported; the hit date anchors the
+  hurricane damage window (D12), and the closest qualifying point is the time the hub was most
+  exposed at hurricane strength. Made 2026-12-08 while implementing T037 and T038.
 
 ### Our assumptions (not asked)
 

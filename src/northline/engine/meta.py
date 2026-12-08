@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from northline.config import Config
 from northline.engine import seasons as seasons_mod
-from northline.engine.ranking import AVAILABLE_GROUPS
+from northline.engine.ranking import group_weights, groups
 from northline.snapshot import Snapshot
 
 
@@ -103,8 +103,8 @@ def build_meta(cfg: Config, snap: Snapshot) -> Meta:
             )
             for m in cfg.measures
         ],
-        ranking_groups=list(AVAILABLE_GROUPS),
-        weights={g: dict(sorted(w.items())) for g, w in sorted(cfg.settings.weights.items())},
+        ranking_groups=groups(cfg),
+        weights={g: dict(sorted(group_weights(cfg, g).items())) for g in groups(cfg)},
         windows={
             "default": "history",
             "available": list(seasons_mod.WINDOWS),

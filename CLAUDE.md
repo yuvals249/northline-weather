@@ -22,7 +22,8 @@ uv sync                                         # install (Python pinned to 3.13
 uv run pytest                                   # all tests, offline (network is blocked in tests)
 uv run pytest tests/unit/test_ranking.py::test_d18_without_snow_ranks_every_hub   # one test
 uv run northline rank winter --region midwest   # ranking table from the committed snapshot
-uv run northline rank all --exclude hurricane   # all-hazards view (hurricane hits not built yet)
+uv run northline rank all --exclude heat        # all-hazards view without heat
+uv run northline rank hurricane                 # one hazard alone (D26)
 uv run northline rank winter --json             # full RankingResult JSON
 NORTHLINE_TOKENS="analyst1:demo-token" uv run northline serve   # API on 127.0.0.1:8000
 uv run northline refresh                        # rebuild the snapshot from NOAA (needs internet)
@@ -54,7 +55,10 @@ cold about 30 minutes. There is no linter configured.
 - **Engine** (`src/northline/engine/`): `seasons.py` (windows from config), `measures.py`
   (`Figure` per hub, measure and window: station threshold counts or event days, coverage,
   status `ok | insufficient_data | not_applicable | no_events_recorded`, source and `location`),
-  `ranking.py` (`rank()` returning `RankingResult` with `rows` and `not_ranked`).
+  `ranking.py` (`rank()` returning `RankingResult` with `rows` and `not_ranked`; groups are
+  `winter`, `all` and one per hazard, D26), `explain.py` (`Explanation`, D23), `compare.py`
+  (`Comparison`: figures side by side, not a ranking, D26). Hurricane figures count HURDAT2 hits
+  from `hurricane_hits` and name their storms (D27).
 - **API** (`src/northline/api/app.py`, `create_app(config_dir, snapshots_root)`): FastAPI with
   bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses contain no
   timestamps, so the same request returns byte-identical JSON.
@@ -124,7 +128,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D25 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D27 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

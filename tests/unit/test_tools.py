@@ -8,13 +8,13 @@ from northline.engine.ranking import rank
 
 def test_schemas_are_closed_and_use_config_enums(config):
     schemas = {t["name"]: t for t in tool_schemas(config)}
-    assert set(schemas) == {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "explain_ranking", "decline"}
+    assert set(schemas) == {"list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "decline"}
     for t in schemas.values():
         assert t["parameters"]["additionalProperties"] is False
     props = schemas["rank_hubs"]["parameters"]["properties"]
     assert props["region"]["enum"] == [r.id for r in config.regions]
     assert props["exclude_hazards"]["items"]["enum"] == list(config.hazards)
-    assert props["group"]["enum"] == ["winter"]
+    assert props["group"]["enum"] == ["winter", "all", "snow", "extreme_cold", "ice", "heat", "hurricane", "flood", "severe_storms"]  # D26: one group per hazard
 
 
 def test_rank_hubs_equals_the_engine(config, snapshot):
@@ -38,7 +38,7 @@ def test_not_ranked_and_status_words_reach_the_model(config, snapshot):
 def test_invalid_inputs_list_valid_values(config, snapshot):
     cases = [
         ({"group": "winter", "region": "northeast"}, ["midwest"]),
-        ({"group": "summer"}, ["winter"]),
+        ({"group": "summer"}, ["winter", "all", "snow", "extreme_cold", "ice", "heat", "hurricane", "flood", "severe_storms"]),
         ({"group": "winter", "exclude_hazards": ["tornado"]}, list(config.hazards)),
         ({"group": "winter", "colour": "red"}, None),
         ({"group": "winter", "year": 2020}, None),
@@ -50,7 +50,7 @@ def test_invalid_inputs_list_valid_values(config, snapshot):
         assert not res.ok and res.output["is_error"] is True, args
         if valid:
             assert res.output["valid"] == valid
-    assert dispatch(config, snapshot, "drop_table", {}).output["valid"] == ["list_hubs_and_regions", "rank_hubs", "get_hub_figures", "explain_ranking", "decline"]
+    assert dispatch(config, snapshot, "drop_table", {}).output["valid"] == ["list_hubs_and_regions", "rank_hubs", "get_hub_figures", "compare_hubs", "explain_ranking", "decline"]
 
 
 def test_decline_and_list(config, snapshot):
@@ -58,7 +58,7 @@ def test_decline_and_list(config, snapshot):
     assert res.refusal_reason == "investment" and res.evidence_hubs == ["alpha"]
     assert not dispatch(config, snapshot, "decline", {"reason": "bored"}).ok
     meta = dispatch(config, snapshot, "list_hubs_and_regions", {}).output
-    assert {h["id"] for h in meta["hubs"]} >= {"alpha", "echo"} and meta["ranking_groups"] == ["winter"]
+    assert {h["id"] for h in meta["hubs"]} >= {"alpha", "echo"} and meta["ranking_groups"] == ["winter", "all", "snow", "extreme_cold", "ice", "heat", "hurricane", "flood", "severe_storms"]
 
 
 def test_explain_ranking_equals_the_engine_and_validates(config, snapshot):
@@ -94,7 +94,7 @@ def test_get_hub_figures_equals_the_engine_and_validates(config, snapshot):
     schema = next(t for t in tool_schemas(config) if t["name"] == "get_hub_figures")["parameters"]
     assert schema["required"] == ["hub_id", "measures"]
     assert schema["properties"]["measures"]["items"]["enum"] == available_measures(config)
-    assert "hurricanes" not in available_measures(config)  # built with the other hazards (T040)
+    assert "hurricanes" in available_measures(config)  # built since T040
 
     args = {"hub_id": "alpha", "measures": ["snow_days", "ice_storms"], "window": "calendar_year", "year": 2023}
     res = dispatch(config, snapshot, "get_hub_figures", args)
@@ -111,7 +111,7 @@ def test_get_hub_figures_equals_the_engine_and_validates(config, snapshot):
     for bad in (
         {"hub_id": "nowhere", "measures": ["snow_days"]},
         {"hub_id": "alpha", "measures": []},
-        {"hub_id": "alpha", "measures": ["hurricanes"]},
+        {"hub_id": "alpha", "measures": ["rain_days"]},
         {"hub_id": "alpha", "measures": ["snow_days"], "year": 2024},
         {"hub_id": "alpha", "measures": ["snow_days"], "window": "calendar_year", "year": 1900},
         {"hub_id": "alpha"},

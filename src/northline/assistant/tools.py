@@ -18,10 +18,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from northline.config import Config
+from northline.engine.compare import Comparison, compare
 from northline.engine.explain import Explanation, HubNotInView, explain
 from northline.engine.measures import FigureLookup, UnknownHub, UnknownMeasure, available_measures, lookup
 from northline.engine.meta import build_meta
-from northline.engine.ranking import AVAILABLE_GROUPS, RankingResult, rank
+from northline.engine.ranking import RankingResult, UnknownHazard, group_weights, groups, rank
 from northline.engine.seasons import WINDOWS, WindowError, periods_for
 from northline.snapshot import Snapshot
 
@@ -69,6 +70,13 @@ class FiguresInput(_Input):
     year: int | None = None
 
 
+class CompareInput(_Input):
+    hub_ids: list[str]
+    hazards: list[str] = []
+    window: str = "history"
+    year: int | None = None
+
+
 class DeclineInput(_Input):
     reason: Literal["off_topic", "investment", "forecast", "manipulation"]
     offer_evidence: list[str] = []
@@ -79,7 +87,7 @@ class ToolResult:
     name: str
     ok: bool
     output: dict[str, Any]  # what the model sees
-    kind: str = "error"  # ranking | explanation | figures | meta | decline | error
+    kind: str = "error"  # ranking | explanation | figures | comparison | meta | decline | error
     result: dict[str, Any] | None = None  # full structured result for the answer
     query: dict[str, Any] | None = None  # the validated input, for results
     refusal_reason: str | None = None
@@ -108,7 +116,9 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "name": "rank_hubs",
             "description": "Rank hubs by weather risk with the fixed, deterministic method. Returns ranked hubs "
             "with scores and figures, hubs not ranked for lack of data with the reason, the parameters used, "
-            "sources and the snapshot. Use group 'winter' for winter weather questions.",
+            "sources and the snapshot. Use group 'winter' for winter weather questions, 'all' for all hazards "
+            "(snow, cold, ice, heat, hurricanes, floods, severe storms; equal weights), or one hazard to rank "
+            "on that hazard alone.",
             "parameters": {
                 "type": "object",
                 "properties": ranking_params,
@@ -136,6 +146,29 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
                     "year": ranking_params["year"],
                 },
                 "required": ["hub_id", "measures"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "type": "function",
+            "name": "compare_hubs",
+            "description": "Compare two or more hubs side by side on chosen hazards for one time window: each "
+            "hub's figure per measure with its source and coverage, 'not applicable' where a hazard does not "
+            "apply, and which hub is highest. Not a ranking: nothing is scaled or weighted. Omit hazards for "
+            "all of them.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "hub_ids": {"type": "array", "items": {"type": "string", "enum": hubs}, "minItems": 2},
+                    "hazards": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": list(cfg.hazards)},
+                        "description": "for example ['hurricane', 'flood']",
+                    },
+                    "window": ranking_params["window"],
+                    "year": ranking_params["year"],
+                },
+                "required": ["hub_ids"],
                 "additionalProperties": False,
             },
         },
@@ -180,7 +213,7 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
 def _ranking_properties(cfg: Config) -> dict[str, Any]:
     """The ranking parameters shared by rank_hubs and explain_ranking."""
     return {
-        "group": {"type": "string", "enum": list(AVAILABLE_GROUPS), "description": "ranking group"},
+        "group": {"type": "string", "enum": groups(cfg), "description": "ranking group"},
         "region": {
             "type": "string",
             "enum": [r.id for r in cfg.regions],
@@ -222,7 +255,7 @@ def _parse(model: type[_Input], arguments: dict[str, Any] | str) -> _Input:
         raise ToolInputError(f"invalid input ({problems})", fields or None) from exc
 
 
-def _check_window(inp: RankHubsInput | FiguresInput) -> None:
+def _check_window(inp: RankHubsInput | FiguresInput | CompareInput) -> None:
     if inp.window not in WINDOWS:
         raise ToolInputError(f"unknown window {inp.window!r}", list(WINDOWS))
     if inp.year is not None and inp.window not in ("calendar_year", "snow_season"):
@@ -230,8 +263,8 @@ def _check_window(inp: RankHubsInput | FiguresInput) -> None:
 
 
 def _check_rank(cfg: Config, inp: RankHubsInput) -> None:
-    if inp.group not in AVAILABLE_GROUPS:
-        raise ToolInputError(f"unknown ranking group {inp.group!r}", list(AVAILABLE_GROUPS))
+    if inp.group not in groups(cfg):
+        raise ToolInputError(f"unknown ranking group {inp.group!r}", groups(cfg))
     regions = [r.id for r in cfg.regions]
     if inp.region is not None and inp.region not in regions:
         raise ToolInputError(f"unknown region {inp.region!r}", regions)
@@ -240,7 +273,7 @@ def _check_rank(cfg: Config, inp: RankHubsInput) -> None:
         raise ToolInputError(f"unknown hazards {unknown}", list(cfg.hazards))
     _check_window(inp)
     try:
-        periods_for(cfg, cfg.measure(next(iter(cfg.settings.weights[inp.group]))), inp.window, inp.year)
+        periods_for(cfg, cfg.measure(next(iter(group_weights(cfg, inp.group)))), inp.window, inp.year)
     except WindowError as exc:
         raise ToolInputError(str(exc)) from exc
 
@@ -340,6 +373,10 @@ def _lookup_figure_view(f) -> dict[str, Any]:
     )
     if src.record_ids:
         out["event_records"] = len(src.record_ids)
+    if src.storms:
+        out["storms"] = [f"{st.name} ({st.hit_date})" for st in src.storms]
+    if src.rule:
+        out["rule"] = src.rule
     return out
 
 
@@ -353,6 +390,28 @@ def lookup_view(lk: FigureLookup) -> dict[str, Any]:
         "snapshot_id": lk.snapshot_id,
         "data_as_of": lk.data_as_of,
         "config_version": lk.config_version,
+    }
+
+
+def comparison_view(c: Comparison) -> dict[str, Any]:
+    names = {h.hub_id: h.hub_name for h in c.hubs}
+    return {
+        "hubs": [{"hub_id": h.hub_id, "hub": h.hub_name, "location": _location_view(h.location)} for h in c.hubs],
+        "measures": [
+            {
+                "id": ln.measure_id,
+                "hazard": ln.hazard,
+                "label": ln.label,
+                "unit": ln.unit,
+                "figures": {f.hub_id: _lookup_figure_view(f) for f in ln.figures},
+                "highest": [names[h] for h in ln.highest],
+            }
+            for ln in c.measures
+        ],
+        "method": c.method,
+        "snapshot_id": c.snapshot_id,
+        "data_as_of": c.data_as_of,
+        "config_version": c.config_version,
     }
 
 
@@ -464,6 +523,27 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 query=inp.model_dump(),
                 summary=f"{lk.hub_id} {lk.window}: "
                 + ", ".join(f"{f.measure_id} {f.value if f.value is not None else f.status}" for f in lk.figures),
+            )
+        if name == "compare_hubs":
+            inp = _parse(CompareInput, arguments)
+            assert isinstance(inp, CompareInput)
+            _check_window(inp)
+            try:
+                comp = compare(cfg, snapshot, inp.hub_ids, inp.hazards, inp.window, inp.year)
+            except UnknownHub as exc:
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+            except UnknownHazard as exc:
+                raise ToolInputError(exc.args[0], list(cfg.hazards)) from exc
+            except WindowError as exc:
+                raise ToolInputError(str(exc)) from exc
+            return ToolResult(
+                name,
+                True,
+                comparison_view(comp),
+                kind="comparison",
+                result=comp.model_dump(mode="json"),
+                query=inp.model_dump(),
+                summary=f"{', '.join(comp.query.hubs)} on {', '.join(comp.query.measures)}",
             )
         if name == "explain_ranking":
             inp = _parse(ExplainInput, arguments)

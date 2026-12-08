@@ -129,3 +129,26 @@ def test_rendered_lookup_shows_window_coverage_and_alternatives(make_ask_client)
     assert data["location"]["station_id"] in html and data["location"]["event_county"] in html
     for option in data["alternatives"]:
         assert option["description"] in html
+    # every event count shows the records it was made from (FR-037)
+    assert "<summary>1 Storm Events record</summary>1003</details>" in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rendered_comparison_shows_figures_storms_records_and_not_applicable(make_ask_client):
+    args = {"hub_ids": ["golf", "hotel", "alpha"], "hazards": ["hurricane", "flood"]}
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("compare_hubs", args)]), ScriptedTurn(text=None)])
+    answer = client.post("/v1/ask", json={"question": "Golf, Hotel and Alpha on hurricanes and floods?"}, headers=T1).json()
+    html = render(answer)
+    assert '<section class="comparison">' in html and "Not a ranking" in html
+    assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == ["hurricanes", "floods"]
+    hurr = re.search(r'<tr data-measure="hurricanes">(.*?)</tr>', html).group(1)
+    golf = re.search(r'<td data-hub="golf">(.*?)</td>', hurr).group(1)
+    assert "0.60" in golf and "HURDAT2 covers 5 of 5 years" in golf
+    assert "Hits: ALPHA (2022-09-28, AL012022), BRAVO (2024-10-09, AL022024), CHARLIE (2024-10-11, AL032024)" in golf
+    alpha = re.search(r'<td data-hub="alpha">(.*?)</td>', hurr).group(1)
+    assert '<span class="status">not applicable</span>' in alpha and "0.00" not in alpha
+    flood = re.search(r'<tr data-measure="floods">(.*?)</tr>', html).group(1)
+    assert "<summary>3 Storm Events records</summary>2901, 2902, 2903</details>" in flood
+    assert flood.endswith("<td>Golf</td>")  # highest
+    for hub in answer["results"][0]["data"]["hubs"]:
+        assert hub["location"]["station_id"] in html

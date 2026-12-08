@@ -99,7 +99,8 @@ def test_last_winter_is_the_last_complete_winter(config, snapshot):
 def test_history_default_and_all_measures(config, snapshot):
     lk = lookup(config, snapshot, "alpha")
     assert lk.window == "history" and lk.query.measures == [
-        "snow_days", "snow_days_measurable", "cold_days", "ice_storms", "heat_days", "floods", "severe_storms"
+        "snow_days", "snow_days_measurable", "cold_days", "ice_storms", "heat_days", "hurricanes", "floods",
+        "severe_storms",
     ]
     snow = lk.figures[0]
     assert snow.value == 10.0 and snow.period.seasons == 5  # the 5-winter average
@@ -112,8 +113,6 @@ def test_lookup_errors(config, snapshot):
         lookup(config, snapshot, "nowhere", ["snow_days"])
     with pytest.raises(UnknownMeasure):
         lookup(config, snapshot, "alpha", ["rain_days"])
-    with pytest.raises(UnknownMeasure):  # hurricane hits are built with the other hazards (T040)
-        lookup(config, snapshot, "alpha", ["hurricanes"])
     with pytest.raises(WindowError):
         lookup(config, snapshot, "alpha", ["snow_days"], "history", 2024)
     with pytest.raises(WindowError):
@@ -133,6 +132,6 @@ def test_figures_endpoint(api_client, config, snapshot):
     assert api_client.get("/v1/hubs/alpha/figures", params=params).status_code == 401
     bad = api_client.get("/v1/hubs/nowhere/figures", headers=h)
     assert bad.status_code == 404 and "alpha" in bad.json()["valid"]
-    bad = api_client.get("/v1/hubs/alpha/figures", params={"measure": "hurricanes"}, headers=h)
+    bad = api_client.get("/v1/hubs/alpha/figures", params={"measure": "rain_days"}, headers=h)
     assert bad.status_code == 404 and "snow_days" in bad.json()["valid"]
     assert api_client.get("/v1/hubs/alpha/figures", params={"window": "calendar_year", "year": 1990}, headers=h).status_code == 400

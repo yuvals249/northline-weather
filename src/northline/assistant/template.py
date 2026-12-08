@@ -38,6 +38,15 @@ def _value(fig: dict[str, Any]) -> str:
     return text + (" (no events recorded)" if fig["status"] == "no_events_recorded" else "")
 
 
+def ranking_name(group: str) -> str:
+    """The ranking in words: "winter", "all-hazards", or "hurricane only" for a single hazard (D26)."""
+    if group == "winter":
+        return "winter"
+    if group == "all":
+        return "all-hazards"
+    return f"{group.replace('_', ' ')} only"
+
+
 def ranking_text(result: dict[str, Any]) -> str:
     p = result["parameters_used"]
     windows = "; ".join(
@@ -46,7 +55,8 @@ def ranking_text(result: dict[str, Any]) -> str:
     )
     region = p["region"]["name"]
     measures = ", ".join(f"{m['label'].lower()} (weight {m['weight']:.4f})" for m in p["measures"])
-    lines = [f"{p['ranking'].capitalize()} ranking for {region}, {windows}, combining {measures}."]
+    name = ranking_name(p["ranking"])
+    lines = [f"{name[0].upper() + name[1:]} ranking for {region}, {windows}, combining {measures}."]
     if p["excluded_hazards"]:
         lines.append(f"Excluded hazards: {', '.join(p['excluded_hazards'])}.")
     for row in result["rows"]:
@@ -55,11 +65,17 @@ def ranking_text(result: dict[str, Any]) -> str:
         lines.append(f"{row['rank']}. {row['hub_name']}: score {row['score']:.4f}{tie} ({figs}).")
     for nr in result["not_ranked"]:
         lines.append(f"Not ranked: {nr['hub_name']} - {nr['reason']}.")
+    figs = [f for entry in result["rows"] + result["not_ranked"] for f in entry["figures"]]
     lines.append(
-        f"Figures are seasonal averages from NOAA GHCN-Daily and NOAA Storm Events; snapshot "
+        f"Figures are seasonal averages from {_datasets(figs)}; snapshot "
         f"{result['snapshot_id']}, data as of {result['data_as_of']}."
     )
     return "\n".join(lines)
+
+
+def _datasets(figs: list[dict[str, Any]]) -> str:
+    names = sorted({f["source"]["dataset"] for f in figs if f["status"] != "not_applicable"})
+    return ", ".join(names) or "configuration"
 
 
 def _windows(p: dict[str, Any]) -> str:
@@ -72,7 +88,7 @@ def _windows(p: dict[str, Any]) -> str:
 def explanation_text(e: dict[str, Any]) -> str:
     p = e["parameters_used"]
     lines = [
-        f"Explaining the {p['ranking']} ranking for {p['region']['name']}, {_windows(p)}"
+        f"Explaining the {ranking_name(p['ranking'])} ranking for {p['region']['name']}, {_windows(p)}"
         + (f", without {', '.join(p['excluded_hazards'])}" if p["excluded_hazards"] else "")
         + ".",
         e["statement"],
@@ -89,8 +105,9 @@ def explanation_text(e: dict[str, Any]) -> str:
             parts.append(text)
         diff = f"; difference {line['difference']:+.4f}" if line["difference"] is not None else ""
         lines.append(f"{line['label']}, weight {line['weight']:.4f}: {' vs '.join(parts)}{diff}.")
+    figs = [side["figure"] for ln in e["measures"] for side in (ln["hub_a"], ln["hub_b"]) if side]
     lines.append(
-        f"Figures are seasonal averages from NOAA GHCN-Daily and NOAA Storm Events; snapshot "
+        f"Figures are seasonal averages from {_datasets(figs)}; snapshot "
         f"{e['snapshot_id']}, data as of {e['data_as_of']}."
     )
     return "\n".join(lines)
@@ -102,6 +119,8 @@ def _coverage(fig: dict[str, Any]) -> str:
         return ""
     if c["valid_days"] is not None:
         text = f"{c['valid_days']} of {c['expected_days']} days with data, {c['missing_days']} missing (not counted as 0)"
+    elif fig["source"]["dataset"].startswith("NHC HURDAT2"):
+        text = f"HURDAT2 covers {c['years_loaded']} of {c['years_expected']} years"
     else:
         text = f"Storm Events loaded for {c['years_loaded']} of {c['years_expected']} years"
     if fig["period"]["seasons"] > 1:
@@ -118,7 +137,7 @@ def lookup_text(lk: dict[str, Any]) -> str:
         if f["value"] is not None:
             value += f" {f['unit']}"
         cov = _coverage(f)
-        lines.append(f"- {f['definition']['label']}: {value}" + (f"; {cov}" if cov else "") + ".")
+        lines.append(f"- {f['definition']['label']}: {value}" + (f"; {cov}" if cov else "") + _evidence(f) + ".")
     lines.append(
         f"Station {loc['station_id']} {loc['station_name']} ({loc['station_county']}); storm events: "
         f"{loc['event_county']}." + (f" {loc['note']}" if loc["note"] else "")
@@ -130,7 +149,41 @@ def lookup_text(lk: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-_RENDER = {"ranking": ranking_text, "explanation": explanation_text, "figures": lookup_text}
+def _evidence(fig: dict[str, Any]) -> str:
+    """What a count was made from: the hurricane hits by name, or the number of event records."""
+    src = fig["source"]
+    if src.get("storms"):
+        return "; hits: " + ", ".join(f"{st['name']} ({st['hit_date']})" for st in src["storms"])
+    if src.get("record_ids"):
+        n = len(src["record_ids"])
+        return f"; from {n} Storm Events record{'s' if n != 1 else ''} (IDs in the result)"
+    return ""
+
+
+def comparison_text(c: dict[str, Any]) -> str:
+    names = {h["hub_id"]: h["hub_name"] for h in c["hubs"]}
+    windows = sorted({f["period"]["description"] for ln in c["measures"] for f in ln["figures"]})
+    lines = [f"Comparing {', '.join(names.values())}; {'; '.join(windows)}. This is not a ranking."]
+    for ln in c["measures"]:
+        parts = []
+        for f in ln["figures"]:
+            text = f"{names[f['hub_id']]} {_value(f)}"
+            cov = _coverage(f)
+            parts.append(text + (f" ({cov}{_evidence(f)})" if cov else ""))
+        top = f" Highest: {', '.join(names[h] for h in ln['highest'])}." if ln["highest"] else ""
+        lines.append(f"- {ln['label']} ({ln['unit']} per year or season): {'; '.join(parts)}.{top}")
+    for h in c["hubs"]:
+        loc = h["location"]
+        lines.append(
+            f"{h['hub_name']}: station {loc['station_id']} {loc['station_name']} ({loc['station_county']}); "
+            f"storm events: {loc['event_county']}."
+        )
+    figs = [f for ln in c["measures"] for f in ln["figures"]]
+    lines.append(f"Source: {_datasets(figs)}; snapshot {c['snapshot_id']}, data as of {c['data_as_of']}.")
+    return "\n".join(lines)
+
+
+_RENDER = {"ranking": ranking_text, "explanation": explanation_text, "figures": lookup_text, "comparison": comparison_text}
 
 
 def answer_text(results: list[dict[str, Any]]) -> str:

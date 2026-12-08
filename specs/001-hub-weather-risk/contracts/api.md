@@ -20,8 +20,8 @@ Request:
 Response `200`: `Answer` (narrative, structured results, query, changed fields, refusal flag,
 guard result, snapshot and config version). A follow-up sends the returned `conversation_id`.
 
-`results` is a list of `{kind, data}` items, where `kind` is `ranking`, `explanation` or
-`figures` (later also `comparison` and `damage`) and `data` is exactly what the matching
+`results` is a list of `{kind, data}` items, where `kind` is `ranking`, `explanation`,
+`figures` or `comparison` (later also `damage`) and `data` is exactly what the matching
 structured endpoint returns for the same parameters. `query` is the validated tool input of the
 last tool call; `guard` includes `failed_numbers`.
 
@@ -37,10 +37,10 @@ use the LLM.
 | Method and path | Query parameters | Returns |
 |-----------------|------------------|---------|
 | `GET /v1/meta` | none | `Meta`: hubs (station, station county, event county and zones, hazards not applicable, regions), regions, hazards, measures with thresholds and sources, ranking groups built so far, weights per group, windows, completeness rule, current snapshot, config version |
-| `GET /v1/rankings/{group}` | `group` = `winter` or `all` or a hazard; `region`, `exclude` (hazards, repeatable), `window`, `year` | `RankingResult`: ranked `rows` and `not_ranked` hubs with reasons (spec D18); every row, not-ranked hub and figure has a `location` (station and event county, D16); a measure that does not apply is `"not_applicable"`, never 0 (D19) |
+| `GET /v1/rankings/{group}` | `group` = `winter`, `all` or a hazard (`snow`, `extreme_cold`, `ice`, `heat`, `hurricane`, `flood`, `severe_storms`; equal weights over that hazard's measures, D26); `region`, `exclude` (hazards, repeatable), `window`, `year` | `RankingResult`: ranked `rows` and `not_ranked` hubs with reasons (spec D18); every row, not-ranked hub and figure has a `location` (station and event county, D16); a measure that does not apply is `"not_applicable"`, never 0 (D19) |
 | `GET /v1/rankings/{group}.csv` | same as above | CSV, one row per hub and measure (ranked and not-ranked hubs), with rank or "not ranked" and its reason, value or status ("insufficient data", "not applicable"; never 0 for either), source, coverage, station, station county, event county, snapshot and config version columns |
 | `GET /v1/hubs/{hub_id}/figures` | `measure` (repeatable; none means every measure built so far), `window` (default `history`), `year` (only for `calendar_year` and `snow_season`; default the last complete one) | `FigureLookup` (spec D24): the query with the year used, the hub and its `location`, the `figures` (each period with the window in words and exact dates, station coverage with `missing_days`), and `alternatives`, the other windows that can be asked for |
-| `GET /v1/compare` | `hubs` (2 or more), `hazards` (repeatable), `window` | figures per hub and hazard, with `not_applicable` where configured |
+| `GET /v1/compare` | `hubs` (2 or more, repeatable), `hazards` (repeatable; none means all), `window`, `year` | `Comparison` (spec D26): per measure of the chosen hazards, each hub's `Figure` (with `not_applicable` where configured, never 0) and the `highest` hub among those with sufficient data; not a ranking |
 | `GET /v1/explain` | `hub`, optional `other`, plus the ranking parameters (`group` default `winter`, `region`, `exclude`, `window`, `year`) | `Explanation` (spec D23): both hubs' positions, per measure the figures, scaled values, weight, contributions and difference, the tie-break when tied, the ranking query it explains; a not-ranked hub gets its reason, never a position (D18) |
 | `GET /v1/damage` | `hubs` (1 or more), `measures` (repeatable; the measures in `[damage].measures`), `window`, `year` | list of `DamageReport`, each with its label, note, status, event IDs and records not included (hurricane amounts also name their HURDAT2 storm, snow, cold and heat amounts their station day); separate from rankings |
 | `GET /v1/changes` | optional `hub`, optional `from`, `to` snapshot IDs (default: previous and current) | `ChangeReport`, or `404` with a message if there is no earlier snapshot |

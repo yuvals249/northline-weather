@@ -187,9 +187,61 @@
     if (!c) return "";
     var text = c.valid_days !== null && c.valid_days !== undefined
       ? c.valid_days + " of " + c.expected_days + " days with data, " + c.missing_days + " missing"
-      : "Storm Events loaded for " + c.years_loaded + " of " + c.years_expected + " years";
+      : (f.source.dataset.indexOf("HURDAT2") >= 0 ? "HURDAT2 covers " : "Storm Events loaded for ") +
+        c.years_loaded + " of " + c.years_expected + " years";
     if (f.period.seasons > 1) text += "; " + c.seasons_used + "/" + c.seasons_total + " seasons";
     return esc(text);
+  }
+
+  // What a count was made from: the hurricane hits by name, or the Storm Events record IDs (FR-037).
+  function evidenceHtml(f) {
+    var src = f.source;
+    if (src.storms && src.storms.length) {
+      return '<div class="evidence">Hits: ' + src.storms.map(function (st) {
+        return esc(st.name + " (" + st.hit_date + ", " + st.storm_id + ")");
+      }).join(", ") + "</div>";
+    }
+    if (src.record_ids && src.record_ids.length) {
+      return '<details class="evidence"><summary>' + src.record_ids.length + " Storm Events record" +
+        (src.record_ids.length === 1 ? "" : "s") + "</summary>" + esc(src.record_ids.join(", ")) + "</details>";
+    }
+    return "";
+  }
+
+  function sourceText(f) {
+    return esc(f.source.dataset + (f.source.station_id ? ", station " + f.source.station_id : "") +
+      (f.source.area ? ", " + f.source.area : ""));
+  }
+
+  // Comparison (US4): figures side by side, not a ranking; not applicable is a word, never 0.
+  function renderComparison(c) {
+    var names = {};
+    c.hubs.forEach(function (h) { names[h.hub_id] = h.hub_name; });
+    var html = '<section class="comparison"><h3>' + esc(c.hubs.map(function (h) { return h.hub_name; }).join(" vs ")) +
+      "</h3><p>Not a ranking: each hub's own figure, nothing scaled or weighted.</p><ul>";
+    c.hubs.forEach(function (h) {
+      html += '<li data-hub="' + esc(h.hub_id) + '"><strong>' + esc(h.hub_name) + "</strong>" + locationHtml(h.location) + "</li>";
+    });
+    html += '</ul><table class="compare-table"><thead><tr><th>Measure</th><th>Window</th>';
+    c.hubs.forEach(function (h) { html += "<th>" + esc(h.hub_name) + "</th>"; });
+    html += "<th>Highest</th></tr></thead><tbody>";
+    c.measures.forEach(function (m) {
+      html += '<tr data-measure="' + esc(m.measure_id) + '"><td title="' + esc(m.label) + '">' + esc(measureName(m.measure_id)) +
+        "</td><td>" + esc(m.figures[0].period.description) + "</td>";
+      m.figures.forEach(function (f) {
+        html += '<td data-hub="' + esc(f.hub_id) + '">' + figureCell(f) + " " + esc(f.value === null ? "" : f.unit) +
+          '<div class="coverage">' + coverageText(f) + "</div>" + evidenceHtml(f) + "</td>";
+      });
+      html += "<td>" + esc(m.highest.map(function (h) { return names[h]; }).join(", ") || "-") + "</td></tr>";
+    });
+    html += '</tbody></table><div class="sources"><h3>Sources</h3><ul>';
+    c.measures.forEach(function (m) {
+      html += "<li>" + esc(measureName(m.measure_id)) + ": " + esc(m.source) + "</li>";
+    });
+    html += '</ul><p class="asof">Data as of ' + esc(c.data_as_of) + ", snapshot " + esc(c.snapshot_id) +
+      ", config " + esc(c.config_version) + "</p>";
+    html += '<p class="method">' + esc(c.method) + "</p></div></section>";
+    return html;
   }
 
   // Lookup (US3): one hub's figures for one window, with the exact dates, coverage (missing days
@@ -202,11 +254,9 @@
       var value = f.value === null || f.value === undefined
         ? '<span class="status">' + esc(STATUS[f.status] || f.status) + "</span>"
         : esc(Number(f.value).toFixed(2) + " " + f.unit + (f.status === "no_events_recorded" ? "*" : ""));
-      var src = f.source.dataset + (f.source.station_id ? ", station " + f.source.station_id : "") +
-        (f.source.area ? ", " + f.source.area : "");
       html += '<tr data-measure="' + esc(f.measure_id) + '"><td title="' + esc(f.definition.label) + '">' +
         esc(measureName(f.measure_id)) + "</td><td>" + value + "</td><td>" + esc(f.period.description) + "</td><td>" +
-        coverageText(f) + "</td><td>" + esc(src) + "</td></tr>";
+        coverageText(f) + "</td><td>" + sourceText(f) + evidenceHtml(f) + "</td></tr>";
     });
     html += "</tbody></table>";
     if (lk.alternatives.length) {
@@ -233,12 +283,13 @@
       if (res.kind === "ranking") html += renderRanking(res.data);
       if (res.kind === "explanation") html += renderExplanation(res.data);
       if (res.kind === "figures") html += renderFigures(res.data);
+      if (res.kind === "comparison") html += renderComparison(res.data);
     });
     html += "</article>";
     return html;
   }
 
-  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderAnswer: renderAnswer };
+  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

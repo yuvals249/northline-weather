@@ -27,10 +27,11 @@ from northline.assistant.providers.base import LLMProvider, get_provider
 from northline.audit import AuditLog
 from northline.config import Config, load_config
 from northline.engine import seasons as seasons_mod
+from northline.engine.compare import Comparison, compare
 from northline.engine.explain import Explanation, HubNotInView, explain
 from northline.engine.measures import FigureLookup, UnknownHub, UnknownMeasure, available_measures, lookup
 from northline.engine.meta import Meta, build_meta
-from northline.engine.ranking import AVAILABLE_GROUPS, RankingResult, UnknownGroup, UnknownHazard, UnknownRegion, rank
+from northline.engine.ranking import RankingResult, groups, UnknownGroup, UnknownHazard, UnknownRegion, rank
 from northline.snapshot import Snapshot, current_snapshot, open_snapshot
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -109,8 +110,8 @@ def create_app(
     @contextmanager
     def _engine_errors(cfg: Config, group: str | None = None, region: str | None = None) -> Iterator[None]:
         """Unknown names give 404 with the valid values; a bad window or year gives 400."""
-        if group is not None and group not in AVAILABLE_GROUPS:
-            raise _not_found(f"unknown ranking group {group!r}", list(AVAILABLE_GROUPS))
+        if group is not None and group not in groups(cfg):
+            raise _not_found(f"unknown ranking group {group!r}", groups(cfg))
         try:
             yield
         except UnknownHub as exc:
@@ -124,7 +125,7 @@ def create_app(
         except UnknownHazard as exc:
             raise _not_found(exc.args[0], list(cfg.hazards)) from exc
         except UnknownGroup as exc:
-            raise _not_found(exc.args[0], list(AVAILABLE_GROUPS)) from exc
+            raise _not_found(exc.args[0], groups(cfg)) from exc
         except seasons_mod.WindowError as exc:
             raise HTTPException(status_code=400, detail={"error": str(exc), "valid": list(seasons_mod.WINDOWS)}) from exc
 
@@ -177,6 +178,19 @@ def create_app(
     ) -> FigureLookup:
         with _engine_errors(cfg):
             return lookup(cfg, snap, hub_id, measure, window, year)
+
+    @app.get("/v1/compare", response_model=Comparison)
+    def compare_route(
+        hubs: list[str] = Query(default=[]),
+        hazards: list[str] = Query(default=[]),
+        window: str = "history",
+        year: int | None = None,
+        cfg: Config = Depends(get_cfg),
+        snap: Snapshot = Depends(get_snap),
+        user: str = Depends(current_user),
+    ) -> Comparison:
+        with _engine_errors(cfg):
+            return compare(cfg, snap, hubs, hazards, window, year)
 
     @app.get("/v1/explain", response_model=Explanation)
     def explain_route(

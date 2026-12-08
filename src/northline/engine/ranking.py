@@ -26,9 +26,6 @@ from northline.engine.measures import Figure, Location, figure, location
 from northline.engine.seasons import describe_window, periods_for
 from northline.snapshot import Snapshot
 
-# Ranking groups whose measures are built so far; the all-hazards and single-hazard groups are
-# opened with the other hazards (T040). The API, the CLI help and the LLM tools all use this.
-AVAILABLE_GROUPS: tuple[str, ...] = ("winter",)
 SCORE_DECIMALS = 4
 TIE_BREAK_MEASURE = "snow_days"
 NOT_APPLICABLE = "not_applicable"
@@ -113,7 +110,25 @@ class RankingResult(BaseModel):
 
 
 def groups(cfg: Config) -> list[str]:
-    return sorted(cfg.settings.weights)
+    """Ranking groups: the weighted groups in config (winter, all), then one per hazard (D26).
+    The API, the CLI help, /v1/meta and the LLM tools all use this list."""
+    out = list(cfg.settings.weights)
+    out += [h for h in cfg.hazards if h not in out and _hazard_measures(cfg, h)]
+    return out
+
+
+def _hazard_measures(cfg: Config, hazard: str) -> list[str]:
+    return [m.id for m in cfg.measures if m.hazard == hazard and not m.report_only]
+
+
+def group_weights(cfg: Config, group: str) -> dict[str, float]:
+    """The configured weights of a group; a single-hazard group weights that hazard's ranked
+    measures equally (D26)."""
+    if group in cfg.settings.weights:
+        return dict(cfg.settings.weights[group])
+    if group in cfg.hazards:
+        return {m: 1.0 for m in _hazard_measures(cfg, group)}
+    raise UnknownGroup(f"unknown ranking group {group!r}; valid: {', '.join(groups(cfg))}")
 
 
 def _usable(f: Figure) -> bool:
@@ -153,8 +168,7 @@ def rank(
     window: str = "history",
     year: int | None = None,
 ) -> RankingResult:
-    if group not in cfg.settings.weights:
-        raise UnknownGroup(f"unknown ranking group {group!r}; valid: {', '.join(groups(cfg))}")
+    group_w = group_weights(cfg, group)
     if region is not None and region not in {r.id for r in cfg.regions}:
         raise UnknownRegion(f"unknown region {region!r}; valid: {', '.join(r.id for r in cfg.regions)}")
     unknown = set(exclude_hazards) - set(cfg.hazards)
@@ -165,7 +179,7 @@ def rank(
     measure_by_id = {m.id: m for m in cfg.measures}
     weights = {
         mid: w
-        for mid, w in sorted(cfg.settings.weights[group].items())
+        for mid, w in sorted(group_w.items())
         if w > 0 and cfg.measure(mid).hazard not in excluded
     }
     if not weights:

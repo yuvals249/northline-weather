@@ -16,9 +16,9 @@ that view and the tool input (D21, D25).
 | Tool | Input | Output | Maps to |
 |------|-------|--------|---------|
 | `list_hubs_and_regions` | none | `Meta` (hubs, regions, hazards, measures, ranking groups, weights, windows, completeness rule, snapshot) | `GET /v1/meta` |
-| `rank_hubs` | `group` (`winter` / `all` / hazard), `region?`, `exclude_hazards?`, `window?`, `year?` | `RankingResult` | `GET /v1/rankings/{group}` |
+| `rank_hubs` | `group` (`winter` / `all` / a hazard, D26), `region?`, `exclude_hazards?`, `window?`, `year?` | `RankingResult` | `GET /v1/rankings/{group}` |
 | `get_hub_figures` | `hub_id`, `measures` (enum: the measures built so far), `window?`, `year?` | `FigureLookup` (D24): the figures with the window in words and exact dates, days with data and missing, the year used, and the other windows to offer | `GET /v1/hubs/{hub_id}/figures` |
-| `compare_hubs` | `hub_ids` (2+), `hazards`, `window?` | figures per hub and hazard | `GET /v1/compare` |
+| `compare_hubs` | `hub_ids` (2+), `hazards?` (none means all), `window?`, `year?` | `Comparison` (D26): each hub's figure per measure, the hurricane storms or record count behind it, "not applicable" where configured, and the highest hub; not a ranking | `GET /v1/compare` |
 | `explain_ranking` | `hub_id`, `other_hub_id?`, ranking parameters (`group` default `winter`) | `Explanation` (D23) | `GET /v1/explain` |
 | `get_reported_damage` | `hub_ids` (1+), `measures?` (the measures in `[damage].measures`), `window?`, `year?` | list of `DamageReport` (label, note, status, event IDs, matched HURDAT2 storm or station day, "not reported" and "not included" counts) | `GET /v1/damage` |
 | `get_changes` | `hub_id?` | `ChangeReport` or "no earlier snapshot" | `GET /v1/changes` |
@@ -60,7 +60,11 @@ that view and the tool input (D21, D25).
   missing, and offers the other windows from the result.
 - For "why" questions about a position, call `explain_ranking` with the same ranking parameters
   as the ranking it refers to, say which ranking is explained, and correct a wrong premise from
-  the result.
+  the result. With no ranking named ("why does Dallas keep showing up so high?"), explain the
+  all-hazards ranking, say so, name the drivers and give the winter position alongside (D10).
+- For hub-versus-hub questions on hazards, call `compare_hubs`; give each figure with its unit,
+  window and the storms or records behind it, "not applicable" where it applies, and no scores
+  or positions.
 - Call `get_reported_damage` only when the question asks about cost, losses or damage; ranking,
   lookup, comparison and explanation answers stay on frequency and mention no damage (D15).
 - For cost, loss or damage questions, call `get_reported_damage`; describe the amounts as damage

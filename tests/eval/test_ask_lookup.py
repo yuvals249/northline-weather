@@ -101,9 +101,9 @@ def test_follow_up_changes_only_the_window(make_ask_client):
 
 
 def test_invalid_lookup_input_lists_valid_values(make_ask_client):
-    turn = ScriptedTurn(tool_calls=[("get_hub_figures", {"hub_id": "alpha", "measures": ["hurricanes"]})])
+    turn = ScriptedTurn(tool_calls=[("get_hub_figures", {"hub_id": "alpha", "measures": ["rain_days"]})])
     client, provider, _ = make_ask_client([turn, ScriptedTurn(text="I could not get that figure.")])
-    a = ask(client, "How many hurricanes hit Alpha?")
+    a = ask(client, "How many rain days did Alpha have?")
     out = json.loads(next(i for i in provider.requests[1]["history"] if i.get("type") == "function_call_output")["output"])
-    assert out["is_error"] and "snow_days" in out["valid"] and "hurricanes" not in out["valid"]
+    assert out["is_error"] and "snow_days" in out["valid"] and "rain_days" not in out["valid"]
     assert a["results"] == []

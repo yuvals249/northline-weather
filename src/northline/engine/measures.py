@@ -2,7 +2,9 @@
 
 Station measures count days whose valid value crosses the threshold; a NULL is never counted.
 Event measures count event days: distinct begin dates with at least one matching record (D14),
-listing every record ID. A season counts toward the average only if it meets the completeness
+listing every record ID. Hurricane measures count HURDAT2 hits (storms whose center came within
+the configured radius at hurricane strength, D7), listing every storm ID; a year counts if the
+HURDAT2 file covers it. A season counts toward the average only if it meets the completeness
 rule; a hub's figure is insufficient data if too few seasons count. Nothing here estimates or
 fills a gap.
 """
@@ -25,6 +27,10 @@ from northline.snapshot import Snapshot
 Status = Literal["ok", "insufficient_data", "not_applicable", "no_events_recorded"]
 _OPS = {">=": operator.ge, "<=": operator.le}
 EVENT_COVERAGE_NOTE = "A missing event report cannot be detected; years with no record show as no events recorded."
+HURRICANE_COVERAGE_NOTE = (
+    "Years covered by the HURDAT2 file in use; a year with no hit shows as no hits recorded. Hits are "
+    "computed from the best track, not reported."
+)
 
 
 class Period(BaseModel):
@@ -57,6 +63,12 @@ class Coverage(BaseModel):
     note: str | None = None
 
 
+class StormRef(BaseModel):
+    storm_id: str  # HURDAT2 ID, for example AL092008
+    name: str
+    hit_date: str  # UTC date of the closest qualifying approach
+
+
 class Source(BaseModel):
     dataset: str
     station_id: str | None = None
@@ -65,6 +77,8 @@ class Source(BaseModel):
     area: str | None = None
     event_types: list[str] | None = None
     record_ids: list[int] | None = None
+    storms: list[StormRef] | None = None  # HURDAT2 storms counted as hits (hurricanes)
+    rule: str | None = None  # the hit rule (hurricanes)
     url: str | None = None
 
 
@@ -148,6 +162,20 @@ def _hub_events(snapshot: Snapshot, hub_id: str, event_types: tuple[str, ...]) -
         (hub_id, *event_types),
     ).fetchall()
     return tuple((int(eid), date.fromisoformat(b)) for eid, b in rows)
+
+
+@lru_cache(maxsize=64)
+def _hub_hits(snapshot: Snapshot, hub_id: str) -> tuple[tuple[str, str, date], ...]:
+    rows = snapshot.conn.execute(
+        "SELECT storm_id, storm_name, hit_time FROM hurricane_hits WHERE hub_id = ? ORDER BY hit_time, storm_id",
+        (hub_id,),
+    ).fetchall()
+    return tuple((sid, name, date.fromisoformat(t[:10])) for sid, name, t in rows)
+
+
+def hurdat2_years(snapshot: Snapshot) -> tuple[int, int] | None:
+    h = snapshot.manifest.get("sources", {}).get("hurdat2")
+    return (int(h["first_year"]), int(h["last_year"])) if h else None
 
 
 @lru_cache(maxsize=16)
@@ -310,6 +338,55 @@ def event_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, pe
     )
 
 
+def hurricane_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods: list[Season]) -> Figure:
+    hits = _hub_hits(snapshot, hub.id)
+    covered = hurdat2_years(snapshot)
+    seasons: list[SeasonValue] = []
+    counted_values: list[int] = []
+    storms: list[StormRef] = []
+    years_expected = sorted({y for s in periods for y in s.years})
+    for s in periods:
+        is_loaded = covered is not None and all(covered[0] <= y <= covered[1] for y in s.years)
+        in_season = [StormRef(storm_id=sid, name=name, hit_date=d.isoformat()) for sid, name, d in hits if s.contains(d)]
+        if is_loaded:
+            counted_values.append(len(in_season))
+            storms.extend(in_season)
+        seasons.append(
+            SeasonValue(season=s.label, value=len(in_season) if is_loaded else None, counted=is_loaded, loaded=is_loaded)
+        )
+    status, value = _status_and_value(cfg, counted_values, len(periods))
+    if status == "ok" and sum(counted_values) == 0:
+        status = "no_events_recorded"
+    years_loaded = sum(1 for y in years_expected if covered and covered[0] <= y <= covered[1])
+    h = snapshot.manifest.get("sources", {}).get("hurdat2", {})
+    return Figure(
+        **_common(cfg, snapshot, hub, measure, periods),
+        value=value,
+        status=status,
+        flags=[],
+        coverage=Coverage(
+            share=round(years_loaded / len(years_expected), 4) if years_expected else 0.0,
+            seasons_used=len(counted_values),
+            seasons_total=len(periods),
+            years_loaded=years_loaded,
+            years_expected=len(years_expected),
+            note=HURRICANE_COVERAGE_NOTE,
+        ),
+        source=Source(
+            dataset="NHC HURDAT2 Atlantic best track",
+            station_id=hub.station_id,
+            station_name=hub.station_name,
+            storms=storms,
+            rule=(
+                f"center within {measure.radius_nmi:g} nmi of the station at {measure.threshold:g} "
+                f"{measure.threshold_unit} or more, hourly positions between best-track fixes"
+            ),
+            url=h.get("url"),
+        ),
+        seasons=seasons,
+    )
+
+
 def not_applicable_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods: list[Season]) -> Figure:
     return Figure(
         **_common(cfg, snapshot, hub, measure, periods),
@@ -333,7 +410,7 @@ def figure(cfg: Config, snapshot: Snapshot, hub_id: str, measure_id: str, window
         return station_figure(cfg, snapshot, hub, measure, periods)
     if measure.kind == "events":
         return event_figure(cfg, snapshot, hub, measure, periods)
-    raise NotImplementedError(f"measure kind {measure.kind!r} is added with the other hazards (T040)")
+    return hurricane_figure(cfg, snapshot, hub, measure, periods)
 
 
 def figures_by_hub(cfg: Config, snapshot: Snapshot, measure_ids: list[str], window: str = "history", year: int | None = None) -> dict[str, dict[str, Figure]]:
@@ -346,8 +423,8 @@ def figures_by_hub(cfg: Config, snapshot: Snapshot, measure_ids: list[str], wind
 
 # -------------------------------------------------------------------------------- lookups
 
-# Measure kinds whose figures are built so far; hurricane hits come with the other hazards (T040).
-AVAILABLE_KINDS: tuple[str, ...] = ("station", "events")
+# Measure kinds whose figures are built (all of them since T040).
+AVAILABLE_KINDS: tuple[str, ...] = ("station", "events", "hurricane")
 
 
 class UnknownHub(KeyError):

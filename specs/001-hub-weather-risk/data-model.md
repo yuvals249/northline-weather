@@ -163,7 +163,8 @@ never replaces a ready snapshot. Snapshots are never edited.
 spec D24), `coverage` (station measures: `valid_days`, `expected_days`, `missing_days`,
 `share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
 `years_expected`, `share`, plus the note that missing reports cannot be detected), `source` (`dataset`,
-`station_id` or area, `record_ids` for events), `location` (`station_id`, `station_name`,
+`station_id` or area, `record_ids` for events, `storms` for hurricanes: `storm_id`, `name`,
+`hit_date` of each HURDAT2 hit, with the hit `rule`), `location` (`station_id`, `station_name`,
 `station_county`, `station_county_fips`, `event_county`, `event_county_fips`,
 `event_zone_names`, `note` when the station lies outside the event county; spec D16),
 `definition` (label, unit, threshold, operator, source), `seasons` (per season or year: value,
@@ -176,6 +177,14 @@ whether it counted, days with data or whether the year is loaded), `snapshot_id`
 given), `hub_id`, `hub_name`, `location`, `window`, `figures` (list of Figure), `alternatives`
 (the other windows that can be asked for: `window`, `year`, `description`), `snapshot_id`,
 `data_as_of`, `config_version`.
+
+### Comparison (spec D26)
+
+`query` (`kind` `compare`, `hubs`, `hazards`, `measures`, `window`, `year`), `hubs` (each
+`hub_id`, `hub_name`, `location`), `measures` (per measure: `measure_id`, `hazard`, `label`,
+`unit`, `source`, `figures` (one Figure per hub, in the order of `hubs`), `highest` (hub IDs
+with the highest figure among those with sufficient data; empty when fewer than two have one)),
+`method`, `snapshot_id`, `data_as_of`, `config_version`. No damage field.
 
 ### Query
 
