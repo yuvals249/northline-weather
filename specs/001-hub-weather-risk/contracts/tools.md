@@ -14,7 +14,7 @@ result listing valid values. There are no tools that write data, fetch URLs or r
 | `get_hub_figures` | `hub_id`, `measures`, `window?`, `year?` | list of `Figure` | `GET /v1/hubs/{hub_id}/figures` |
 | `compare_hubs` | `hub_ids` (2+), `hazards`, `window?` | figures per hub and hazard | `GET /v1/compare` |
 | `explain_ranking` | `hub_id`, `other_hub_id?`, ranking parameters | `Explanation` | `GET /v1/explain` |
-| `get_reported_damage` | `hub_ids` (1+), `measures?` (event measures), `window?`, `year?` | list of `DamageReport` (label, event IDs, "not reported" counts) | `GET /v1/damage` |
+| `get_reported_damage` | `hub_ids` (1+), `measures?` (the measures in `[damage].measures`), `window?`, `year?` | list of `DamageReport` (label, note, event IDs, matched HURDAT2 storm for hurricanes, "not reported" counts) | `GET /v1/damage` |
 | `get_changes` | `hub_id?` | `ChangeReport` or "no earlier snapshot" | `GET /v1/changes` |
 | `decline` | `reason` (`off_topic` / `investment` / `forecast` / `manipulation`), `offer_evidence?` (hub IDs) | fixed refusal text for the reason; the server sets `refused` and `refusal_reason` on the answer | none; the tool has no side effects (the server writes the refusal to the audit log, as for every question) |
 
@@ -50,4 +50,6 @@ result listing valid values. There are no tools that write data, fetch URLs or r
 - State the time window used and offer the alternatives when the question is ambiguous.
 - For cost, loss or damage questions, call `get_reported_damage`; describe the amounts as damage
   reported for the hub's county or zone, community-wide and not Northline's costs; say "not
-  reported" for blanks; never combine damage with a ranking or score.
+  reported" for blanks; never combine damage with a ranking or score. For hurricanes, say the
+  damage covers only storms counted as hits and name them; for floods, say the totals include
+  flooding and surge caused by hurricanes and tropical storms.

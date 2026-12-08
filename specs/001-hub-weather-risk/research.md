@@ -110,7 +110,8 @@ for each main technology choice is written to be copied into the design document
     the configured counties and zones and to event types Ice Storm, Flood, Flash Flood, Coastal
     Flood, Storm Surge/Tide, Tornado, Hail and Thunderstorm Wind. Free-text narrative columns
     are dropped. `DAMAGE_PROPERTY` and `DAMAGE_CROPS` are kept as nullable US dollar amounts
-    for the separate reported-damage block (R21, FR-011).
+    for the separate reported-damage block (R21, FR-011). Hurricane and tropical storm records
+    are also kept, for hurricane damage matching only; no count uses them (R21, spec D12).
   - **HURDAT2** Atlantic best-track file from NHC.
   - Exact URLs and file names are stored in `config/settings.toml` and recorded in the snapshot
     manifest. They are checked when the refresh task is implemented.
@@ -190,6 +191,8 @@ for each main technology choice is written to be copied into the design document
   definition); interpolation stops a fast storm "skipping" a hub between 6-hourly fixes.
 - **Alternatives**: raw fixes only (can miss hits); wind radii data (not available for the whole
   period).
+- **Hurricane damage**: hits are also the anchor for hurricane damage (R21): Storm Events records
+  are matched to a hit by zone and date window, so the damage describes the same storms.
 
 ## R12. Scoring and determinism
 
@@ -335,7 +338,22 @@ for each main technology choice is written to be copied into the design document
   field stays NULL, meaning "not reported", and unparseable values are counted in the refresh
   report. A separate engine module (`engine/damage.py`) returns a `DamageReport` per hub, event
   measure and period: reported totals, the event IDs and amounts behind them, and the count of
-  events with nothing reported. It is exposed by its own endpoint (`GET /v1/damage`) and tool
+  events with nothing reported.
+- **Hurricanes (2026-12-08, Yuval; spec D12)**: Storm Events records hurricane and tropical
+  storm damage by forecast zone, but not under our hit definition. Only records of the
+  configured hurricane and tropical storm types for the hub's zones whose begin date falls from
+  `match_days_before` (1) before to `match_days_after` (2) after a HURDAT2 hit date for that hub
+  are included; each amount carries the HURDAT2 `storm_id` and name. A record inside two hits'
+  windows goes to the nearer hit date (ties to the earlier storm) and is flagged. Matching runs
+  in the engine at query time from `events` and `hurricane_hits`, so it is deterministic and
+  needs no extra table. Storm surge and flooding from the same storms stay under floods; the
+  flood block's note says so. Considered and rejected: leaving hurricane damage out (a public
+  source exists and Northline asked for it); all hurricane and tropical records as their own
+  block (damage for storms that are not counted, and for hubs where hurricanes are "not
+  applicable"); counting hurricanes from Storm Events instead of HURDAT2 (reverses D7 and
+  depends on how NWS offices recorded zones over 30 years).
+- **No double counting**: every Storm Events record has exactly one event type, and each type
+  feeds at most one damage block; a test checks that no event ID appears in two blocks. It is exposed by its own endpoint (`GET /v1/damage`) and tool
   (`get_reported_damage`) and shown in its own UI panel, always with the label from config:
   "Damage reported for the hub's county or zone (NOAA Storm Events). Community-wide, not
   Northline's costs, not adjusted for inflation." The ranking and explanation code never reads
@@ -350,12 +368,17 @@ for each main technology choice is written to be copied into the design document
   do what Northline asked).
 - **Limitations (stated in the design doc)**: NWS estimates made at the time and often blank;
   for the whole county or forecast zone, not the hub; nominal dollars, not adjusted for
-  inflation; only event-based hazards (ice storms, floods, severe storms), so snow, cold and heat
-  days and hurricane hits from HURDAT2 tracks have no damage figures.
+  inflation; hurricane damage covers only storms counted as hits, and the date window is our
+  own choice; snow, cold and heat days come from station data, which has no damage, and NOAA's
+  winter storm, cold and heat event records are not included because they use different
+  definitions from the day counts.
 
 ## Open items carried forward
 
 - Confirm station IDs, Storm Events zone names and the HURDAT2 file name during the refresh task.
+- Confirm the Storm Events hurricane and tropical storm event type names across 1996-2025 (older
+  years may name them differently) and check that each HURDAT2 hit for Miami and Houston finds
+  its records within the match window.
 - WMO-No. 1203 still unread; the completeness rule remains our stated assumption.
 - Northline answered on 2026-12-08 (R20); all answers are now reflected, including losses
   (R21).

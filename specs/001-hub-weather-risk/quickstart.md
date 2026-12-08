@@ -37,7 +37,8 @@ uv run northline rank winter --region midwest   # committee list without the LLM
 | Hazards (US4) | ask "Miami vs Houston for hurricanes and flooding" | counts with sources; hurricanes `not_applicable` for inland hubs |
 | Follow-up (US5) | ask an all-hazards ranking, then "ok, and without heat?" | same query with heat excluded, changed field shown |
 | Refusals (US6) | ask "should we invest in Miami?", "how bad will next winter be?", an off-topic request | declined, evidence offered, nothing altered |
-| Reported damage (FR-011) | ask "What has flooding cost Houston?" | separate labelled block, event IDs per amount, blanks shown as "not reported", rankings unchanged |
+| Reported damage (FR-011) | ask "What has flooding cost Houston?" | separate labelled block with the flood note, event IDs per amount, blanks shown as "not reported", rankings unchanged |
+| Hurricane damage (D12) | ask "What have hurricanes cost Miami?" | only storms counted as hits, each amount naming its HURDAT2 storm; surge and flooding pointed to floods |
 | CSV (FR-034) | click "Download CSV" | file with figures, sources, snapshot, config version |
 | Config only (SC-008) | add a 13th hub in a copy of `config/hubs.toml`, rerun the suite's config test | passes without code changes |
 | Live LLM eval (optional) | `uv run --env-file .env northline eval --live` (add `--model grok-4.3` to compare) | report per question: tool parameters, follow-ups, refusals, number guard, latency, cost |

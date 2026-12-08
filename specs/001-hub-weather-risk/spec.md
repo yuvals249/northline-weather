@@ -72,7 +72,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 and D12.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -189,8 +189,14 @@ confirm "not applicable" is shown instead of zero.
 3. **Given** stored event records with damage fields, **When** an analyst asks what flooding has
    cost Houston, **Then** the system shows the reported damage in a separate block with its
    label (community-wide, not Northline's costs, not adjusted for inflation) and the event IDs
-   behind each amount, shows events without a damage figure as "not reported", and leaves every
-   ranking unchanged.
+   behind each amount, shows events without a damage figure as "not reported", says that flood
+   totals include flooding and storm surge caused by hurricanes and tropical storms, and leaves
+   every ranking unchanged.
+4. **Given** hurricane hits for Miami and Storm Events hurricane and tropical storm records for
+   Miami's zones, **When** an analyst asks what hurricanes have cost Miami, **Then** the system
+   shows only the damage recorded during the storms counted as hits, each amount naming its
+   storm and listing its event IDs, and says that surge and flooding from the same storms appear
+   under floods.
 
 ---
 
@@ -320,9 +326,17 @@ reports pass or fail per case.
 - An event's damage field is blank: the event is listed as "not reported" and is not counted as
   $0; if every matched event is blank, the total is "not reported". A damage field reported as
   zero is shown as $0 with its event ID.
-- A question asks about losses for a hazard that has no damage records (snow days, cold days,
-  heat days or hurricane hits from tracks): the system says no damage figures exist for that
-  measure instead of showing $0.
+- A question asks about losses for a measure counted from station data (snow days, cold days,
+  heat days): the system says that damage is not included for that measure and why (the station
+  data has no damage, and NOAA's winter storm, cold and heat event records use different
+  definitions from the day counts), instead of showing $0.
+- A question asks about hurricane losses: hurricane and tropical storm damage does exist in NOAA
+  Storm Events; the system includes only records matched to storms counted as hurricane hits
+  for the hub (D12) and says so, so the damage and the hit count describe the same storms. For a
+  hub where hurricanes are not applicable, the damage block is "not applicable" too.
+- A Storm Events record falls within the match window of two hurricane hits: it is assigned to
+  the hit with the nearer date (ties to the earlier storm) and flagged, so it is never counted
+  twice.
 
 ## Requirements *(mandatory)*
 
@@ -366,11 +380,14 @@ reports pass or fail per case.
   figures reproduces the order.
 - **FR-011**: Monetary figures MUST be limited to damage reported in NOAA Storm Events records
   matched to a hub, shown only in a separate block labelled as damage reported for the hub's
-  county or zone, community-wide, not Northline's costs and not adjusted for inflation. The
-  system MUST NOT present any amount as Northline's cost.
+  county or zone, community-wide, not Northline's costs and not adjusted for inflation. For
+  hurricanes, only hurricane and tropical storm records matched to a storm counted as a
+  hurricane hit for that hub are included (D12). The system MUST NOT present any amount as
+  Northline's cost.
 - **FR-011a**: Reported damage MUST NOT enter any score, ranking or explanation; every amount
-  MUST list the event IDs it was summed from; a blank damage field MUST be shown as "not
-  reported" and MUST NOT be counted or shown as $0.
+  MUST list the event IDs it was summed from, and every hurricane damage amount MUST also name
+  the HURDAT2 storm it was matched to; each event ID MUST appear in at most one damage block; a
+  blank damage field MUST be shown as "not reported" and MUST NOT be counted or shown as $0.
 
 **Provenance**
 
@@ -473,8 +490,9 @@ reports pass or fail per case.
   location or area and source, and for NOAA Storm Events records the reported property and crop
   damage, each either an amount or "not reported".
 - **Reported Damage**: for a hub, event measure and period, the reported damage amounts with the
-  event IDs behind them and the count of events with no damage reported, always shown with its
-  label and never used in a score.
+  event IDs behind them (and, for hurricanes, the HURDAT2 storm each was matched to) and the
+  count of events with no damage reported, always shown with its label and never used in a
+  score.
 - **Data Snapshot**: an immutable, versioned copy of all stored data with its "data as of" date,
   sources and coverage report.
 - **Coverage**: for a hub, measure and period, the share of days with valid data and whether it
@@ -580,7 +598,7 @@ is a configuration change only.
   Reason: 64 kt is hurricane strength; 50 nautical miles is the radius NHC uses for hurricane
   return periods (whose published values use data only through 2010, so counts are computed from
   HURDAT2 directly); tropical storms are left out so "hurricane" means hurricane; applicability is
-  checked against HURDAT2 when data is loaded.
+  checked against HURDAT2 when data is loaded. Hurricane damage follows the same storms (D12).
 - **D8. Floods = NWS Storm Events types Flood, Flash Flood, Coastal Flood and Storm Surge/Tide**
   for the hub's county or forecast zones. Reason: these are all the flood types the database
   records; the coastal types matter for Miami and Houston; every count lists its event IDs, which
@@ -596,18 +614,35 @@ is a configuration change only.
   question most likely refers to a list that includes heat and severe storms, and stating which
   list is explained avoids the "two different lists" confusion Northline described.
 - **D11. Losses = damage reported in NOAA Storm Events records, shown separately.** Decision: the
-  property and crop damage fields of the Storm Events records already matched to each hub (ice
-  storms, floods, severe storms) are shown only in a separate block labelled "Damage reported
-  for the hub's county or zone (NOAA Storm Events). Community-wide, not Northline's costs, not
-  adjusted for inflation." Every amount lists the event IDs it was summed from; a blank field is
-  "not reported", never $0; damage never enters any score, ranking or explanation. Reason:
+  property and crop damage fields of the Storm Events records behind each event-based count
+  (ice storms, floods, severe storms) and of the hurricane and tropical storm records matched to
+  hurricane hits (D12) are shown only in a separate block labelled "Damage reported for the
+  hub's county or zone (NOAA Storm Events). Community-wide, not Northline's costs, not adjusted
+  for inflation." The flood block adds that flood totals include flooding and storm surge caused
+  by hurricanes and tropical storms. Every amount lists the event IDs it was summed from; each
+  event ID appears in at most one block, so nothing is counted twice; a blank field is "not
+  reported", never $0; damage never enters any score, ranking or explanation. The rule
+  throughout is that a damage block describes the same events or storms as its count. Reason:
   Northline asked for public loss figures shown separately. NOAA event damage was chosen over
   the FEMA National Risk Index because every amount traces to individual event records, like
   every other figure in the tool, while the Risk Index is a modelled estimate of expected annual
   loss for the whole county that cannot be traced to events. Limitations: the amounts are NWS
   estimates made at the time, often left blank, cover the whole county or forecast zone rather
-  than the hub, are in nominal dollars, and exist only for event-based hazards; snow days, cold
-  days, heat days and hurricane hits (from HURDAT2 tracks) have no damage figures.
+  than the hub, and are in nominal dollars. Snow, cold and heat days are counted from station
+  data, which has no damage; NOAA's winter storm, cold and heat event records do carry damage but
+  use different definitions from the day counts, so they are not included.
+- **D12. Hurricane damage = only the storms counted as hits.** Decision: Storm Events hurricane
+  and tropical storm records for the hub's forecast zones count toward hurricane damage only if
+  they begin between 1 day before and 2 days after the date of a HURDAT2 hit for that hub
+  (window set in configuration); each amount names the matched HURDAT2 storm. A record within
+  the windows of two hits goes to the nearer hit date (ties to the earlier storm) and is flagged.
+  Storm surge and flood records stay under floods (D8). Reason: hurricane and tropical storm
+  damage does exist in Storm Events, but its records do not use our hit definition (D7); using
+  all of them would show damage for storms that are not counted, and tropical storm damage for
+  hubs where hurricanes are "not applicable". Matching to hits keeps the count and the damage
+  about the same storms. The window allows for hurricane or tropical storm conditions starting
+  before the center's closest approach and lasting after it, while staying short enough that two
+  different storms are very unlikely to fall inside it.
 
 ### Our assumptions (not asked)
 
