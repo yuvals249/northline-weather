@@ -286,7 +286,7 @@ Branch `003-demo-token-fix`, created from `001-hub-weather-risk` after improveme
 Decision D52.
 
 - [X] T063 Compare bearer tokens as bytes in `src/northline/api/auth.py`, so a non-ASCII token gets the JSON 401 instead of a plain-text 500 (a bug fix, not a decision; test in `tests/contract/test_rankings_api.py`); reject tokens that are not visible ASCII in `NORTHLINE_TOKENS` at startup (D52, in `src/northline/env.py`)
-- [ ] T064 Move the page's sign-in and request logic to `src/northline/web/app.js` (`createSession`: the token check, per-case messages for Ask and the CSV download, the token cleared on 401), replace `window.prompt` with a sign-in bar in `src/northline/web/index.html` shown on load, and test the flows in Node with real server responses in `tests/contract/test_ui.py` (D52)
+- [X] T064 Move the page's sign-in and request logic to `src/northline/web/app.js` (`createSession`: the token check, per-case messages for Ask and the CSV download, the token cleared on 401), replace `window.prompt` with a sign-in bar in `src/northline/web/index.html` shown on load, and test the flows in Node with real server responses in `tests/contract/test_ui.py` (D52)
 - [ ] T065 Update README.md (demo page), quickstart.md (a sign-in validation row), design.md and CLAUDE.md for D52
 
 ---

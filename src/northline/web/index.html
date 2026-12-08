@@ -25,12 +25,22 @@
   .damage .label { font-weight: 600; color: #6b4e00; }
   tr.moved td { background: #fff6d6; }
   .was { color: #5a6475; font-size: .8rem; }
+  .signin { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .75rem 0 0; }
+  .signin input { padding: .4rem .6rem; font: inherit; border: 1px solid #b8c0cc; border-radius: 6px; min-width: 16rem; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <h1>Northline hub weather risk</h1>
 <p class="meta">Answers come from stored NOAA data with a fixed ranking method. The table and figures are
 computed by the system; the text above them is written by a language model and checked against them.</p>
+<form id="signin" class="signin" autocomplete="off">
+  <span id="signin-status" class="meta"></span>
+  <input id="token" type="password" placeholder="Sign-in token" aria-label="Sign-in token" autocomplete="off">
+  <button type="submit" id="signin-button">Sign in</button>
+  <button type="button" id="change-token">Change token</button>
+  <span id="signin-message" class="error" role="alert"></span>
+</form>
 <form id="ask">
   <input id="question" type="text" maxlength="500" placeholder="Which Midwest hubs get hit worst in winter?" autocomplete="off">
   <button type="submit">Ask</button>
@@ -41,16 +51,26 @@ computed by the system; the text above them is written by a language model and c
 <script>
 (function () {
   "use strict";
+  // Page wiring only; sign-in and requests are Northline.createSession in app.js (D52).
+  var session = Northline.createSession({ fetch: window.fetch.bind(window), storage: window.sessionStorage });
   var conversationId = null;
   var log = document.getElementById("log");
+  var question = document.getElementById("question");
+  var tokenInput = document.getElementById("token");
+  var signinMessage = document.getElementById("signin-message");
 
-  function token() {
-    var t = sessionStorage.getItem("northline-token");
-    if (!t) {
-      t = window.prompt("Demo sign-in token:");
-      if (t) sessionStorage.setItem("northline-token", t.trim());
+  // Signed out: the field and "Sign in" are shown; signed in: only "Change token".
+  function showSignIn(message) {
+    var signedIn = !session.needsSignIn();
+    document.getElementById("signin-status").textContent = signedIn ? "Signed in." : "Not signed in.";
+    tokenInput.hidden = signedIn;
+    document.getElementById("signin-button").hidden = signedIn;
+    document.getElementById("change-token").hidden = !signedIn;
+    signinMessage.textContent = message || "";
+    if (!signedIn) {
+      tokenInput.value = "";
+      tokenInput.focus();
     }
-    return t;
   }
 
   function add(html) {
@@ -60,6 +80,20 @@ computed by the system; the text above them is written by a language model and c
     div.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  function addError(message) { add('<p class="error">' + Northline.esc(message) + "</p>"); }
+
+  document.getElementById("signin").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var problem = session.signIn(tokenInput.value);
+    showSignIn(problem);
+    if (!problem) question.focus();
+  });
+
+  document.getElementById("change-token").addEventListener("click", function () {
+    session.signOut();
+    showSignIn();
+  });
+
   document.getElementById("new").addEventListener("click", function () {
     conversationId = null;
     log.innerHTML = "";
@@ -67,27 +101,25 @@ computed by the system; the text above them is written by a language model and c
 
   document.getElementById("ask").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var input = document.getElementById("question");
-    var q = input.value.trim();
+    var q = question.value.trim();
     if (!q) return;
+    if (session.needsSignIn()) {  // nothing is sent; the question stays in the box
+      showSignIn(Northline.MESSAGES.signin);
+      return;
+    }
     add('<p class="question">' + Northline.esc(q) + "</p>");
-    input.value = "";
-    fetch("/v1/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token() },
-      body: JSON.stringify({ question: q, conversation_id: conversationId }),
-    }).then(function (resp) {
-      return resp.json().then(function (body) { return { status: resp.status, body: body }; });
-    }).then(function (r) {
-      if (r.status === 401) sessionStorage.removeItem("northline-token");
-      if (r.status !== 200) {
-        add('<p class="error">' + Northline.esc(r.body.error || "request failed") + "</p>");
+    question.value = "";
+    session.ask(q, conversationId).then(function (r) {
+      if (r.kind === "ok") {
+        conversationId = r.body.conversation_id;
+        add(Northline.renderAnswer(r.body));
         return;
       }
-      conversationId = r.body.conversation_id;
-      add(Northline.renderAnswer(r.body));
-    }).catch(function () {
-      add('<p class="error">The server could not be reached.</p>');
+      addError(r.message);
+      if (r.kind === "unauthorized" || r.kind === "signin") {
+        question.value = q;  // ask again after signing in
+        showSignIn(r.message);
+      }
     });
   });
 
@@ -95,21 +127,21 @@ computed by the system; the text above them is written by a language model and c
   log.addEventListener("click", function (ev) {
     var btn = ev.target.closest("button.csv");
     if (!btn) return;
-    fetch(btn.getAttribute("data-csv"), { headers: { "Authorization": "Bearer " + token() } })
-      .then(function (resp) {
-        if (!resp.ok) throw new Error("download failed");
-        var name = (resp.headers.get("Content-Disposition") || "").split("filename=")[1] || "ranking.csv";
-        return resp.blob().then(function (blob) { return { blob: blob, name: name.replace(/"/g, "") }; });
-      })
-      .then(function (f) {
-        var a = document.createElement("a");
-        a.href = URL.createObjectURL(f.blob);
-        a.download = f.name;
-        a.click();
-        URL.revokeObjectURL(a.href);
-      })
-      .catch(function () { add('<p class="error">The CSV could not be downloaded.</p>'); });
+    session.csv(btn.getAttribute("data-csv")).then(function (r) {
+      if (r.kind !== "ok") {
+        addError(r.message);
+        if (r.kind === "unauthorized" || r.kind === "signin") showSignIn(r.message);
+        return;
+      }
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(r.blob);
+      a.download = r.name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
   });
+
+  showSignIn();  // on load: with no token stored, the field is shown and focused
 })();
 </script>
 </body>

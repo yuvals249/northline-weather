@@ -30,11 +30,25 @@ def test_page_is_served_and_uses_only_the_public_api(api_client):
     assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
     html = page.text
     assert '<script src="/app.js"></script>' in html
-    assert "/v1/ask" in html and "sessionStorage" in html and "conversation_id" in html  # token asked once
-    assert set(re.findall(r'fetch\("(/[^"]*)"', html)) <= {"/v1/ask"}
+    assert "sessionStorage" in html and "conversation_id" in html
     js = api_client.get("/app.js")
-    assert js.status_code == 200 and "renderAnswer" in js.text
+    assert js.status_code == 200 and "renderAnswer" in js.text and "createSession" in js.text
+    # D52: every request goes through the session in app.js, to /v1/ask or a CSV URL from csvUrl
+    assert "fetch(" not in html
+    assert re.findall(r'send\("(/[^"]*)"', js.text) == ["/v1/ask"]
+    assert "send(url" in js.text and "/v1/rankings/" in js.text
     assert "\u2013" not in html + js.text and "\u2014" not in html + js.text
+
+
+def test_page_has_a_sign_in_bar_shown_on_load_and_no_prompt(api_client):
+    """D52: the token is entered in a sign-in bar, never window.prompt; the bar is drawn on load."""
+    html = api_client.get("/").text
+    js = api_client.get("/app.js").text
+    assert "prompt(" not in html + js
+    for element in ('id="signin"', 'id="token" type="password"', 'id="signin-button"', 'id="change-token"', 'id="signin-message"'):
+        assert element in html
+    assert html.index('id="signin"') < html.index('id="ask"')  # above the question box
+    assert html.rstrip().endswith("</html>") and "showSignIn();  // on load" in html
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -207,3 +221,177 @@ def test_refusal_evidence_and_scope_check_are_shown(make_ask_client):
     answer = client.post("/v1/ask", json={"question": "Tell me about Golf"}, headers=T1).json()
     html = render(answer)
     assert "investment verdict or a forecast" in html and "sound investment" not in html
+
+
+# ---------------------------------------------------------------- sign-in and requests (D52)
+
+SESSION_JS = r"""
+const ui = require(APP);
+const store = new Map(SEED);
+const storage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+};
+const queue = RESPONSES;
+const sent = [];
+function fakeFetch(url, init) {
+  sent.push({ url: url, method: init.method, authorization: init.headers.Authorization });
+  const r = queue.shift();
+  if (!r) return Promise.reject(new Error("unexpected request to " + url));
+  if (r.reject) return Promise.reject(new TypeError("Failed to fetch"));
+  return Promise.resolve(new Response(r.body, { status: r.status, headers: r.headers }));
+}
+const session = ui.createSession({ fetch: fakeFetch, storage: storage });
+(async () => {
+  const out = [];
+  for (const step of STEPS) {
+    let result;
+    if (step.op === "needsSignIn") result = session.needsSignIn();
+    if (step.op === "signIn") result = session.signIn(step.token);
+    if (step.op === "ask") {
+      result = await session.ask(step.question, null);
+      if (result.body) result = { kind: result.kind, conversation_id: result.body.conversation_id, html: ui.renderAnswer(result.body) };
+    }
+    if (step.op === "csv") {
+      result = await session.csv(step.url);
+      if (result.blob) result = { kind: result.kind, name: result.name, text: await result.blob.text() };
+    }
+    out.push({ op: step.op, result: result, stored: storage.getItem("northline-token"), sent: sent.length });
+  }
+  process.stdout.write(JSON.stringify({ steps: out, sent: sent, messages: ui.MESSAGES, left: queue.length }));
+})();
+"""
+
+
+def run_session(steps, responses, seed=None) -> dict:
+    """Run app.js's createSession in Node with a fake fetch that replays `responses` in order."""
+    script = (
+        SESSION_JS.replace("APP", json.dumps(str(APP_JS)))
+        .replace("SEED", json.dumps(list((seed or {}).items())))
+        .replace("RESPONSES", json.dumps(responses))
+        .replace("STEPS", json.dumps(steps))
+    )
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+def recorded(resp) -> dict:
+    """A real server response, as the fake fetch replays it."""
+    keep = ("content-type", "content-disposition")
+    return {"status": resp.status_code, "headers": {k: v for k, v in resp.headers.items() if k in keep}, "body": resp.text}
+
+
+QUESTION = "Which hubs are worst in winter?"
+WRONG = {"Authorization": "Bearer wrong-token"}
+
+
+@pytest.fixture
+def ask_client(make_ask_client):
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    return client
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_ask_with_a_wrong_token_then_the_right_one(ask_client):
+    """On load no token is set; a 401 clears the wrong token with the fixed message; the right
+    token then works. The 401 and the answer are the real server's responses."""
+    unauthorized = ask_client.post("/v1/ask", json={"question": QUESTION}, headers=WRONG)
+    answer = ask_client.post("/v1/ask", json={"question": QUESTION}, headers=T1)
+    assert unauthorized.status_code == 401 and answer.status_code == 200
+    run = run_session(
+        [
+            {"op": "needsSignIn"},
+            {"op": "ask", "question": QUESTION},
+            {"op": "signIn", "token": "wrong-token"},
+            {"op": "ask", "question": QUESTION},
+            {"op": "needsSignIn"},
+            {"op": "signIn", "token": "  token-one  "},
+            {"op": "ask", "question": QUESTION},
+        ],
+        [recorded(unauthorized), recorded(answer)],
+    )
+    on_load, before, wrong_in, wrong, after, right_in, right = run["steps"]
+    msgs = run["messages"]
+    assert on_load["result"] is True  # the page opens the sign-in bar on load
+    assert before["result"] == {"kind": "signin", "message": msgs["signin"]} and before["sent"] == 0
+    assert wrong_in["result"] is None and wrong_in["stored"] == "wrong-token"
+    assert wrong["result"] == {"kind": "unauthorized", "status": 401, "message": "Invalid sign-in token. Please enter it again."}
+    assert wrong["stored"] is None and after["result"] is True
+    assert right_in["stored"] == "token-one"
+    assert right["result"]["kind"] == "ok" and right["result"]["conversation_id"] == answer.json()["conversation_id"]
+    assert "Alpha ranks first." in right["result"]["html"]
+    assert [s["authorization"] for s in run["sent"]] == ["Bearer wrong-token", "Bearer token-one"]
+    assert all(s["url"] == "/v1/ask" and s["method"] == "POST" for s in run["sent"])
+    assert msgs["network"] not in json.dumps(run["steps"]) and run["left"] == 0
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_csv_with_a_wrong_token_then_the_right_one(api_client):
+    url = "/v1/rankings/winter.csv?region=midwest"
+    unauthorized = api_client.get(url, headers=WRONG)
+    csv_resp = api_client.get(url, headers=T1)
+    assert unauthorized.status_code == 401 and csv_resp.status_code == 200
+    run = run_session(
+        [
+            {"op": "signIn", "token": "wrong-token"},
+            {"op": "csv", "url": url},
+            {"op": "signIn", "token": "token-one"},
+            {"op": "csv", "url": url},
+        ],
+        [recorded(unauthorized), recorded(csv_resp)],
+    )
+    _, wrong, _, right = run["steps"]
+    assert wrong["result"]["kind"] == "unauthorized" and wrong["result"]["message"] == run["messages"]["invalidToken"]
+    assert wrong["stored"] is None
+    assert right["result"]["kind"] == "ok" and right["result"]["text"] == csv_resp.text
+    assert right["result"]["name"].endswith(".csv")
+    assert [s["authorization"] for s in run["sent"]] == ["Bearer wrong-token", "Bearer token-one"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_token_that_is_not_visible_ascii_is_never_sent():
+    """A Hebrew-layout token made fetch throw before sending (shown as a network error) and an
+    accented one got a 500; both stayed stored. Now neither is stored or sent."""
+    steps = [{"op": "signIn", "token": t} for t in ("\u05d8\u05d5\u05e7\u05df", "caf\u00e9", "demo\u2011token", "has space", "")]
+    steps += [{"op": "ask", "question": QUESTION}, {"op": "csv", "url": "/v1/rankings/winter.csv"}]
+    run = run_session(steps, [])
+    msgs = run["messages"]
+    assert [s["result"] for s in run["steps"][:4]] == [msgs["badCharacters"]] * 4
+    assert run["steps"][4]["result"] == msgs["signin"]
+    assert all(s["stored"] is None for s in run["steps"])
+    assert run["steps"][5]["result"]["kind"] == "signin" and run["steps"][6]["result"]["kind"] == "signin"
+    assert run["sent"] == []
+    # a bad token already stored (for example by the previous page) is dropped, not sent
+    stale = run_session([{"op": "ask", "question": QUESTION}], [], seed={"northline-token": "caf\u00e9"})
+    assert stale["steps"][0]["result"]["kind"] == "signin" and stale["steps"][0]["stored"] is None
+    assert stale["sent"] == []
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_each_failure_gets_its_own_message_and_keeps_the_token(ask_client):
+    """Only a failed connection says the server could not be reached; other errors show the
+    server's message, or the HTTP status when the body is not JSON."""
+    empty = ask_client.post("/v1/ask", json={"question": ""}, headers=T1)  # a real 400
+    assert empty.status_code == 400 and empty.json()["error"]
+    plain_500 = {"status": 500, "headers": {"content-type": "text/plain; charset=utf-8"}, "body": "Internal Server Error"}
+    not_json = {"status": 200, "headers": {"content-type": "application/json"}, "body": "<html>proxy page</html>"}
+    run = run_session(
+        [{"op": "signIn", "token": "token-one"}]
+        + [{"op": "ask", "question": QUESTION}] * 4
+        + [{"op": "csv", "url": "/v1/rankings/winter.csv"}] * 2,
+        [recorded(empty), plain_500, {"reject": True}, not_json, plain_500, {"reject": True}],
+    )
+    msgs = run["messages"]
+    results = [s["result"] for s in run["steps"][1:]]
+    assert results == [
+        {"kind": "error", "status": 400, "message": empty.json()["error"]},
+        {"kind": "error", "status": 500, "message": "The server returned an error (HTTP 500)."},
+        {"kind": "network", "message": "The server could not be reached."},
+        {"kind": "error", "status": 200, "message": msgs["unreadable"]},
+        {"kind": "error", "status": 500, "message": "The server returned an error (HTTP 500)."},
+        {"kind": "network", "message": "The server could not be reached."},
+    ]
+    assert all(s["stored"] == "token-one" for s in run["steps"])  # only a 401 clears the token
+

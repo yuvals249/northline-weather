@@ -424,7 +424,107 @@
     return html;
   }
 
-  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  // ---- Sign-in and requests (D52) -------------------------------------------------------
+  // `createSession({ fetch, storage })` holds the token (in sessionStorage on the page) and
+  // sends the page's two requests, /v1/ask and the CSV export. Every outcome is one of:
+  //   ok           the response, ready to use
+  //   signin       no usable token: nothing was sent, the sign-in bar should open
+  //   unauthorized a 401: the stored token was cleared, the sign-in bar should open
+  //   error        any other non-200 status, with the server's message when it sent one
+  //   network      the request or its response failed in transit
+  // Only `network` shows "The server could not be reached."
+
+  var TOKEN_KEY = "northline-token";
+  var MESSAGES = {
+    signin: "Sign in with your token first.",
+    invalidToken: "Invalid sign-in token. Please enter it again.",
+    badCharacters: "The token can contain only English letters, digits and symbols, with no spaces. Check your keyboard layout.",
+    network: "The server could not be reached.",
+    unreadable: "The server returned an answer that could not be read.",
+  };
+
+  // Visible ASCII only: the same rule as NORTHLINE_TOKENS at startup. A character above U+00FF
+  // makes fetch throw before sending, and anything else non-ASCII cannot match a token anyway.
+  function tokenProblem(token) {
+    if (!token) return MESSAGES.signin;
+    return /^[\x21-\x7e]+$/.test(token) ? null : MESSAGES.badCharacters;
+  }
+
+  function errorOutcome(status, contentType, text) {
+    if (status === 401) return { kind: "unauthorized", status: status, message: MESSAGES.invalidToken };
+    var body = null;
+    if ((contentType || "").indexOf("application/json") === 0) {
+      try { body = JSON.parse(text); } catch (e) { body = null; }
+    }
+    var message = body && typeof body.error === "string" && body.error
+      ? body.error
+      : "The server returned an error (HTTP " + status + ").";
+    return { kind: "error", status: status, message: message };
+  }
+
+  function createSession(deps) {
+    function token() { return deps.storage.getItem(TOKEN_KEY); }
+    function signOut() { deps.storage.removeItem(TOKEN_KEY); }
+
+    // `read(resp)` turns a 200 response into its outcome; a body that fails in transit is `network`.
+    function send(url, init, read) {
+      var t = token();
+      var problem = tokenProblem(t);
+      if (problem) {
+        if (t) signOut();  // a stored token that breaks the rule is never sent
+        return Promise.resolve({ kind: "signin", message: problem });
+      }
+      var headers = Object.assign({}, init.headers || {}, { Authorization: "Bearer " + t });
+      var network = function () { return { kind: "network", message: MESSAGES.network }; };
+      return deps.fetch(url, Object.assign({}, init, { headers: headers })).then(function (resp) {
+        if (resp.status !== 200) {
+          return resp.text().then(function (text) {
+            var out = errorOutcome(resp.status, resp.headers.get("Content-Type"), text);
+            if (out.kind === "unauthorized") signOut();
+            return out;
+          }, network);
+        }
+        return read(resp).then(null, network);
+      }, network);
+    }
+
+    return {
+      needsSignIn: function () { return tokenProblem(token()) !== null; },
+      signIn: function (raw) {
+        var t = (raw || "").trim();
+        var problem = tokenProblem(t);
+        if (problem) return problem;
+        deps.storage.setItem(TOKEN_KEY, t);
+        return null;
+      },
+      signOut: signOut,
+      ask: function (question, conversationId) {
+        return send("/v1/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: question, conversation_id: conversationId }),
+        }, function (resp) {
+          return resp.text().then(function (text) {
+            try {
+              return { kind: "ok", status: 200, body: JSON.parse(text) };
+            } catch (e) {
+              return { kind: "error", status: 200, message: MESSAGES.unreadable };
+            }
+          });
+        });
+      },
+      csv: function (url) {
+        return send(url, { method: "GET" }, function (resp) {
+          var name = (resp.headers.get("Content-Disposition") || "").split("filename=")[1] || "ranking.csv";
+          return resp.blob().then(function (blob) {
+            return { kind: "ok", status: 200, blob: blob, name: name.replace(/"/g, "") };
+          });
+        });
+      },
+    };
+  }
+
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, createSession: createSession, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);
