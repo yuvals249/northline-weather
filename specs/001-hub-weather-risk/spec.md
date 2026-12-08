@@ -54,7 +54,8 @@ day; see the next session, which takes precedence where the two differ.
 - Q: Does the committee need a file? -> A: Not asked. On-screen list plus CSV download with
   sources and versions.
 - Q: How is a hub located? -> A: Not asked. Main airport station and its county and forecast
-  zone, unless Northline supplies addresses.
+  zone, unless Northline supplies addresses. (Superseded: the event area is the city center's
+  county, D16, and three hubs use a nearby station, D17.)
 - Q: Should recent winters weigh more? -> A: Not asked. All seasons count equally; last winter
   shown alongside.
 - Q: Which open questions go to Northline? -> A: Six: ranking basis, winter weather, hubs and
@@ -578,7 +579,8 @@ choice is recorded under "Decisions left to us" below.
 - **Hubs**: 12 hubs: Chicago, Minneapolis, Kansas City, Columbus (Ohio), Denver, Dallas,
   Houston, Miami, Memphis, Los Angeles, Seattle and Atlanta, the 12th hub not named in the brief.
   Northline has no hub file beyond city names and city level is fine, so each hub uses its
-  city's main airport weather station and the county and NWS forecast zones around it.
+  city's main airport weather station (or a nearby station that passes the completeness rule,
+  D17) and the county containing the city center with its NWS forecast zones (D16).
 - **Midwest**: Chicago, Minneapolis, Kansas City and Columbus, as Northline defines it, configured
   as an explicit list of hubs. Denver, Dallas, Houston, Miami, Memphis, Los Angeles, Seattle and
   Atlanta are not Midwest.
@@ -775,7 +777,10 @@ is a configuration change only.
   5th, above Atlanta and Dallas), so "why is A above B" had no consistent answer, which repeats
   the pilot's problem; Marcus asked for a defensible list, and Rob's point that a blank is never
   zero rules out filling the gap. With D17, Seattle, Atlanta and Miami are not ranked in the
-  winter and all-hazards views. Alternatives considered: one shorter common window (2009-10 to
+  winter and all-hazards views. D18 applies to ranking views only, and only to the measures in
+  the view: lookups, comparisons and explanations show every figure with its status, and a
+  view without snowfall (for example Dana's "Miami vs Houston for hurricanes and flooding", or a
+  hurricane or flood ranking) is not affected by a hub's snowfall gap. Alternatives considered: one shorter common window (2009-10 to
   2025-26; still excludes Miami and discards 13 winters for the others) and score ranges (no
   single list, hard to explain).
 - **D19. "Not applicable" counts as 0 risk and is shown as "not applicable".** Decision: a
@@ -814,10 +819,11 @@ answers them, and a different answer would not change what we build.
 - **Kansas City**: in Northline's Midwest list; uses the main airport station (Kansas City
   International, Missouri).
 - **Station data gaps**: flag insufficient data and never count missing days as zero; show
-  coverage for each hub; no substitution from nearby stations by default. If a hub's main station
-  fails the completeness rule, a nearby alternative station may be recorded in configuration as a
-  documented option, switched off by default and switched on only with explicit approval; any
-  answer using it names that station.
+  coverage for each hub; never fill a gap from another station. If a hub's station fails the
+  completeness rule, a nearby station that passes for every measure may replace it as the hub's
+  one station; this is our choice, recorded as a decision with the comparison (D17), and every
+  answer names the station used. Hubs with no such station stay flagged and are not ranked in
+  views that need the missing measure (D18).
 - **Changes**: "tell me when something changes" means changes between data refreshes; live
   weather warnings are out of scope.
 - **Planning portal**: a standalone demo built only on a documented programmatic interface the

@@ -120,24 +120,27 @@ for each main technology choice is written to be copied into the design document
 - **Alternatives**: FEMA National Risk Index (modelled community losses, not traceable to events;
   not used, see R21); NOAA billion-dollar disasters (retired after 2024, national scale); paid APIs (excluded).
 
-## R8. Hub stations (to confirm at refresh)
+## R8. Hub stations (confirmed at refresh, 2026-12-08)
 
-- **Decision**: one GHCN-Daily station per hub, the main airport station:
+- **Decision**: one GHCN-Daily station per hub: the main airport station, except where spec D17
+  replaced it with a nearby station that passes the completeness rule:
 
-  | Hub | Station ID | Station |
-  |-----|------------|---------|
-  | Chicago | USW00094846 | O'Hare |
-  | Minneapolis | USW00014922 | Minneapolis-St Paul |
-  | Kansas City | USW00003947 | Kansas City Intl |
-  | Columbus | USW00014821 | Columbus (John Glenn) |
-  | Denver | USW00003017 | Denver Intl |
-  | Dallas | USW00003927 | Dallas-Fort Worth |
-  | Houston | USW00012960 | Houston Bush Intercontinental |
-  | Miami | USW00012839 | Miami Intl |
-  | Memphis | USW00013893 | Memphis Intl |
-  | Los Angeles | USW00023174 | Los Angeles Intl |
-  | Seattle | USW00024233 | Seattle-Tacoma |
-  | Atlanta | USW00013874 | Hartsfield-Jackson Atlanta Intl |
+  | Hub | Station ID | Station (NCEI name) | Station county |
+  |-----|------------|---------------------|----------------|
+  | Chicago | USW00094846 | CHICAGO OHARE INTL AP | DuPage (event county Cook, D16) |
+  | Minneapolis | USW00014922 | MINNEAPOLIS-ST PAUL INTL AP | Hennepin |
+  | Kansas City | USW00003947 | KANSAS CITY INTL AP | Platte (event county Jackson, D16) |
+  | Columbus | USW00014821 | JOHN GLENN INTL AP | Franklin |
+  | Denver | USW00023062 | DENVER-STAPLETON (D17; replaced Denver Intl USW00003017) | Denver |
+  | Dallas | USW00003927 | DAL-FTW WSCMO AP | Dallas |
+  | Houston | USW00012960 | HOUSTON INTERCONTINENTAL AP | Harris |
+  | Miami | USW00012839 | MIAMI INTL AP | Miami-Dade |
+  | Memphis | USC00405956 | MEMPHIS WFO (D17, cooperative; replaced Memphis Intl USW00013893) | Shelby |
+  | Los Angeles | USC00049152 | U C L A (D17, cooperative; replaced Los Angeles Intl USW00023174) | Los Angeles |
+  | Seattle | USW00024233 | SEATTLE TACOMA AP | King |
+  | Atlanta | USW00013874 | ATLANTA HARTSFIELD-JACKSON INT | Clayton (event county Fulton, D16) |
+
+  Station counties are from the Census geocoder (2026-12-08) on the NCEI coordinates.
 
 - **Northline (2026-12-08)**: Atlanta is the 12th hub; city level is fine (no hub addresses), so
   the airport station stands for the city. Atlanta's airport straddles Fulton and Clayton
@@ -152,9 +155,9 @@ for each main technology choice is written to be copied into the design document
   1996-2005), Atlanta 21 (sparse 1996-2005) and Memphis 22 (none 1999-2006). Minneapolis passes
   with 26 (no snowfall 2000-04) and Chicago with 28. Nearby stations checked with the same rule:
   Denver-Stapleton USW00023062 (30 of 30), Memphis WFO USC00405956 (28) and UCLA USC00049152 (30)
-  pass and are in `hubs.toml` as alternatives; none within 40 km passes for Seattle (Sand
-  Point 18), Atlanta (Jonesboro 22) or Miami (Fort Lauderdale 2).
-- **Switched on (spec D17, 2026-12-08)**: Denver, Memphis and Los Angeles use the alternatives for
+  pass; none within 40 km passes for Seattle (Sand Point 18), Atlanta (Jonesboro 22) or Miami
+  (Fort Lauderdale 2).
+- **Chosen (spec D17, 2026-12-08)**: Denver, Memphis and Los Angeles use these stations for
   every station measure. Two of them are cooperative (COOP) stations, not airport stations:
   Memphis WFO (USC00405956, at the NWS Memphis office) and UCLA (USC00049152, on the campus).
   COOP stations are usually read by an observer once a day, while airport (ASOS) stations are
@@ -164,10 +167,14 @@ for each main technology choice is written to be copied into the design document
 - **Rationale**: airport stations have the longest, most complete records. IDs are from memory
   and MUST be checked against the NCEI station list during the refresh task; the refresh fails
   if a station name does not match the configured name.
-- **If a main station fails the completeness rule** (some airports do not measure snowfall):
-  the hub stays flagged, Yuval is told which hubs fail, and a nearby alternative station may be
-  added to `hubs.toml` as `alternative_station_id` with `use_alternative_station = false`. It is
-  switched on only with explicit approval, and answers using it name it.
+- **If a station fails the completeness rule** (some airports do not measure snowfall): the hub
+  stays flagged and Yuval is told which hubs fail. A nearby station that passes the rule for
+  every station measure, in or next to the city, may replace it as the hub's `station_id`; this
+  is our choice (Ofek: such choices are ours, documented in the design doc), recorded as a spec
+  decision with the comparison (D17), and the replaced station stays as a comment in
+  `hubs.toml`. Answers always name the station used. (Changed by D17: the earlier plan kept a
+  switched-off `alternative_station_id` that needed approval; it was removed once the choice was
+  made, so there is one station per hub and no flag.)
 - **Alternatives**: NOAA ThreadEx city records (stitch moved stations, but not in GHCN-Daily
   format); several stations per hub (better coverage, more complexity; possible later via config).
 
@@ -416,8 +423,8 @@ for each main technology choice is written to be copied into the design document
 - **Limitations (stated in the design doc)**: NWS estimates made at the time and often blank;
   for the whole county or forecast zone, not the hub; nominal dollars, not adjusted for
   inflation; hurricane damage covers only storms counted as hits, and the date window is our
-  own choice; snow, cold and heat damage covers only records that overlap a counted day at one
-  airport station, so zone records on days the airport stayed under the threshold are left out
+  own choice; snow, cold and heat damage covers only records that overlap a counted day at the
+  hub's one station, so zone records on days the airport stayed under the threshold are left out
   (their number is shown), and wind chill and heat index records may not overlap a counted day.
 
 ## Open items carried forward

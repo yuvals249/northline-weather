@@ -25,8 +25,8 @@ county_fips = "17031"               # event county: the city center's (D16), cou
 county_name = "Cook County, IL"
 zones = ["COOK", "NORTHERN COOK COUNTY", "CENTRAL COOK COUNTY"]   # NWS zone names, zone-based events
 hazards_not_applicable = ["hurricane"]   # counts as 0 risk, shown as "not applicable" (D19)
-# alternative_station_id / _name / _county_fips / _county_name: optional nearby station
-# use_alternative_station = true   # on for Denver, Memphis and Los Angeles (D17)
+# Denver, Memphis and Los Angeles: station_id is a nearby station chosen by D17; the replaced
+# airport station is kept as a comment. One station per hub, no switch.
 
 [[regions]]
 id = "midwest"
