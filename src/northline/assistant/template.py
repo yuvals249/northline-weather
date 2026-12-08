@@ -125,7 +125,22 @@ def _coverage(fig: dict[str, Any]) -> str:
         text = f"Storm Events loaded for {c['years_loaded']} of {c['years_expected']} years"
     if fig["period"]["seasons"] > 1:
         text += f", {c['seasons_used']} of {c['seasons_total']} seasons pass the completeness rule"
+    b = fig["source"].get("backup_station")
+    if b:
+        text += f", {b['days_filled']} blank days filled from {b['station_id']} {b['station_name']} ({b['distance_km']:g} km away)"
+    text += gaps_text(c.get("office_gaps"))
     return text
+
+
+def gaps_text(g: dict[str, Any] | None) -> str:
+    """D31: months with no records at all from the hub's NWS office."""
+    if not g or not g["months"]:
+        return ""
+    months = f" ({', '.join(g['months'])})" if len(g["months"]) <= 6 else ""
+    return (
+        f", NWS office {g['wfo']} has no records at all in {len(g['months'])} of {g['months_in_window']} months{months}, "
+        "so a 0 there is not confirmed"
+    )
 
 
 def lookup_text(lk: dict[str, Any]) -> str:
@@ -152,6 +167,8 @@ def lookup_text(lk: dict[str, Any]) -> str:
 def _evidence(fig: dict[str, Any]) -> str:
     """What a count was made from: the hurricane hits by name, or the number of event records."""
     src = fig["source"]
+    if src.get("reason"):
+        return f" ({src['reason']})"
     if src.get("storms"):
         return "; hits: " + ", ".join(f"{st['name']} ({st['hit_date']})" for st in src["storms"])
     if src.get("record_ids"):
@@ -227,6 +244,8 @@ def damage_text(d: dict[str, Any]) -> str:
             text += f"; {nr['count']} records not included ({reasons})"
         if r["note"]:
             text += f". {r['note']}"
+        if r.get("coverage_note"):
+            text += ("" if text.endswith(".") else ".") + f" {r['coverage_note']}"
         lines.append(text + ("" if text.endswith(".") else "."))
     lines.append(f"Source: NOAA Storm Events; snapshot {d['snapshot_id']}, data as of {d['data_as_of']}.")
     return "\n".join(lines)

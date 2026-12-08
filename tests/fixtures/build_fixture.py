@@ -137,6 +137,30 @@ EVENTS = [
 ]
 EVENT_YEARS = {2021: False, 2022: True, 2023: True, 2024: True, 2025: True, 2026: True}
 
+# NWS offices (D31): each hub's wfo in tests/fixtures/config/hubs.toml. Every month of a loaded
+# year up to the last record has 3 records from elsewhere in the office's area plus the hubs'
+# own, except these designed months, in which the office has no records at all (and the hubs
+# have none either): golf's office in July 2023 (inside its calendar-year windows) and alpha and
+# bravo's office in December 2024 (inside the 2024-25 winter).
+OFFICES = {"alpha": "FXA", "bravo": "FXA", "charlie": "FXC", "delta": "FXC", "echo": "FXE", "foxtrot": "FXF",
+           "golf": "FXG", "hotel": "FXH"}
+OFFICE_GAPS = {("FXG", "2023-07"), ("FXA", "2024-12")}
+LAST_EVENT_MONTH = "2026-11"
+
+
+def office_month_rows() -> list[tuple[str, str, int]]:
+    rows = []
+    for wfo in sorted(set(OFFICES.values())):
+        for year, loaded in EVENT_YEARS.items():
+            for m in range(1, 13):
+                month = f"{year}-{m:02d}"
+                if not loaded or month > LAST_EVENT_MONTH:
+                    continue
+                own = sum(1 for e in EVENTS if OFFICES[e[1]] == wfo and e[3].startswith(month))
+                assert not (own and (wfo, month) in OFFICE_GAPS), "a designed gap month must have no records"
+                rows.append((wfo, month, 0 if (wfo, month) in OFFICE_GAPS else 3 + own))
+    return rows
+
 # (storm_id, name, year, hub, closest_nmi, max_wind_kt, hit_time UTC)
 HURRICANE_HITS = [
     ("AL012022", "ALPHA", 2022, "golf", 18.0, 110, "2022-09-28T18:00Z"),
@@ -261,6 +285,7 @@ def build_fixture(root: Path) -> Path:
                 (year, f"fixture_d{year}.csv" if loaded else None, int(loaded), matched),
             )
         conn.executemany("INSERT INTO hurricane_hits VALUES (?, ?, ?, ?, ?, ?, ?)", HURRICANE_HITS)
+        conn.executemany("INSERT INTO office_months VALUES (?, ?, ?)", office_month_rows())
         manifest = {
             "created_utc": "2026-11-30T00:00:00Z",
             "data_as_of": DATA_AS_OF,

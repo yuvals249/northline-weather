@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Storm Events office gaps: D31.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -762,7 +762,8 @@ is a configuration change only.
   2.6 heat days), and Memphis WFO and UCLA are cooperative stations, not airports. Where both
   Denver stations report snowfall they broadly agree. Seattle, Atlanta and Miami have no station
   within 40 km that passes the rule (best: Seattle Sand Point 18 of 30, Jonesboro 22, Fort
-  Lauderdale 2); they keep their airport station and are handled by D18.
+  Lauderdale 2); they keep their airport station and are handled by D18 (updated by D29: Atlanta
+  adds a backup station for blank snowfall days, and Miami's snow is not applicable).
 - **D18. A hub is ranked only when every measure in the view has sufficient data.** Decision:
   in any ranking view, a hub is ranked only if every weighted measure of that view meets the
   completeness rule. Any other hub is listed below the ranking as "not ranked", with the reason
@@ -777,7 +778,9 @@ is a configuration change only.
   5th, above Atlanta and Dallas), so "why is A above B" had no consistent answer, which repeats
   the pilot's problem; Marcus asked for a defensible list, and Rob's point that a blank is never
   zero rules out filling the gap. With D17, Seattle, Atlanta and Miami are not ranked in the
-  winter and all-hazards views. D18 applies to ranking views only, and only to the measures in
+  winter and all-hazards views (updated by D29: Miami's snow is not applicable and Atlanta's
+  blank days are filled from a backup station, so only Seattle is not ranked; the rule is
+  unchanged). D18 applies to ranking views only, and only to the measures in
   the view: lookups, comparisons and explanations show every figure with its status, and a
   view without snowfall (for example Dana's "Miami vs Houston for hurricanes and flooding", or a
   hurricane or flood ranking) is not affected by a hub's snowfall gap. Alternatives considered: one shorter common window (2009-10 to
@@ -902,6 +905,49 @@ is a configuration change only.
   figure never appear without the damage block; a bare list cannot carry the query and label
   once, and the per-storm list answers "which storms are these?" without a second call.
   Made 2026-12-08 while implementing T042.
+
+- **D29. Miami's snow is not applicable, and Atlanta's snowfall gaps are filled from a backup
+  station; Seattle stays not ranked.** Decision: snow is configured as not applicable for Miami
+  (D19: 0 risk, weight kept, shown as "not applicable" with its reason). Atlanta keeps its
+  airport station and gets a backup station for snowfall only, Jonesboro (USC00094700, 13.7 km
+  away, in Clayton County like the airport): the backup's value is used only on a day the
+  airport has no valid snowfall value, never instead of one, and every snow figure says how many
+  days came from it and names it. Seattle is unchanged and stays not ranked in the winter and
+  all-hazards views (D18). D18 itself is unchanged. Reason, per hub (checked 2026-12-08 on
+  winters 1996-97 to 2025-26, 24 of 30 needed):
+
+  | Hub | (a) not applicable | (b) other station | (c) keep D18 |
+  |-----|--------------------|-------------------|--------------|
+  | Miami | **Chosen.** True: the airport has snowfall reports on 20,589 days from 1948 to 2026 and every one is 0; the blanks are winters with no report because nothing fell. Con: "known 0" rests on the climate, stated as a reason, not on each winter's data. | No station passes (Miami NWSFO 9 of 30, Fort Lauderdale 2 of 30), and Miami NWSFO's snowfall has obvious keying errors (about 7 inches every day of February 2001). | Miami missing from the all-hazards list Dana and Marcus ask about, for a measure that cannot happen there. |
+  | Atlanta | False: Atlanta averages about 0.6 snow days a winter (2014, 2025); 0 risk would understate it. | **Chosen, as a backup station.** No single station passes (airport 21, Jonesboro 22, McDonough 5 ENE 20, Atlanta USW00053819 0). Together the airport and Jonesboro pass for 30 of 30: Jonesboro covers the airport's blank years (1996-2005), the airport covers Jonesboro's (2009-2015). On the 6,096 days both report they agree on 1 inch or more on 6,085; Jonesboro had 8 such days where the airport had 11, so filled winters may undercount slightly. Con: two stations behind one figure; 1,045 of 4,537 winter days come from Jonesboro. | Atlanta, added by Ofek, missing from both lists. |
+  | Seattle | False: Sea-Tac averages about 1.8 snow days a winter on its 17 winters with data (2018-19: 6). | Fails. Sea-Tac and Sand Point (27 km) are both blank for snowfall in 1999-2008, so together they pass for 18 of 30; the other stations within 60 km (Palmer, Cedar Lake, Mud Mountain Dam) are in the Cascade foothills, with far more snow than the city, and the one long-running CoCoRaHS site (Woodinville) has no winter that passes. | **Chosen.** Seattle is ranked in every view without snow ("without snow", single hazards) and its snow figure is shown with "17 of 30 winters" in lookups and comparisons. |
+
+  Effect on the real snapshot: winter ranking Atlanta 7th, Miami 11th (tied at 0 with Los
+  Angeles); all-hazards ranking Miami 6th, Atlanta 10th; Seattle is the only hub not ranked. The
+  backup station is general configuration (`backup_station` on a hub, by element) and the
+  refresh stores only its listed elements. Made 2026-12-08 at Yuval's request after Phase 7.
+- **D31. Months with no records from a hub's NWS office are shown on every Storm Events
+  figure and damage block.** Decision: each hub's NWS forecast office is configured (`wfo`;
+  every hub's records in 1996-2026 come from one office, checked at refresh). The refresh counts
+  every Storm Events record of each office per month, of any type and anywhere in its area, and
+  stores the counts with explicit zeros (`office_months`). A figure built from Storm Events (ice
+  storms, floods, severe storms) lists the months of its window with no records at all from the
+  hub's office (`coverage.office_gaps`), gets the flag `office_months_without_records`, and its
+  note says such a month may be missing from the database or may have been quiet, so a 0 there
+  is not confirmed. Damage blocks carry the same list and note, and a hurricane hit whose month
+  has no office records is flagged and named in the note, so Beryl's empty damage block at
+  Houston (HGX, July 2024) says its damage may be missing rather than reading as none. The API,
+  the model's view, the template, the UI and the CLI show it; ranking rows carry the flag per
+  measure. Counts, scores and rankings do not change. Reason: Rob asked that a missing value
+  never read as zero, and these months do: HGX July 2024, FWD October 2023 and MFL January 2025
+  have no records at all, yet a Storm Events count reads them as 0 events. We cannot tell a lost
+  month from a quiet one (Seattle's office has no records in 110 of 368 months, mostly dry
+  summers; Minneapolis's has none in December 1997, when it normally has about 45), so a month
+  is flagged, not dropped or filled: dropping would let quiet months remove real zeros, and no
+  rule we tried separates the two (a "normally busy month" test still flags 20 of Chicago's 30).
+  Alternatives considered: treating a flagged month as a missing season (would make most event
+  figures insufficient data over 30 years) and comparing with neighbouring offices (no reliable
+  rule, and storms are local). Made 2026-12-08 at Yuval's request after Phase 7.
 
 ### Our assumptions (not asked)
 

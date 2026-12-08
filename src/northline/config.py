@@ -28,6 +28,20 @@ class _Frozen(BaseModel):
 # ---------------------------------------------------------------- hubs.toml
 
 
+class BackupStation(_Frozen):
+    """A nearby station whose values fill only the days the hub's station has no valid value,
+    for the listed elements (decision D29)."""
+
+    station_id: str
+    station_name: str
+    station_county_fips: str = Field(pattern=r"^\d{5}$")
+    station_county_name: str
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    distance_km: float = Field(gt=0)
+    elements: tuple[Literal["SNOW", "TMIN", "TMAX"], ...] = Field(min_length=1)
+
+
 class Hub(_Frozen):
     id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     name: str
@@ -41,7 +55,10 @@ class Hub(_Frozen):
     county_fips: str = Field(pattern=r"^\d{5}$")  # event area: the city center's county (D16)
     county_name: str
     zones: tuple[str, ...] = ()
+    wfo: str = Field(pattern=r"^[A-Z]{3}$")  # the NWS office that writes the hub's Storm Events records (D31)
     hazards_not_applicable: tuple[str, ...] = ()
+    not_applicable_reasons: dict[str, str] = {}  # hazard -> why it does not apply (shown with the figure)
+    backup_station: BackupStation | None = None
 
     @field_validator("state")
     @classmethod
@@ -225,6 +242,11 @@ class Config(_Frozen):
             unknown = set(h.hazards_not_applicable) - hazards
             if unknown:
                 raise ValueError(f"hub {h.id}: unknown hazards in hazards_not_applicable: {sorted(unknown)}")
+            stray = set(h.not_applicable_reasons) - set(h.hazards_not_applicable)
+            if stray:
+                raise ValueError(f"hub {h.id}: not_applicable_reasons for applicable hazards: {sorted(stray)}")
+            if h.backup_station and h.backup_station.station_id == h.station_id:
+                raise ValueError(f"hub {h.id}: backup_station is the hub's own station")
         region_ids = [r.id for r in self.regions]
         if len(region_ids) != len(set(region_ids)):
             raise ValueError("region IDs must be unique")

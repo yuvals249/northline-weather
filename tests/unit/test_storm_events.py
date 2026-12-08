@@ -14,11 +14,11 @@ COLUMNS = [
 
 HUB = Hub(
     id="chicago", name="Chicago", state="IL", lat=41.96, lon=-87.93, station_id="S", station_name="S",
-    station_county_fips="17043", station_county_name="DuPage County, IL", county_fips="17031", county_name="Cook County, IL", zones=("NORTHERN COOK COUNTY", "CENTRAL COOK COUNTY"),
+    station_county_fips="17043", station_county_name="DuPage County, IL", county_fips="17031", county_name="Cook County, IL", zones=("NORTHERN COOK COUNTY", "CENTRAL COOK COUNTY"), wfo="LOT",
 )
 OTHER = Hub(
     id="memphis", name="Memphis", state="TN", lat=35.0, lon=-90.0, station_id="T", station_name="T",
-    station_county_fips="47157", station_county_name="Shelby County, TN", county_fips="47157", county_name="Shelby County, TN", zones=("SHELBY",),
+    station_county_fips="47157", station_county_name="Shelby County, TN", county_fips="47157", county_name="Shelby County, TN", zones=("SHELBY",), wfo="MEG",
 )
 
 

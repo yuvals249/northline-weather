@@ -112,6 +112,8 @@ class RefreshReport:
     unparseable_damage: int = 0
     hurricane_hits: list = field(default_factory=list)  # hurdat2.Hit, every hub, within the window
     hurdat2_years: tuple[int, int] | None = None
+    hub_offices: dict[str, Counter] = field(default_factory=lambda: defaultdict(Counter))  # hub -> wfo -> records
+    office_gap_months: dict[str, list[str]] = field(default_factory=dict)  # wfo -> months with 0 records (D31)
     data_as_of: str = ""
 
 
@@ -138,7 +140,7 @@ def build_snapshot(
             raise
         except Exception as exc:  # pragma: no cover - network specific
             raise SourceFailed("ghcn_stations", str(exc)) from exc
-        wanted = {h.station_id for h in cfg.hubs}
+        wanted = {h.station_id for h in cfg.hubs} | {h.backup_station.station_id for h in cfg.hubs if h.backup_station}
         meta = ghcn.parse_stations_txt(stations_dl.data.decode("utf-8", errors="replace"), wanted)
         station_files = {}
         for hub in cfg.hubs:
@@ -169,6 +171,40 @@ def build_snapshot(
                 "first_date": parsed.first_date.isoformat(),
                 "last_date": parsed.last_date.isoformat(),
             }
+        # backup stations (D29): only the listed elements are stored; the engine uses them only on
+        # days the hub's station has no valid value
+        for hub in cfg.hubs:
+            bk = hub.backup_station
+            if bk is None:
+                continue
+            try:
+                m = ghcn.check_station(meta, bk.station_id, bk.station_name)
+            except ghcn.StationMismatch as exc:
+                raise SourceFailed("ghcn_stations", str(exc)) from exc
+            url = ghcn.station_csv_url(src.ghcn_daily_base_url, bk.station_id)
+            log(f"  {hub.id} backup for {', '.join(bk.elements)}: {bk.station_id} {m.name}")
+            try:
+                dl = fetch(url)
+                parsed = ghcn.parse_daily_csv(dl.data.decode("utf-8", errors="replace"), bk.station_id, station_start)
+            except SourceFailed:
+                raise
+            except Exception as exc:
+                raise SourceFailed(f"ghcn_daily {bk.station_id}", str(exc)) from exc
+            conn.execute(
+                "INSERT OR REPLACE INTO stations VALUES (?, ?, ?, ?, ?, ?)",
+                (m.station_id, m.name, m.lat, m.lon, parsed.first_date.isoformat(), parsed.last_date.isoformat()),
+            )
+            kept = [r for r in parsed.rows if r[2] in bk.elements]
+            conn.executemany("INSERT OR REPLACE INTO daily_obs VALUES (?, ?, ?, ?, ?, ?, ?)", kept)
+            station_files[bk.station_id] = {
+                "url": url,
+                "sha256": dl.sha256,
+                "downloaded_utc": dl.downloaded_utc,
+                "rows": len(kept),
+                "first_date": parsed.first_date.isoformat(),
+                "last_date": parsed.last_date.isoformat(),
+                "backup_for": {"hub": hub.id, "elements": list(bk.elements)},
+            }
         sources_manifest["ghcn_daily"] = {
             "station_list": {"url": src.ghcn_stations_url, "sha256": stations_dl.sha256},
             "stations": station_files,
@@ -188,6 +224,8 @@ def build_snapshot(
         types = event_types_to_load(cfg)
         event_files = {}
         last_event_date: str | None = None
+        office_months: Counter = Counter()
+        loaded_years: list[int] = []
         for year in range(first_event_year, last_event_year + 1):
             name = files.get(year)
             if name is None:
@@ -212,6 +250,10 @@ def build_snapshot(
             conn.execute("INSERT INTO event_years VALUES (?, ?, 1, ?)", (year, name, len(result.rows)))
             report.event_years[year] = True
             report.unparseable_damage += result.unparseable_damage
+            office_months.update(result.office_months)
+            loaded_years.append(year)
+            for (hub_id, wfo), n in result.hub_offices.items():
+                report.hub_offices[hub_id][wfo] += n
             for (hub_id, etype, _), n in result.matched.items():
                 report.event_matches[(hub_id, etype)] += n
             if result.last_begin_date and (last_event_date is None or result.last_begin_date > last_event_date):
@@ -224,6 +266,20 @@ def build_snapshot(
                 "rows": len(result.rows),
             }
             log(f"  {year}: {result.records_read} records read, {len(result.rows)} kept")
+        # every month of every loaded year up to the last record, per configured office, with
+        # its record count; 0 means the office has no records of any kind that month (D31)
+        last_month = (last_event_date or "")[:7]
+        rows = [
+            (wfo, f"{y}-{m:02d}", office_months[(wfo, f"{y}-{m:02d}")])
+            for wfo in sorted({h.wfo for h in cfg.hubs})
+            for y in loaded_years
+            for m in range(1, 13)
+            if f"{y}-{m:02d}" <= last_month
+        ]
+        conn.executemany("INSERT INTO office_months VALUES (?, ?, ?)", rows)
+        report.office_gap_months = {
+            wfo: [month for w, month, n in rows if w == wfo and n == 0] for wfo in sorted({h.wfo for h in cfg.hubs})
+        }
         sources_manifest["storm_events"] = {
             "index_url": src.storm_events_base_url,
             "files": event_files,
@@ -275,8 +331,14 @@ def build_snapshot(
                 if measure.kind != "station":
                     continue
                 counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+                bk = hub.backup_station
+                backup_id = bk.station_id if bk and measure.element in bk.elements else ""
+                # the backup station fills only days the hub's station has no valid value (D29)
                 for d_text, value in conn.execute(
-                    "SELECT date, value FROM daily_obs WHERE station_id = ? AND element = ?", (sid, measure.element)
+                    "SELECT p.date, COALESCE(p.value, b.value) FROM daily_obs p LEFT JOIN daily_obs b"
+                    " ON b.station_id = ? AND b.element = p.element AND b.date = p.date"
+                    " WHERE p.station_id = ? AND p.element = ?",
+                    (backup_id, sid, measure.element),
                 ):
                     d = date.fromisoformat(d_text)
                     label = winter_label(d, winter_months) if measure.period == "winter" else str(d.year)
@@ -340,3 +402,10 @@ def print_summary(cfg: Config, report: RefreshReport, out=sys.stdout) -> None:
             note = "" if applies or not mine else "  <- hits at a hub configured as not applicable (check D7)"
             names = ", ".join(f"{h.storm_name} {h.year}" for h in mine)
             print(f"  {hub.id:<12} {'applies' if applies else 'n/a':<8} {len(mine):>3}  {names}{note}", file=out)
+    print("\nNWS offices (D31): records of the kept types per office, and months with no records at all:", file=out)
+    for hub in cfg.hubs:
+        offices = report.hub_offices.get(hub.id, Counter())
+        other = {w: n for w, n in offices.items() if w != hub.wfo}
+        warn = f"  <- also records from {other} (check wfo in hubs.toml)" if other else ""
+        gaps = report.office_gap_months.get(hub.wfo, [])
+        print(f"  {hub.id:<12} {hub.wfo} {offices.get(hub.wfo, 0):>5} records; {len(gaps)} months with none{warn}", file=out)

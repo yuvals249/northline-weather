@@ -116,7 +116,7 @@ def test_thirteenth_hub_needs_no_code_change(config_copy: Path):
             'station_id = "USW00094847"\nstation_name = "DETROIT METRO AP"\n'
             'station_county_fips = "26163"\nstation_county_name = "Wayne County, MI"\n'
             'county_fips = "26163"\ncounty_name = "Wayne County, MI"\n'
-            'zones = ["WAYNE"]\nhazards_not_applicable = ["hurricane"]\n'
+            'zones = ["WAYNE"]\nwfo = "DTX"\nhazards_not_applicable = ["hurricane"]\n'
         )
     cfg = load_config(config_copy)
     assert len(cfg.hubs) == 13

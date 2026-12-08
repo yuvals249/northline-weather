@@ -1,5 +1,5 @@
 {
-  "config_version": "111dd6e17d8c",
+  "config_version": "09dc0e226fa7",
   "coverage_summary": {
     "atlanta": {
       "SNOW": 0.7557,
@@ -62,7 +62,7 @@
       "TMIN": 0.9999
     }
   },
-  "created_utc": "2026-12-08T18:26:50Z",
+  "created_utc": "2026-12-08T18:56:38Z",
   "data_as_of": "2026-08-31",
   "event_years": {
     "1996": true,
@@ -97,7 +97,7 @@
     "2025": true,
     "2026": true
   },
-  "snapshot_id": "20261208T182635Z",
+  "snapshot_id": "20261208T185547Z",
   "sources": {
     "ghcn_daily": {
       "first_date": "1996-01-01",
@@ -114,6 +114,20 @@
           "rows": 33888,
           "sha256": "13ae5c5cd440688b484197079c2e5a25bba7e237276196e2459a5dba0252fb6d",
           "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USC00049152.csv"
+        },
+        "USC00094700": {
+          "backup_for": {
+            "elements": [
+              "SNOW"
+            ],
+            "hub": "atlanta"
+          },
+          "downloaded_utc": "2026-12-08T18:56:26Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-05",
+          "rows": 11297,
+          "sha256": "985c1a9a5ed1f31fc339be0cc72b8adb9ccdf565b8484c5d11f61797027999e2",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USC00094700.csv"
         },
         "USC00405956": {
           "downloaded_utc": "2026-12-08T17:23:39Z",

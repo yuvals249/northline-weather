@@ -190,7 +190,17 @@
       : (f.source.dataset.indexOf("HURDAT2") >= 0 ? "HURDAT2 covers " : "Storm Events loaded for ") +
         c.years_loaded + " of " + c.years_expected + " years";
     if (f.period.seasons > 1) text += "; " + c.seasons_used + "/" + c.seasons_total + " seasons";
-    return esc(text);
+    var b = f.source.backup_station;
+    if (b) text += "; " + b.days_filled + " blank days filled from " + b.station_id + " " + b.station_name + " (" + b.distance_km + " km)";
+    return esc(text) + gapsHtml(c.office_gaps);
+  }
+
+  // D31: months with no Storm Events records at all from the hub's NWS office.
+  function gapsHtml(g) {
+    if (!g || !g.months || !g.months.length) return "";
+    return '<div class="note office-gaps" data-wfo="' + esc(g.wfo) + '">NWS office ' + esc(g.wfo) + " has no records at all in " +
+      g.months.length + " of " + g.months_in_window + " months (" + esc(g.months.join(", ")) +
+      "); missing or quiet, so a 0 there is not confirmed.</div>";
   }
 
   // What a count was made from: the hurricane hits by name, or the Storm Events record IDs (FR-037).
@@ -210,7 +220,7 @@
 
   function sourceText(f) {
     return esc(f.source.dataset + (f.source.station_id ? ", station " + f.source.station_id : "") +
-      (f.source.area ? ", " + f.source.area : ""));
+      (f.source.area ? ", " + f.source.area : "") + (f.source.reason ? ": " + f.source.reason : ""));
   }
 
   // Comparison (US4): figures side by side, not a ranking; not applicable is a word, never 0.
@@ -281,7 +291,8 @@
       }
       if (r.storms && r.storms.length) {
         html += "<p>Storms counted as hits: " + r.storms.map(function (s) {
-          return esc(s.name + " " + s.hit_date + " (" + s.events_matched + " records)");
+          return esc(s.name + " " + s.hit_date + " (" + s.events_matched + " records" +
+            (s.hit_month_without_office_records ? "; no office records that month" : "") + ")");
         }).join(", ") + "</p>";
       }
       var nr = r.records_not_included;
@@ -289,6 +300,7 @@
         return esc(k.replace(/_/g, " ") + " " + nr.reasons[k]);
       }).join(", ") + ")" : "") + "</p>";
       if (r.note) html += '<p class="note">' + esc(r.note) + "</p>";
+      if (r.coverage_note) html += '<p class="note coverage-note">' + esc(r.coverage_note) + "</p>";
       html += locationHtml(r.location) + "</div>";
     });
     html += '<p class="asof">Source: NOAA Storm Events; data as of ' + esc(d.data_as_of) + ", snapshot " +
@@ -342,7 +354,7 @@
     return html;
   }
 
-  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

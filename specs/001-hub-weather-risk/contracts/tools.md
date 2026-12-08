@@ -11,7 +11,10 @@ The Output column names the structured result the server records in the answer's
 (the same object the mapped endpoint returns). The model itself receives a compact view of it,
 built by code: the figures it may quote, each with its unit, window in words, coverage and
 source, without per-season detail or record IDs. The number guard checks the narrative against
-that view and the tool input (D21, D25).
+that view and the tool input (D21, D25). The view also carries `filled_from` when a backup
+station filled blank days and `not_applicable_because` with the configured reason (D29), and
+`office_gaps` or `office_months_without_records` for Storm Events figures and a
+`coverage_note` on damage blocks when the hub's NWS office has months with no records (D31).
 
 | Tool | Input | Output | Maps to |
 |------|-------|--------|---------|

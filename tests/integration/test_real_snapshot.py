@@ -31,6 +31,9 @@ def test_winter_ranking_covers_all_twelve_hubs(real):
     assert sorted(ranked) == sorted(h.id for h in cfg.hubs) and len(ranked) == 12
     for entry in list(r.rows) + list(r.not_ranked):
         for f in entry.figures:
+            if f.status == "not_applicable":  # Miami's snow (D29)
+                assert (entry.hub_id, f.measure_id) == ("miami", "snow_days") and f.coverage is None
+                continue
             assert f.coverage is not None and f.coverage.seasons_total == 30
             assert f.source.dataset
 
@@ -38,7 +41,8 @@ def test_winter_ranking_covers_all_twelve_hubs(real):
 def test_d18_hubs_without_enough_snowfall_are_not_ranked(real):
     cfg, snap = real
     r = rank(cfg, snap, "winter")
-    assert {nr.hub_id for nr in r.not_ranked} == {"seattle", "atlanta", "miami"}
+    assert {nr.hub_id for nr in r.not_ranked} == {"seattle"}  # Atlanta and Miami: D29
+    assert {nr.hub_id for nr in rank(cfg, snap, "all").not_ranked} == {"seattle"}
     for nr in r.not_ranked:
         assert nr.reason.startswith("insufficient snowfall data:") and "(24 needed)" in nr.reason
         assert [m.measure_id for m in nr.missing] == ["snow_days"]
@@ -76,6 +80,8 @@ def test_no_ranked_hub_has_a_measure_below_the_completeness_rule(real):
     for row in rank(cfg, snap, "winter").rows:
         for f in row.figures:
             assert f.status != "insufficient_data"
+            if f.status == "not_applicable":
+                continue
             assert f.coverage.seasons_used / f.coverage.seasons_total >= cfg.settings.completeness.min_season_share
 
 
@@ -101,9 +107,9 @@ def test_why_is_chicago_above_kansas_city(real):
     total_a = sum(ln.weight * ln.hub_a.scaled for ln in e.measures)
     total_b = sum(ln.weight * ln.hub_b.scaled for ln in e.measures)
     assert (total_a > total_b) == (e.higher_hub == "chicago")
-    # Miami is not ranked in winter (D18): its reason, not a position
-    miami = explain(cfg, snap, "miami")
-    assert miami.hub_a.status == "not_ranked" and "insufficient snowfall data" in miami.hub_a.not_ranked_reason
+    # Seattle is not ranked in winter (D18): its reason, not a position
+    seattle = explain(cfg, snap, "seattle")
+    assert seattle.hub_a.status == "not_ranked" and "insufficient snowfall data" in seattle.hub_a.not_ranked_reason
 
 
 def test_denver_snow_days_last_year_equals_a_direct_count(real):
@@ -141,8 +147,8 @@ def test_hurricane_hits_match_the_configured_applicability(real):
 
 
 def test_miami_vs_houston_for_hurricanes_and_flooding(real):
-    """US4: both hubs get hurricane and flood figures with sources, although Miami has too little
-    snowfall data to be ranked in the winter or all-hazards views (D18, D26)."""
+    """US4: both hubs get hurricane and flood figures with sources (D26); Miami is also ranked in
+    the all-hazards view, with snow not applicable (D29)."""
     from northline.engine.compare import compare
 
     cfg, snap = real
@@ -151,7 +157,8 @@ def test_miami_vs_houston_for_hurricanes_and_flooding(real):
     assert [f.value for f in hurr.figures] == pytest.approx([3 / 30, 2 / 30])  # hits per year, 1996-2025
     assert [st.name for st in hurr.figures[1].source.storms] == ["IKE", "BERYL"]
     assert all(f.status == "ok" and f.source.record_ids for f in flood.figures)
-    assert "miami" in {nr.hub_id for nr in rank(cfg, snap, "all").not_ranked}
+    miami = next(row for row in rank(cfg, snap, "all").rows if row.hub_id == "miami")
+    assert miami.scaled["snow_days"] == "not_applicable"
 
 
 def test_dallas_is_explained_against_the_all_hazards_ranking(real):
@@ -177,3 +184,43 @@ def test_hurricane_damage_follows_the_counted_storms(real):
     assert houston.records_not_included.reasons.get("outside_window", 0) > 0
     (chicago,) = damage(cfg, snap, ["chicago"], ["hurricanes"]).reports
     assert chicago.status == "not_applicable"
+
+
+def test_d29_atlanta_snowfall_with_its_backup_station(real):
+    """Atlanta's airport has snowfall for 21 of 30 winters; Jonesboro fills only the blank days."""
+    from northline.engine.measures import figure
+
+    cfg, snap = real
+    f = figure(cfg, snap, "atlanta", "snow_days")
+    assert f.status == "ok" and f.coverage.seasons_used == 30
+    b = f.source.backup_station
+    assert (b.station_id, b.station_county, b.distance_km) == ("USC00094700", "Clayton County, GA", 13.7)
+    airport_valid = snap.conn.execute(
+        "SELECT COUNT(value) FROM daily_obs WHERE station_id = 'USW00013874' AND element = 'SNOW'"
+        " AND date BETWEEN '1996-11-01' AND '2026-03-31' AND CAST(substr(date, 6, 2) AS INT) IN (11, 12, 1, 2, 3)"
+    ).fetchone()[0]
+    assert f.coverage.valid_days == airport_valid + b.days_filled  # the airport's own values are never replaced
+    # no other hub uses a backup station; Seattle stays not ranked (D18), Miami's snow is not applicable
+    assert [h.id for h in cfg.hubs if h.backup_station] == ["atlanta"]
+    m = figure(cfg, snap, "miami", "snow_days")
+    assert m.status == "not_applicable" and "20,589 days" in m.source.reason
+
+
+def test_d31_office_months_without_records(real):
+    """HGX July 2024 (Beryl), FWD October 2023 and MFL January 2025 have no records at all."""
+    from northline.engine.damage import damage
+    from northline.engine.measures import figure
+
+    cfg, snap = real
+    for hub, month in (("houston", "2024-07"), ("dallas", "2023-10"), ("miami", "2025-01")):
+        f = figure(cfg, snap, hub, "floods")
+        assert month in f.coverage.office_gaps.months and "office_months_without_records" in f.flags
+        assert "not confirmed" in f.coverage.note
+        n = snap.conn.execute("SELECT records FROM office_months WHERE wfo = ? AND month = ?", (cfg.hub(hub).wfo, month)).fetchone()
+        assert tuple(n) == (0,)
+    (h,) = damage(cfg, snap, ["houston"], ["hurricanes"]).reports
+    beryl = next(s for s in h.storms if s.name == "BERYL")
+    assert beryl.hit_month_without_office_records and beryl.events_matched == 0
+    assert "BERYL (2024-07-08)" in h.coverage_note
+    ike = next(s for s in h.storms if s.name == "IKE")
+    assert not ike.hit_month_without_office_records

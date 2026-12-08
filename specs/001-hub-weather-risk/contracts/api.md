@@ -65,6 +65,10 @@ so no API caller can trigger network access to NOAA.
 
 - Same parameters, snapshot and config give byte-identical JSON for structured endpoints.
 - No endpoint writes data except the audit log.
+- Storm Events figures carry `coverage.office_gaps` and the flag `office_months_without_records`,
+  and damage reports carry `office_gaps` and `coverage_note`, when the hub's NWS office has
+  months with no records at all (D31); station figures name a backup station and its filled days
+  in `source.backup_station`, and a not-applicable figure gives `source.reason` (D29).
 - Rankings, ranking CSVs, figures, comparisons and explanations never contain damage amounts;
   reported damage is returned only by `GET /v1/damage` (and the matching tool), always with its
   label, and `/v1/ask` includes it only when the question asks about cost, losses or damage.

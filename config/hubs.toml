@@ -15,7 +15,12 @@
 # "CENRTRAL COOK COUNTY" and "EST SAN GABRIEL MOUNTAINS". Not included: "HARRISON" (Harrison
 # County, not Harris). For Los Angeles and Seattle the county's zones include mountains and
 # valleys far from the city; this matches the county records, which cover the whole county.
-# hazards_not_applicable: hurricanes apply only to Miami and Houston (decision D7).
+# hazards_not_applicable: hurricanes apply only to Miami and Houston (decision D7); snow does
+# not apply to Miami (decision D29, reason in not_applicable_reasons).
+# wfo: the NWS forecast office that writes the hub's Storm Events records (decision D31), checked
+# at refresh against the records found; months in which that office has no records at all are
+# flagged on every Storm Events figure and damage block.
+# backup_station: fills only the days the hub's station has no valid value (decision D29).
 
 [[hubs]]
 id = "chicago"
@@ -39,6 +44,7 @@ zones = [
     "CENTRAL COOK",
     "SOUTHERN COOK",
 ]
+wfo = "LOT"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -54,6 +60,7 @@ station_county_name = "Hennepin County, MN"
 county_fips = "27053"
 county_name = "Hennepin County, MN"
 zones = ["HENNEPIN"]
+wfo = "MPX"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -69,6 +76,7 @@ station_county_name = "Platte County, MO"
 county_fips = "29095"
 county_name = "Jackson County, MO"
 zones = ["JACKSON"]
+wfo = "EAX"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -84,6 +92,7 @@ station_county_name = "Franklin County, OH"
 county_fips = "39049"
 county_name = "Franklin County, OH"
 zones = ["FRANKLIN"]
+wfo = "ILN"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -106,6 +115,7 @@ zones = [
     "DENVER METROPOLITAN AREA",
     "NORTH DOUGLAS COUNTY BELOW 6000 FEET/DENVER/WEST ADAMS AND ARAPAHOE COUNTIES/EAST BROOMFIELD COUNTY",
 ]
+wfo = "BOU"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -121,6 +131,7 @@ station_county_name = "Dallas County, TX"
 county_fips = "48113"
 county_name = "Dallas County, TX"
 zones = ["DALLAS"]
+wfo = "FWD"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -140,6 +151,7 @@ zones = [
     "INLAND HARRIS",
     "COASTAL HARRIS",
 ]
+wfo = "HGX"
 hazards_not_applicable = []
 
 [[hubs]]
@@ -166,7 +178,12 @@ zones = [
     "METROPOLITAN MIAMI DADE",
     "COASTAL MIAMI DADE COUNTY",
 ]
-hazards_not_applicable = []
+wfo = "MFL"
+hazards_not_applicable = ["snow"]
+# Decision D29: snow does not apply to Miami. The airport's GHCN-Daily record has 20,589 days of
+# snowfall reports from 1948 to 2026 and every one is 0; the station leaves snowfall blank in
+# most winters because none falls, not because a measurement was lost.
+not_applicable_reasons = { snow = "Miami Intl AP (USW00012839) has reported snowfall on 20,589 days from 1948 to 2026, and every report is 0; days with 1 inch or more do not occur in Miami's climate." }
 
 [[hubs]]
 id = "memphis"
@@ -182,6 +199,7 @@ station_county_name = "Shelby County, TN"
 county_fips = "47157"
 county_name = "Shelby County, TN"
 zones = ["SHELBY"]
+wfo = "MEG"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -235,6 +253,7 @@ zones = [
     "EASTERN ANTELOPE VALLEY FOOTHILLS",
     "EST ANTELOPE VALLEY FOOTHILLS",
 ]
+wfo = "LOX"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -268,6 +287,7 @@ zones = [
     "EASTSIDE",
     "LOWLANDS OF PIERCE AND SOUTHERN KING COUNTIES",
 ]
+wfo = "SEW"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -283,7 +303,13 @@ station_county_name = "Clayton County, GA"
 county_fips = "13121"
 county_name = "Fulton County, GA"
 zones = ["NORTH FULTON", "SOUTH FULTON"]
+wfo = "FFC"
 hazards_not_applicable = ["hurricane"]
+# Decision D29: the airport has snowfall for 21 of 30 winters (blank in most of 1996-2005).
+# Jonesboro, 13.7 km away in the same county, fills only the days the airport has no valid
+# snowfall value; together they pass for 30 of 30 winters. On the 6,096 days both report, they
+# agree on whether 1 inch or more fell on 6,085.
+backup_station = { station_id = "USC00094700", station_name = "JONESBORO", station_county_fips = "13063", station_county_name = "Clayton County, GA", lat = 33.5311, lon = -84.3544, distance_km = 13.7, elements = ["SNOW"] }
 
 # Northline's own Midwest list (confirmed 2026-12-08), not the Census states.
 [[regions]]

@@ -51,6 +51,15 @@ class SeasonValue(BaseModel):
     loaded: bool | None = None
 
 
+class OfficeGaps(BaseModel):
+    """Months in the window in which the hub's NWS office has no Storm Events records of any type
+    or area (D31): such a month may be missing from the database or may have been quiet."""
+
+    wfo: str
+    months: list[str]  # YYYY-MM
+    months_in_window: int
+
+
 class Coverage(BaseModel):
     share: float
     seasons_used: int
@@ -60,6 +69,7 @@ class Coverage(BaseModel):
     missing_days: int | None = None  # station measures: days with no valid value, never read as 0
     years_loaded: int | None = None
     years_expected: int | None = None
+    office_gaps: OfficeGaps | None = None  # Storm Events figures (D31)
     note: str | None = None
 
 
@@ -67,6 +77,16 @@ class StormRef(BaseModel):
     storm_id: str  # HURDAT2 ID, for example AL092008
     name: str
     hit_date: str  # UTC date of the closest qualifying approach
+
+
+class BackupUse(BaseModel):
+    """The backup station that filled days the hub's station left blank (D29)."""
+
+    station_id: str
+    station_name: str
+    station_county: str
+    distance_km: float
+    days_filled: int  # days in the window taken from the backup station
 
 
 class Source(BaseModel):
@@ -79,6 +99,8 @@ class Source(BaseModel):
     record_ids: list[int] | None = None
     storms: list[StormRef] | None = None  # HURDAT2 storms counted as hits (hurricanes)
     rule: str | None = None  # the hit rule (hurricanes)
+    backup_station: BackupUse | None = None  # station measures with a backup station (D29)
+    reason: str | None = None  # not applicable: why, from config
     url: str | None = None
 
 
@@ -151,6 +173,65 @@ def _station_series(snapshot: Snapshot, station_id: str, element: str) -> dict[d
         (station_id, element),
     ).fetchall()
     return {date.fromisoformat(d): v for d, v in rows}
+
+
+@lru_cache(maxsize=256)
+def _merged_series(
+    snapshot: Snapshot, station_id: str, backup_id: str, element: str
+) -> tuple[dict[date, float | None], frozenset[date]]:
+    primary = _station_series(snapshot, station_id, element)
+    backup = _station_series(snapshot, backup_id, element)
+    merged = dict(primary)
+    filled = set()
+    for d, v in backup.items():
+        if v is not None and merged.get(d) is None:
+            merged[d] = v
+            filled.add(d)
+    return merged, frozenset(filled)
+
+
+def hub_series(snapshot: Snapshot, hub: Hub, element: str) -> tuple[dict[date, float | None], frozenset[date]]:
+    """The hub's daily values for one element and the days filled from its backup station (D29):
+    the hub's station first; the backup only on days the station has no valid value."""
+    bk = hub.backup_station
+    if bk is None or element not in bk.elements:
+        return _station_series(snapshot, hub.station_id, element), frozenset()
+    return _merged_series(snapshot, hub.station_id, bk.station_id, element)
+
+
+@lru_cache(maxsize=64)
+def _office_zero_months(snapshot: Snapshot, wfo: str) -> frozenset[str]:
+    rows = snapshot.conn.execute("SELECT month FROM office_months WHERE wfo = ? AND records = 0", (wfo,)).fetchall()
+    return frozenset(r[0] for r in rows)
+
+
+@lru_cache(maxsize=64)
+def _office_covered_months(snapshot: Snapshot, wfo: str) -> frozenset[str]:
+    rows = snapshot.conn.execute("SELECT month FROM office_months WHERE wfo = ?", (wfo,)).fetchall()
+    return frozenset(r[0] for r in rows)
+
+
+def office_gaps(snapshot: Snapshot, hub: Hub, periods: list[Season]) -> OfficeGaps:
+    """Months of the window (loaded years only) with no records at all from the hub's office."""
+    zero, covered = _office_zero_months(snapshot, hub.wfo), _office_covered_months(snapshot, hub.wfo)
+    months = []
+    for s in periods:
+        d = date(s.start.year, s.start.month, 1)
+        while d <= s.end:
+            months.append(f"{d.year}-{d.month:02d}")
+            d = date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+    in_window = [m for m in months if m in covered]
+    return OfficeGaps(wfo=hub.wfo, months=[m for m in in_window if m in zero], months_in_window=len(in_window))
+
+
+def office_gap_note(g: OfficeGaps) -> str | None:
+    if not g.months:
+        return None
+    return (
+        f"NWS office {g.wfo} has no Storm Events records of any kind in {len(g.months)} of {g.months_in_window} "
+        "months in this window (listed in office_gaps); such a month may be missing from the database or may "
+        "have been quiet, so a 0 there is not confirmed."
+    )
 
 
 @lru_cache(maxsize=256)
@@ -233,18 +314,19 @@ def _status_and_value(cfg: Config, counted_values: list[int], total: int) -> tup
 
 
 def station_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, periods: list[Season]) -> Figure:
-    series = _station_series(snapshot, hub.station_id, measure.element)
+    series, filled = hub_series(snapshot, hub, measure.element)
     test = _OPS[measure.op]
     min_share = cfg.settings.completeness.min_day_share_per_season
     seasons: list[SeasonValue] = []
     counted_values: list[int] = []
-    valid_total = expected_total = 0
+    valid_total = expected_total = days_filled = 0
     for s in periods:
         valid = hits = 0
         for day in _days(s):
             v = series.get(day)
             if v is not None:
                 valid += 1
+                days_filled += day in filled
                 if test(v, measure.threshold):
                     hits += 1
         expected = s.expected_days
@@ -258,6 +340,18 @@ def station_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, 
         )
     status, value = _status_and_value(cfg, counted_values, len(periods))
     station_meta = snapshot.manifest.get("sources", {}).get("ghcn_daily", {}).get("stations", {}).get(hub.station_id, {})
+    bk = hub.backup_station
+    backup = (
+        BackupUse(
+            station_id=bk.station_id,
+            station_name=bk.station_name,
+            station_county=bk.station_county_name,
+            distance_km=bk.distance_km,
+            days_filled=days_filled,
+        )
+        if bk is not None and measure.element in bk.elements
+        else None
+    )
     return Figure(
         **_common(cfg, snapshot, hub, measure, periods),
         value=value,
@@ -276,6 +370,7 @@ def station_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, 
             station_id=hub.station_id,
             station_name=hub.station_name,
             element=measure.element,
+            backup_station=backup,
             url=station_meta.get("url"),
         ),
         seasons=seasons,
@@ -312,6 +407,9 @@ def event_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, pe
     if periods[-1].end > _months_before(snapshot_date(snapshot), lag):
         flags.append("recent_period_incomplete")
     years_loaded = sum(1 for y in years_expected if y in loaded)
+    gaps = office_gaps(snapshot, hub, [s for s in periods if all(y in loaded for y in s.years)])
+    if gaps.months:
+        flags.append("office_months_without_records")
     area = f"{hub.county_name} (FIPS {hub.county_fips})" + (
         f" and its {len(hub.zones)} NWS forecast zone names" if hub.zones else ""
     )
@@ -326,7 +424,8 @@ def event_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, pe
             seasons_total=len(periods),
             years_loaded=years_loaded,
             years_expected=len(years_expected),
-            note=EVENT_COVERAGE_NOTE,
+            office_gaps=gaps,
+            note=" ".join(n for n in (EVENT_COVERAGE_NOTE, office_gap_note(gaps)) if n),
         ),
         source=Source(
             dataset="NOAA Storm Events",
@@ -394,7 +493,11 @@ def not_applicable_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Me
         status="not_applicable",
         flags=[],
         coverage=None,
-        source=Source(dataset="configuration", area="hazards_not_applicable in config/hubs.toml"),
+        source=Source(
+            dataset="configuration",
+            area="hazards_not_applicable in config/hubs.toml",
+            reason=hub.not_applicable_reasons.get(measure.hazard),
+        ),
         seasons=[],
     )
 

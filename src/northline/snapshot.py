@@ -80,6 +80,15 @@ CREATE TABLE hurricane_hits (
     PRIMARY KEY (storm_id, hub_id)
 );
 
+-- records of any type and area per NWS office and month, for the offices in config (D31);
+-- a row with records = 0 is a month in a loaded year in which the office has no records at all
+CREATE TABLE office_months (
+    wfo TEXT NOT NULL,
+    month TEXT NOT NULL,
+    records INTEGER NOT NULL,
+    PRIMARY KEY (wfo, month)
+);
+
 CREATE TABLE coverage_report (
     hub_id TEXT NOT NULL,
     measure_id TEXT NOT NULL,

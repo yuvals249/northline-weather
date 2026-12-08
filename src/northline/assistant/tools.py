@@ -313,12 +313,40 @@ def _check_rank(cfg: Config, inp: RankHubsInput) -> None:
 # --------------------------------------------------------------------------------- views
 
 
+def _gaps_view(g) -> dict[str, Any] | None:
+    """D31: months with no records at all from the hub's NWS office, for the model to mention."""
+    if g is None or not g.months:
+        return None
+    return {
+        "office": g.wfo,
+        "months_without_records": len(g.months),
+        "months_in_window": g.months_in_window,
+        **({"months": g.months} if len(g.months) <= 6 else {}),
+        "meaning": "missing from the database or a quiet month; a 0 there is not confirmed",
+    }
+
+
+def _backup_view(b) -> str | None:
+    if b is None:
+        return None
+    return (
+        f"{b.days_filled} days the station left blank filled from {b.station_id} {b.station_name} "
+        f"({b.station_county}, {b.distance_km:g} km away)"
+    )
+
+
 def _figure_view(f) -> dict[str, Any]:
     out: dict[str, Any] = {"value": STATUS_WORDS.get(f.status) if f.value is None else round(f.value, 2)}
     if f.status == "no_events_recorded":
         out["note"] = "no events recorded"
     if f.coverage is not None:
         out["seasons_used"] = f"{f.coverage.seasons_used} of {f.coverage.seasons_total}"
+        if f.coverage.office_gaps and f.coverage.office_gaps.months:
+            out["office_months_without_records"] = len(f.coverage.office_gaps.months)
+    if f.source.backup_station:
+        out["filled_from"] = _backup_view(f.source.backup_station)
+    if f.source.reason:
+        out["not_applicable_because"] = f.source.reason
     return out
 
 
@@ -395,6 +423,8 @@ def _lookup_figure_view(f) -> dict[str, Any]:
             out["coverage"] = {"days_with_data": c.valid_days, "days_in_window": c.expected_days, "days_missing": c.missing_days}
         else:
             out["coverage"] = {"years_loaded": c.years_loaded, "years_in_window": c.years_expected, "note": c.note}
+            if gaps := _gaps_view(c.office_gaps):
+                out["coverage"]["office_gaps"] = gaps
         if f.period.seasons > 1:
             out["coverage"]["seasons_used"] = f"{c.seasons_used} of {c.seasons_total}"
     if f.flags:
@@ -409,6 +439,10 @@ def _lookup_figure_view(f) -> dict[str, Any]:
         out["storms"] = [f"{st.name} ({st.hit_date})" for st in src.storms]
     if src.rule:
         out["rule"] = src.rule
+    if src.backup_station:
+        out["filled_from"] = _backup_view(src.backup_station)
+    if src.reason:
+        out["not_applicable_because"] = src.reason
     return out
 
 
@@ -514,9 +548,12 @@ def damage_view(d: DamageResult) -> dict[str, Any]:
         if r.storms is not None:
             out["storms"] = [
                 {"storm": f"{s.name} ({s.storm_id})", "hit_date": s.hit_date, "events_matched": s.events_matched,
-                 "property": _money(s.property_usd), "property_usd": _usd(s.property_usd)}
+                 "property": _money(s.property_usd), "property_usd": _usd(s.property_usd),
+                 **({"hit_month_without_office_records": True} if s.hit_month_without_office_records else {})}
                 for s in r.storms
             ]
+        if r.coverage_note:
+            out["coverage_note"] = r.coverage_note
         nr = r.records_not_included
         out["records_not_included"] = {"count": nr.count, **({"reasons": nr.reasons} if nr.reasons else {})}
         out["location"] = _location_view(r.location)

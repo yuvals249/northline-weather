@@ -37,9 +37,12 @@ from northline.engine.measures import (
     _common,
     _hub_hits,
     _loaded_years,
-    _station_series,
+    OfficeGaps,
     figure,
+    hub_series,
     location,
+    office_gap_note,
+    office_gaps,
 )
 from northline.engine.seasons import Season, WindowError, periods_for
 from northline.snapshot import Snapshot
@@ -82,6 +85,7 @@ class StormDamage(BaseModel):
     hit_date: str
     events_matched: int
     property_usd: float | None
+    hit_month_without_office_records: bool = False  # D31: the hit's month has no records from the office
 
 
 class DamageReport(BaseModel):
@@ -99,6 +103,8 @@ class DamageReport(BaseModel):
     events: list[DamageEvent]
     storms: list[StormDamage] | None  # hurricanes: every hit in the window, with or without records
     records_not_included: NotIncluded
+    office_gaps: OfficeGaps | None  # months of the window with no records from the hub's NWS office (D31)
+    coverage_note: str | None
     location: Location
     source: dict
     snapshot_id: str
@@ -168,7 +174,7 @@ def _direct(cfg, snapshot, hub, measure, periods):
     return events, [], None
 
 
-def _hurricane(cfg, snapshot, hub, measure, periods):
+def _hurricane(cfg, snapshot, hub, measure, periods, gap_months=frozenset()):
     rule = cfg.settings.damage.hurricanes
     hits = _hub_hits(snapshot, hub.id)
     events: list[DamageEvent] = []
@@ -196,7 +202,8 @@ def _hurricane(cfg, snapshot, hub, measure, periods):
         mine = [e for e in events if e.storm_id == sid]
         storms.append(
             StormDamage(storm_id=sid, name=name, hit_date=d.isoformat(), events_matched=len(mine),
-                        property_usd=_total(mine, "property_usd").reported_total_usd)
+                        property_usd=_total(mine, "property_usd").reported_total_usd,
+                        hit_month_without_office_records=f"{d.year}-{d.month:02d}" in gap_months)
         )
     return events, excluded, storms
 
@@ -204,7 +211,7 @@ def _hurricane(cfg, snapshot, hub, measure, periods):
 def _station_days(cfg, snapshot, hub, measure, periods, fig):
     """Snow, cold, heat: records whose dates overlap a counted day at the hub's station (D13)."""
     types = tuple(cfg.settings.damage.station_days.get(measure.id, ()))
-    series = _station_series(snapshot, hub.station_id, measure.element)
+    series, _ = hub_series(snapshot, hub, measure.element)
     test = _OPS[measure.op]
     counted_seasons = {sv.season for sv in fig.seasons if sv.counted}
     events: list[DamageEvent] = []
@@ -229,6 +236,20 @@ def _station_days(cfg, snapshot, hub, measure, periods, fig):
     return events, excluded, None
 
 
+def _coverage_note(gaps: OfficeGaps, storms: list[StormDamage] | None) -> str | None:
+    note = office_gap_note(gaps)
+    if note is None:
+        return None
+    hit = [s for s in storms or [] if s.hit_month_without_office_records]
+    if hit:
+        names = ", ".join(f"{s.name} ({s.hit_date})" for s in hit)
+        note += (
+            f" The hit month of {names} is one of them: its damage may be missing from Storm Events,"
+            " so no matching records there does not mean no damage."
+        )
+    return note
+
+
 def damage_report(
     cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, window: str = "history", year: int | None = None
 ) -> DamageReport:
@@ -241,6 +262,8 @@ def damage_report(
         "event_types": list(measure.event_types),
     }
     storms = None
+    loaded = _loaded_years(snapshot)
+    gaps = office_gaps(snapshot, hub, [s for s in periods if all(y in loaded for y in s.years)])
     if measure.hazard in hub.hazards_not_applicable:
         status: DamageStatus = "not_applicable"
         events, excluded = [], []
@@ -248,7 +271,7 @@ def damage_report(
         if measure.kind == "events":
             events, excluded, storms = _direct(cfg, snapshot, hub, measure, periods)
         elif measure.kind == "hurricane":
-            events, excluded, storms = _hurricane(cfg, snapshot, hub, measure, periods)
+            events, excluded, storms = _hurricane(cfg, snapshot, hub, measure, periods, frozenset(gaps.months))
             source["event_types"] = list(dmg.hurricanes.event_types)
             source["matched_to"] = (
                 f"NHC HURDAT2 hits for this hub; records beginning {dmg.hurricanes.match_days_before} day(s) "
@@ -257,8 +280,14 @@ def damage_report(
         else:
             events, excluded, storms = _station_days(cfg, snapshot, hub, measure, periods, fig)
             source["event_types"] = list(dmg.station_days.get(measure.id, ()))
+            bk = hub.backup_station
+            backup = (
+                f", with days it left blank filled from {bk.station_id} {bk.station_name} (D29)"
+                if bk and measure.element in bk.elements
+                else ""
+            )
             source["matched_to"] = (
-                f"days counted at station {hub.station_id} {hub.station_name} ({hub.station_county_name}) (D13)"
+                f"days counted at station {hub.station_id} {hub.station_name} ({hub.station_county_name}){backup} (D13)"
             )
         if fig.status == "insufficient_data":
             status, events = "insufficient_data", []
@@ -286,6 +315,8 @@ def damage_report(
         crops=_total(events, "crops_usd"),
         events=events,
         storms=storms,
+        office_gaps=None if status == "not_applicable" else gaps,
+        coverage_note=None if status == "not_applicable" else _coverage_note(gaps, storms),
         records_not_included=NotIncluded(
             count=len(excluded), reasons=dict(sorted(reasons.items())), event_ids=sorted(e for e, _ in excluded)
         ),

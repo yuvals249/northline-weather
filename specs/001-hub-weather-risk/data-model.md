@@ -24,9 +24,13 @@ station_county_name = "DuPage County, IL"
 county_fips = "17031"               # event county: the city center's (D16), county-based events
 county_name = "Cook County, IL"
 zones = ["COOK", "NORTHERN COOK COUNTY", "CENTRAL COOK COUNTY"]   # NWS zone names, zone-based events
+wfo = "LOT"                          # the NWS office writing the hub's Storm Events records (D31)
 hazards_not_applicable = ["hurricane"]   # counts as 0 risk, shown as "not applicable" (D19)
+# not_applicable_reasons = { snow = "..." }   # why a hazard does not apply, shown with the figure (Miami, D29)
+# backup_station = { station_id, station_name, station_county_fips, station_county_name, lat, lon,
+#                    distance_km, elements = ["SNOW"] }   # fills only blank days (Atlanta, D29)
 # Denver, Memphis and Los Angeles: station_id is a nearby station chosen by D17; the replaced
-# airport station is kept as a comment. One station per hub, no switch.
+# airport station is kept as a comment.
 
 [[regions]]
 id = "midwest"
@@ -35,8 +39,9 @@ source = "Northline (Ofek), 2026-12-08"
 hubs = ["chicago", "minneapolis", "kansas_city", "columbus"]
 ```
 
-Validation: unique hub IDs; every state is a US postal code; `hazards_not_applicable` only names
-configured hazards; every hub in a region is a configured hub, and a region has at least one
+Validation: unique hub IDs; every state is a US postal code; `wfo` is three capital letters;
+`hazards_not_applicable` only names configured hazards and `not_applicable_reasons` only names
+hazards in it; a backup station is not the hub's own station; every hub in a region is a configured hub, and a region has at least one
 hub.
 
 ### `config/settings.toml`
@@ -143,6 +148,7 @@ type lists are non-empty; `match_days_before` and `match_days_after` are non-neg
 | `events` | `event_id` PK (Storm Events ID), `event_type`, `begin_date`, `end_date`, `state`, `cz_type` (C/Z), `cz_fips`, `cz_name`, `hub_id`, `source_file`, `damage_property_usd` (REAL, NULL = not reported), `damage_crops_usd` (REAL, NULL = not reported) | Matched by each record's own `cz_type` (C on county FIPS, Z on state and zone name). Hurricane and tropical storm records (`[damage.hurricanes]`) and winter, cold and heat records (`[damage.station_days]`) are stored for damage matching only and feed no count. Event-based counts use distinct `begin_date` values per hub and measure (D14). Narrative columns are not stored. Damage strings ("25.00K", "1.2M", "0.5B") are parsed to US dollars; blank or unparseable stays NULL, never 0 (FR-011a) |
 | `event_years` | `year`, `source_file`, `loaded` (bool), `rows_matched` | One row per year in the window; the basis of event coverage |
 | `hurricane_hits` | `storm_id`, `storm_name`, `year`, `hub_id`, `closest_nmi`, `max_wind_kt_within_radius`, `hit_time` | Derived at refresh from HURDAT2; PK (`storm_id`, `hub_id`) |
+| `office_months` | `wfo`, `month` (YYYY-MM), `records` | Written at refresh (D31): records of any type and area per configured NWS office and month, every month of a loaded year up to the last record, 0 included; PK (`wfo`, `month`) |
 | `coverage_report` | `hub_id`, `measure_id`, `season`, `valid_days`, `expected_days`, `share` | Written at refresh for the manifest and the change report |
 
 `manifest.json`: `snapshot_id`, `created_utc`, per source `{url, downloaded_utc, sha256,
@@ -157,14 +163,19 @@ never replaces a ready snapshot. Snapshots are never edited.
 ### Figure
 
 `hub_id`, `measure_id`, `value` (number or null), `status` (`ok` | `insufficient_data` |
-`not_applicable` | `no_events_recorded`), `flags` (may include `recent_period_incomplete`),
+`not_applicable` | `no_events_recorded`), `flags` (may include `recent_period_incomplete` and
+`office_months_without_records`),
 `unit`, `period` (`start`, `end`, `label`, `kind` (`winter` | `calendar_year` |
 `snow_season`), `seasons` averaged over, `description`: the window in words with exact dates,
 spec D24), `coverage` (station measures: `valid_days`, `expected_days`, `missing_days`,
 `share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
-`years_expected`, `share`, plus the note that missing reports cannot be detected), `source` (`dataset`,
+`years_expected`, `share`, `office_gaps` (D31: `wfo`, `months` with no records at all from the
+hub's office, `months_in_window`), plus the note that missing reports cannot be detected and,
+when there are such months, that a 0 there is not confirmed), `source` (`dataset`,
 `station_id` or area, `record_ids` for events, `storms` for hurricanes: `storm_id`, `name`,
-`hit_date` of each HURDAT2 hit, with the hit `rule`), `location` (`station_id`, `station_name`,
+`hit_date` of each HURDAT2 hit, with the hit `rule`; `backup_station` for station measures with
+one (D29: `station_id`, `station_name`, `station_county`, `distance_km`, `days_filled`);
+`reason` for a not-applicable figure), `location` (`station_id`, `station_name`,
 `station_county`, `station_county_fips`, `event_county`, `event_county_fips`,
 `event_zone_names`, `note` when the station lies outside the event county; spec D16),
 `definition` (label, unit, threshold, operator, source), `seasons` (per season or year: value,
@@ -235,7 +246,8 @@ reported amounts, or null shown as "not reported" when no event has one), `event
 `event_type`, `area`, `property_usd` and `crops_usd` (null for "not reported"),
 `source_file`, for hurricanes `storm_id`, `storm_name`, `hit_date` and a `flags` entry
 `matched_two_hits` when it fell in two windows, and for snow, cold and heat the
-`matched_day`);
+`matched_day`); `office_gaps` and `coverage_note` (D31; a hurricane hit in a month with no office
+records has `hit_month_without_office_records` and is named in the note);
 `source` (dataset, area, source files, and for hurricanes HURDAT2 and the match window),
 `snapshot_id`, `data_as_of`, `config_version`. Only for the measures in `[damage].measures`.
 Never part of `RankingResult`, `Explanation`, `Figure`, comparison results or any score; in

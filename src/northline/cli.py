@@ -64,7 +64,7 @@ def format_ranking(result) -> str:
     for row in result.rows:
         line = f"{row.rank:>2}  {row.hub_name:<14} {_fmt(row.score, 4):>6}"
         line += "".join(f"  {_cell(f):>{width}}" for f in row.figures)
-        flags = [fl for fl in row.flags if not fl.startswith("not_applicable:")]
+        flags = [fl for fl in row.flags if not fl.startswith(("not_applicable:", "office_months_without_records:"))]
         flags += [f"tied with {', '.join(row.tied_with)}"] if row.tied_with else []
         lines.append(line + "  " + ("; ".join(flags) if flags else "-"))
     if result.not_ranked:
@@ -78,6 +78,28 @@ def format_ranking(result) -> str:
         "* no events recorded in the window; a missing event report cannot be detected.",
         "not applicable = the hazard cannot affect the hub (configuration); it counts as 0 risk (D19).",
     ]
+    gaps = {}
+    for r in list(result.rows) + list(result.not_ranked):
+        g = next((f.coverage.office_gaps for f in r.figures if f.coverage and f.coverage.office_gaps), None)
+        if g and g.months:
+            gaps[r.hub_name] = g
+    if gaps:
+        lines.append(
+            "Storm Events months with no records at all from the hub's NWS office (D31; missing or quiet, "
+            "so a 0 there is not confirmed; the months are in the JSON):"
+        )
+        lines.append("  " + "; ".join(f"{h} {g.wfo} {len(g.months)}" for h, g in gaps.items()))
+    backups = [
+        (r.hub_name, f.source.backup_station)
+        for r in list(result.rows) + list(result.not_ranked)
+        for f in r.figures
+        if f.source.backup_station
+    ]
+    for hub_name, b in backups:
+        lines.append(
+            f"{hub_name}: {b.days_filled} days the station left blank were filled from {b.station_id} "
+            f"{b.station_name} ({b.station_county}, {b.distance_km:g} km away; D29)."
+        )
     rule = p["completeness_rule"]
     lines.append(
         f"Completeness rule ({rule['source']}): a season counts if >= {rule['min_day_share_per_season']:.0%} of days"

@@ -438,8 +438,13 @@ for each main technology choice is written to be copied into the design document
   other hub has a hit, so the configured applicability holds. Each hit finds a Storm Events
   hurricane record within the match window except Beryl: the current 2024 Storm Events file
   has no July 2024 records at all from NWS Houston (HGX), so Beryl's damage shows no matching
-  records and Houston's 2024 flood count may be missing Beryl's floods (a missing report cannot
-  be detected, as every event figure says).
+  records and Houston's 2024 flood count may be missing Beryl's floods. Since D31 the month is
+  detected: HGX has no records of any kind in July 2024, and every Houston Storm Events figure
+  and damage block covering it says so (also FWD October 2023, MFL January 2025 and the other
+  zero months of each hub's office).
+- Snowfall gaps (2026-12-08, D29): Miami's snow is not applicable; Atlanta's blank snowfall days
+  come from Jonesboro (USC00094700); Seattle has no usable station (Sea-Tac and Sand Point are
+  both blank in 1999-2008) and stays not ranked in the winter and all-hazards views.
 - Confirm the Storm Events hurricane, tropical storm, winter, cold and heat event type names
   across 1996-2025 (older years may name them differently) and check that each HURDAT2 hit for Miami and Houston finds
   its records within the match window.

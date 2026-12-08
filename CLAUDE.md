@@ -49,7 +49,8 @@ cold about 30 minutes. There is no linter configured.
   parses GHCN-Daily station files (a failed quality flag or a missing day is a NULL row, never
   0); `storm_events.py` keeps Storm Events records for each hub's county (C records, by FIPS) or
   zones (Z records, by state and zone name), parses damage strings and drops narratives;
-  `hurdat2.py` parses the NHC Atlantic best track and finds hurricane hits (hourly interpolation,
+  it also counts every record of each hub's NWS office (`wfo`) per month into `office_months`
+  (D31); `hurdat2.py` parses the NHC Atlantic best track and finds hurricane hits (hourly interpolation,
   haversine, radius and wind from the `hurricanes` measure in config) for every hub;
   `build.py` writes the tables, coverage and manifest.
 - **Engine** (`src/northline/engine/`): `seasons.py` (windows from config), `measures.py`
@@ -59,7 +60,10 @@ cold about 30 minutes. There is no linter configured.
   `winter`, `all` and one per hazard, D26), `explain.py` (`Explanation`, D23), `compare.py`
   (`Comparison`: figures side by side, not a ranking, D26). Hurricane figures count HURDAT2 hits
   from `hurricane_hits` and name their storms (D27). `damage.py` (`DamageResult`, D11-D13, D28)
-  is the only engine module that reads the damage columns; a test checks this, and that every
+  is the only engine module that reads the damage columns;
+  station measures read `hub_series()`, which fills a hub's blank days from its `backup_station`
+  (Atlanta's snowfall, D29); Storm Events figures and damage list the months with no records
+  from the hub's office (`office_gaps`, D31), without changing any count; a test checks this, and that every
   ranking, explanation and comparison is identical whatever the damage values are (D15).
 - **API** (`src/northline/api/app.py`, `create_app(config_dir, snapshots_root)`): FastAPI with
   bearer tokens from `NORTHLINE_TOKENS` ("user:token,user:token"). Responses contain no
@@ -131,7 +135,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D28 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D31 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

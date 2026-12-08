@@ -17,6 +17,7 @@ station_county_name = "Alpha West County, IL"
 county_fips = "17001"
 county_name = "Alpha County, IL"
 zones = ["ALPHA NORTH", "ALPHA SOUTH"]
+wfo = "FXA"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -32,6 +33,7 @@ station_county_name = "Bravo County, MN"
 county_fips = "27001"
 county_name = "Bravo County, MN"
 zones = ["BRAVO"]
+wfo = "FXA"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -47,6 +49,7 @@ station_county_name = "Charlie County, MO"
 county_fips = "29001"
 county_name = "Charlie County, MO"
 zones = ["CHARLIE"]
+wfo = "FXC"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -62,6 +65,7 @@ station_county_name = "Delta County, OH"
 county_fips = "39001"
 county_name = "Delta County, OH"
 zones = ["DELTA"]
+wfo = "FXC"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -77,6 +81,7 @@ station_county_name = "Echo County, CA"
 county_fips = "06001"
 county_name = "Echo County, CA"
 zones = ["ECHO BEACHES"]
+wfo = "FXE"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -92,6 +97,7 @@ station_county_name = "Foxtrot County, TX"
 county_fips = "48001"
 county_name = "Foxtrot County, TX"
 zones = ["FOXTROT"]
+wfo = "FXF"
 hazards_not_applicable = ["hurricane"]
 
 [[hubs]]
@@ -107,6 +113,7 @@ station_county_name = "Golf County, FL"
 county_fips = "12001"
 county_name = "Golf County, FL"
 zones = ["COASTAL GOLF", "INLAND GOLF"]
+wfo = "FXG"
 hazards_not_applicable = []
 
 [[hubs]]
@@ -122,6 +129,7 @@ station_county_name = "Hotel County, FL"
 county_fips = "12003"
 county_name = "Hotel County, FL"
 zones = ["COASTAL HOTEL", "INLAND HOTEL"]
+wfo = "FXH"
 hazards_not_applicable = []
 
 [[regions]]

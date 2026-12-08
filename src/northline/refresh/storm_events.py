@@ -78,6 +78,8 @@ class EventsFileResult:
     unparseable_damage: int = 0
     records_read: int = 0
     last_begin_date: str | None = None  # latest begin date of any record in the file
+    office_months: Counter = field(default_factory=Counter)  # (wfo, "YYYY-MM") -> records of any type (D31)
+    hub_offices: Counter = field(default_factory=Counter)  # (hub_id, wfo) -> records of the kept types
 
 
 def match_hubs(record: dict, areas: list[HubArea]) -> list[str]:
@@ -98,11 +100,17 @@ def match_hubs(record: dict, areas: list[HubArea]) -> list[str]:
 
 
 def filter_details(csv_text: str, source_file: str, hubs: list[Hub], event_types: set[str]) -> EventsFileResult:
-    """Keep records of `event_types` that match a hub's county or zones."""
+    """Keep records of `event_types` that match a hub's county or zones, and count every record
+    of the hubs' NWS offices by month, whatever its type or area (D31)."""
     areas = [HubArea.from_hub(h) for h in hubs]
+    offices = {h.wfo for h in hubs}
     result = EventsFileResult()
     for rec in csv.DictReader(io.StringIO(csv_text)):
         result.records_read += 1
+        wfo = (rec.get("WFO") or "").strip().upper()
+        ym = (rec.get("BEGIN_YEARMONTH") or "").strip()
+        if wfo in offices and len(ym) == 6:
+            result.office_months[(wfo, f"{ym[:4]}-{ym[4:]}")] += 1
         try:
             any_begin = _ymd(rec["BEGIN_YEARMONTH"], rec["BEGIN_DAY"])
             if result.last_begin_date is None or any_begin > result.last_begin_date:
@@ -137,6 +145,7 @@ def filter_details(csv_text: str, source_file: str, hubs: list[Hub], event_types
                 )
             )
             result.matched[(hub_id, etype, int(begin[:4]))] += 1
+            result.hub_offices[(hub_id, wfo)] += 1
     return result
 
 
