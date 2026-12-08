@@ -92,7 +92,7 @@ def test_results_are_saved_as_markdown_and_jsonl(config, snapshot, runs, tmp_pat
     assert "–" not in text and "—" not in text
 
 
-@pytest.mark.parametrize("path", [QUESTIONS, HOLDOUT])
+@pytest.mark.parametrize("path", [QUESTIONS, HOLDOUT, Path("evals/live/extraction-probe.toml")])
 def test_the_real_questions_files_are_valid(path):
     cfg = load_config("config")
     cases, pricing = live_eval.load_questions(path)
@@ -115,8 +115,8 @@ def test_the_real_questions_files_are_valid(path):
                 assert key in valid, (case["id"], key)
                 for v in value if isinstance(value, list) else [value]:
                     assert v in valid[key], (case["id"], key, v)
-    if path == HOLDOUT:
-        assert all(c["id"].startswith("holdout-") for c in cases)
+    if path != QUESTIONS:
+        assert all(c["id"].startswith(("holdout-", "probe-")) for c in cases)
         main_questions = {st["question"] for c in live_eval.load_questions(QUESTIONS)[0] for st in c["steps"]}
         assert not main_questions & {st["question"] for c in cases for st in c["steps"]}  # new wordings only
         return

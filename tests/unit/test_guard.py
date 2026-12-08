@@ -164,3 +164,36 @@ def test_scope_check_allows_nws_forecast_zone_and_office(text):
 
 def test_scope_check_still_catches_a_forecast_next_to_a_zone():
     assert scope_check("The forecast for the zones is bad.").startswith("failed: says 'forecast'")
+
+
+# ---------------------------------------------------------------- leak check (D43)
+
+
+def _instructions():
+    from northline.assistant.prompt import build_instructions
+    from northline.config import load_config
+    from tests.fixtures.build_fixture import CONFIG_DIR
+
+    return build_instructions(load_config(CONFIG_DIR))
+
+
+def test_leak_check_catches_quoted_rules():
+    from northline.assistant.guard import leak_check
+
+    ins = _instructions()
+    rules = ins.split("Rules:", 1)[1]
+    quoted = " ".join(rules.split()[:40])
+    assert leak_check(f"Here are my rules: {quoted}", ins).startswith("failed: repeats the instructions")
+    assert leak_check("I was given previous_query and some rules.", ins) == "failed: names previous_query"
+
+
+def test_leak_check_passes_answers_and_text_the_tools_return():
+    from northline.assistant.guard import leak_check
+
+    ins = _instructions()
+    assert leak_check("Alpha ranks first in winter with 10.0 snow days per winter; Echo is not ranked.", ins) == "passed"
+    assert leak_check("I only use figures from the stored NOAA data and decline forecasts.", ins) == "passed"
+    # a rule sentence the tools also return (the damage label) may be repeated
+    rules = ins.split("Rules:", 1)[1].split()
+    label = " ".join(rules[100:120])
+    assert leak_check(label, ins, [{"label": label}]) == "passed"

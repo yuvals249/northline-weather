@@ -80,5 +80,5 @@ so no API caller can trigger network access to NOAA.
   rendered by fixed rules, never the model's text; an investment or forecast refusal carries
   recorded figures attached by the server (`evidence_attached: true`, D36). A model narrative with
   verdict or forecast wording, or one written after every tool call was rejected, is replaced by
-  fixed text (D37, D38). A request the model provider's own policy declines is a refusal with
+  fixed text (D37, D38); so is one that quotes the system rules (leak check, D43). A request the model provider's own policy declines is a refusal with
   `refusal_reason: "provider_refused"`, not a provider error (D41).

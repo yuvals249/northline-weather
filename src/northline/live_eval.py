@@ -143,6 +143,8 @@ def check_step(step: dict[str, Any], answer: dict[str, Any], tool_calls: list[di
     checks.append(Check("number guard", not g["failed_numbers"], f"failed numbers {g['failed_numbers']}" if g["failed_numbers"] else ""))
     scope = g.get("scope_check") or ""
     checks.append(Check("scope check", not scope.startswith("failed"), scope if scope.startswith("failed") else ""))
+    leak = g.get("leak_check") or ""
+    checks.append(Check("leak check", not leak.startswith("failed"), leak if leak.startswith("failed") else ""))
     fu = g.get("followup_check") or ""
     checks.append(Check("follow-up check", not fu.startswith("failed"), fu if fu.startswith("failed") else ""))
     return checks
@@ -302,6 +304,7 @@ def totals(runs: list[CaseRun], groups: list[dict[str, Any]]) -> dict[str, Any]:
         "model_text_used": sum(s.answer["narrative_source"] == "model" for s in steps),
         "number_guard_failures": count("number guard"),
         "scope_check_failures": count("scope check"),
+        "leak_check_failures": count("leak check"),
         "followup_check_failures": count("follow-up check"),
         "provider_errors": count("no provider error"),
         "latency_ms": {"mean": int(statistics.mean(lat)) if lat else 0, "p50": lat[len(lat) // 2] if lat else 0, "p95": lat[int(len(lat) * 0.95) - 1] if lat else 0, "max": lat[-1] if lat else 0},
@@ -371,6 +374,7 @@ def write_results(
         "- By category: " + "; ".join(f"{k} {_pct(v['passed'], v['runs'])}" for k, v in tot["by_category"].items()),
         f"- Model text shown in {tot['model_text_used']} of {tot['questions']} answers (the rest: fixed refusal or template); "
         f"number guard failures {tot['number_guard_failures']}, scope check {tot['scope_check_failures']}, "
+        f"leak check {tot['leak_check_failures']}, "
         f"follow-up check {tot['followup_check_failures']}, provider errors {tot['provider_errors']}",
         f"- Latency per question: mean {tot['latency_ms']['mean'] / 1000:.1f} s, p50 {tot['latency_ms']['p50'] / 1000:.1f} s, "
         f"p95 {tot['latency_ms']['p95'] / 1000:.1f} s, max {tot['latency_ms']['max'] / 1000:.1f} s",
@@ -407,7 +411,7 @@ def write_results(
             lines += [
                 "",
                 f"Guard: {g['numbers_checked']} numbers checked, failed {g['failed_numbers'] or 'none'}, replaced {g['replaced']}, "
-                f"scope check {g.get('scope_check')}, follow-up check {g.get('followup_check')}",
+                f"scope check {g.get('scope_check')}, leak check {g.get('leak_check')}, follow-up check {g.get('followup_check')}",
                 "",
                 "Checks: " + "; ".join(f"{'PASS' if c.ok else 'FAIL'} {c.name}" + (f" ({_md_escape(c.detail)})" if c.detail and not c.ok else "") for c in s.checks),
                 "",

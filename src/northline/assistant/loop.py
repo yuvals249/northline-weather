@@ -17,8 +17,9 @@ no result in the answer gets evidence attached by the server (recorded figures, 
 a forecast). A refused answer's narrative is always the fixed refusal plus the results rendered
 by the template, never the model's text; for a mixed question the results are the in-scope part.
 Every model narrative also passes the scope check (D37): verdict or forecast wording replaces it
-with the template. If every tool call of an answer was rejected, the narrative is a fixed text
-naming the error and the valid values, never the model's text (D38).
+with the template, and so does text quoting the system rules (leak check, D43). If every tool
+call of an answer was rejected, the narrative is a fixed text naming the error and the valid
+values, never the model's text (D38).
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ class GuardInfo(BaseModel):
     failed_numbers: list[str]
     followup_check: str | None = None
     scope_check: str | None = None  # D37; None when the narrative is the template
+    leak_check: str | None = None  # D43; None when the narrative is the template
 
 
 class ResultItem(BaseModel):
@@ -322,10 +324,12 @@ def ask(
                 candidate, query, list(cfg.hazards), {r.id: r.name for r in cfg.regions}
             )
         guard.scope_check = guard_mod.scope_check(candidate)
+        guard.leak_check = guard_mod.leak_check(candidate, instructions, model_views)
         if (
             guard.passed
             and not (guard.followup_check or "").startswith("failed")
             and guard.scope_check == "passed"
+            and guard.leak_check == "passed"
         ):
             narrative, source = candidate, "model"
         else:
@@ -371,6 +375,7 @@ def ask(
             failed_numbers=guard.failed_numbers,
             followup_check=guard.followup_check,
             scope_check=guard.scope_check,
+            leak_check=guard.leak_check,
         ),
         provider=provider.name,
         model=provider.model,

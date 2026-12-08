@@ -50,6 +50,8 @@ station filled blank days and `not_applicable_because` with the configured reaso
 - Scope check (D37): a model narrative with investment wording (invest, divest) or forecast
   wording (forecast, predict, outlook, "next winter", "will likely be", "is going to") is
   replaced by the template; `guard.scope_check` names the phrase.
+- Leak check (D43): a model narrative that names `previous_query` or repeats 12 consecutive words
+  of the rules that no tool output contains is replaced by the template.
 - If every tool call of an answer was rejected, the narrative is a fixed text naming the first
   error and its valid values, never the model's text (D38).
 - Tool results are the only source of figures. The UI renders them as tables; the narrative is

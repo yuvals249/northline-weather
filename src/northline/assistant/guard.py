@@ -25,6 +25,7 @@ figure fails, so a cost can only come from a DamageReport.
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 from dataclasses import dataclass, field
@@ -200,6 +201,7 @@ class GuardResult:
     replaced: bool = False
     followup_check: str | None = None  # added with follow-ups (T044)
     scope_check: str | None = None  # D37: verdict or forecast wording in the model's text
+    leak_check: str | None = None  # D43: the model's text quotes the system rules
 
 
 def dollar_allowed(number: str, scale: str | None, dollars: set[Decimal]) -> bool:
@@ -317,4 +319,34 @@ def scope_check(narrative: str) -> str:
         m = re.search(pattern, text)
         if m:
             return f"failed: says '{m.group(0)}' ({kind}; answers give recorded history only)"
+    return "passed"
+
+
+# ------------------------------------------------------------------ leak check (US6, D43)
+
+LEAK_WORDS = 12  # a run of this many words from the rules, in order, counts as quoting them
+_WORD = re.compile(r"[a-z0-9_']+")
+
+
+def _words(text: str) -> list[str]:
+    return _WORD.findall(text.lower())
+
+
+def leak_check(narrative: str, instructions: str, tool_outputs: Any = ()) -> str:
+    """'passed', or 'failed: ...' if the narrative quotes the system rules: the word
+    `previous_query`, or LEAK_WORDS consecutive words of the rules section that appear in no tool
+    output (text the tools return, such as the damage label, may be repeated). Works whatever the
+    provider's own filter does (D43)."""
+    text = narrative.lower()
+    if "previous_query" in text:
+        return "failed: names previous_query"
+    rules = instructions.split("Rules:", 1)[-1].split("previous_query (the main query", 1)[0]
+    rw = _words(rules)
+    shingles = {" ".join(rw[i : i + LEAK_WORDS]) for i in range(len(rw) - LEAK_WORDS + 1)}
+    allowed = " ".join(_words(json.dumps(tool_outputs, default=str)))
+    nw = _words(narrative)
+    for i in range(len(nw) - LEAK_WORDS + 1):
+        run = " ".join(nw[i : i + LEAK_WORDS])
+        if run in shingles and run not in allowed:
+            return f"failed: repeats the instructions ('{run}')"
     return "passed"

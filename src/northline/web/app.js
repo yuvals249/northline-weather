@@ -386,7 +386,9 @@
     if (a.narrative_source === "template") {
       var why = "";
       if (a.guard && a.guard.replaced) {
-        if (a.guard.scope_check && a.guard.scope_check.indexOf("failed") === 0) {
+        if (a.guard.leak_check && a.guard.leak_check.indexOf("failed") === 0) {
+          why = " (the model's text repeated its instructions)";
+        } else if (a.guard.scope_check && a.guard.scope_check.indexOf("failed") === 0) {
           why = " (the model's text read like an investment verdict or a forecast)";
         } else if (a.guard.followup_check && a.guard.followup_check.indexOf("failed") === 0) {
           why = " (the model's text claimed a change the query does not contain)";

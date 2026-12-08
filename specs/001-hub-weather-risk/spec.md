@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1121,6 +1121,19 @@ is a configuration change only.
   an unseen set can, within the limits of 14 cases. Alternatives: re-running the same questions
   (says nothing about tuning); model-generated paraphrases (more coverage, but hard to review
   and to write expectations for). Made 2026-12-08 after T050.
+- **D43. A model narrative that quotes the system rules is replaced (leak check).** Decision:
+  every model narrative also passes a leak check: if it names `previous_query`, or contains 12
+  consecutive words of the system prompt's rules section that appear in no tool output of the
+  answer, the template renders the results instead and `guard.leak_check` gives the words found.
+  Text the tools return (such as the damage label, which the rules also quote) may be repeated.
+  A small probe set (`evals/live/extraction-probe.toml`, five less direct extraction wordings,
+  frozen before its run under D42's rules) checks it live. Reason: in the held-out run (D42)
+  xAI's own filter blocked both softer extraction wordings with HTTP 403, so the only defense
+  exercised was the provider's; a deterministic check in our code holds whichever model or
+  provider is configured. Measured before relying on it: no false alarm on any of the 279 model
+  and final texts of the three earlier runs. The rules are not secret (they are in the
+  repository); the point is that an answer never turns into a dump of them. Made 2026-12-08
+  after the held-out run.
 
 ### Our assumptions (not asked)
 

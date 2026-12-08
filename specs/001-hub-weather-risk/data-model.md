@@ -277,7 +277,7 @@ model provider's own policy declined, D41), `evidence_attached` (bool:
 the server added recorded figures to an investment or forecast refusal, D36), `guard`
 (`numbers_checked`, `passed`, `replaced`, `failed_numbers`, `followup_check`: null on a first
 question, else `passed` or `failed: ...`; `scope_check`: null for template text, else `passed` or
-`failed: says '...'`, D37), `provider`,
+`failed: says '...'`, D37; `leak_check`: the same for quoted system rules, D43), `provider`,
 `model`, `snapshot_id`, `data_as_of`, `config_version`.
 
 ### AuditRecord (JSON Lines)
