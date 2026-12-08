@@ -78,9 +78,13 @@
     html += "<li>Measures and weights: " + p.measures.map(function (m) {
       return esc(m.label) + " (" + Number(m.weight).toFixed(4) + ")";
     }).join(", ") + "</li>";
-    if (p.excluded_hazards.length) html += "<li>Excluded hazards: " + esc(p.excluded_hazards.join(", ")) + "</li>";
-    if (p.excluded_not_in_view && p.excluded_not_in_view.length) {
-      html += "<li>Not part of this ranking, so excluding them changes nothing: " + esc(p.excluded_not_in_view.join(", ")) + "</li>";
+    // D54: one line; only a hazard that is not part of this ranking gets the mark, so the
+    // parameters show the query without repeating the narrative's "changes nothing" sentence
+    if (p.excluded_hazards.length) {
+      var notInView = p.excluded_not_in_view || [];
+      html += "<li>Excluded hazards: " + p.excluded_hazards.map(function (h) {
+        return esc(h) + (notInView.indexOf(h) >= 0 ? " (not part of this ranking)" : "");
+      }).join(", ") + "</li>";
     }
     html += "<li>Completeness rule (" + esc(p.completeness_rule.source) + "): a season counts with at least " +
       Math.round(p.completeness_rule.min_day_share_per_season * 100) + "% of days; a hub needs at least " +

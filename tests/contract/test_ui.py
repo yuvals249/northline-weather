@@ -219,7 +219,8 @@ def test_d54_model_sentence_is_shown_once(make_ask_client):
     html = render(second)
     assert second["narrative_source"] == "model" and html.count(sentence) == 1
     assert '<p class="note notice">' not in html
-    assert "Not part of this ranking, so excluding them changes nothing: heat" in html  # the parameters list
+    assert "<li>Excluded hazards: heat (not part of this ranking)</li>" in html  # the parameters list
+    assert "changes nothing:" not in html  # the old parameters line repeated the narrative
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -274,7 +275,31 @@ def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
     # D54: said once, in the narrative, not again as a notice line below it
     assert html.count("Heat is not part of the winter ranking, so excluding it changes nothing.") == 1
     assert '<p class="note notice">' not in html
-    assert "Not part of this ranking, so excluding them changes nothing: heat" in html
+    assert "<li>Excluded hazards: heat (not part of this ranking)</li>" in html
+
+
+def render_ranking(data: dict) -> str:
+    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(ui.renderRanking({json.dumps(data)}));"
+    return subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+@pytest.mark.parametrize(
+    "exclude, line",
+    [
+        (["heat"], "Excluded hazards: heat (not part of this ranking)"),
+        (["heat", "hurricane"], "Excluded hazards: heat (not part of this ranking), hurricane (not part of this ranking)"),
+        (["heat", "ice"], "Excluded hazards: heat (not part of this ranking), ice"),  # mixed: ice is in the winter ranking
+        (["ice"], "Excluded hazards: ice"),
+    ],
+    ids=["one-not-in-view", "all-not-in-view", "mixed", "all-in-view"],
+)
+def test_d54_parameters_mark_only_hazards_not_in_the_ranking(api_client, exclude, line):
+    data = api_client.get("/v1/rankings/winter", params={"exclude": exclude}, headers=T1).json()
+    assert data["parameters_used"]["excluded_hazards"] == exclude
+    html = render_ranking(data)
+    assert f"<li>{line}</li>" in html and html.count("Excluded hazards:") == 1
+    assert "changes nothing" not in html
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
