@@ -27,3 +27,5 @@ packages = ["src/northline"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["docker: builds and starts the Docker Compose stack (needs Docker); run with -m docker"]
+addopts = "-m 'not docker'"
