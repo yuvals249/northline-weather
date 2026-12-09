@@ -763,3 +763,63 @@ def test_d55_question_box_is_pinned_on_wide_screens_only(api_client):
     wide = html.split("@media (min-width: 900px) {", 1)[1].split("\n  }", 1)[0]
     assert ".composer { position: sticky; bottom: 0;" in wide and "scroll-padding-bottom:" in wide
     assert "position: sticky" not in html.split("@media (min-width: 900px) {", 1)[0]  # static below 900 px
+
+
+ABORT_JS = r"""
+const ui = require(APP);
+const store = new Map([["northline-token", "demo-token"]]);
+const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+const timers = [];
+const sent = [];
+function fakeFetch(url, init) {
+  sent.push({ url: url, signal: !!init.signal });
+  if (url === "/v1/meta") return Promise.resolve(new Response("{}", { status: 200 }));
+  if (FAST) return Promise.resolve(new Response(JSON.stringify(ANSWER), { status: 200, headers: { "Content-Type": "application/json" } }));
+  // a server that never answers: only the page's abort ends the request
+  return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+}
+const session = ui.createSession({
+  fetch: fakeFetch, storage: storage,
+  setTimeout: (fn, ms) => { timers.push({ fn: fn, ms: ms, cleared: false }); return timers.length - 1; },
+  clearTimeout: (id) => { timers[id].cleared = true; },
+});
+(async () => {
+  await session.check();
+  const pending = session.ask("Which hubs are worst in winter?", null);
+  await new Promise((r) => setImmediate(r));
+  const armed = timers.map((t) => t.ms);
+  if (!FAST) timers.forEach((t) => t.fn());
+  const r = await pending;
+  process.stdout.write(JSON.stringify({ result: { kind: r.kind, message: r.message || null }, armed: armed,
+    cleared: timers.map((t) => t.cleared), sent: sent, slow: ui.SLOW_AFTER_MS, limit: ui.ASK_TIMEOUT_MS,
+    slowText: ui.MESSAGES.slow }));
+})();
+"""
+
+
+def run_abort(fast: bool) -> dict:
+    answer = {"conversation_id": "c1", "narrative": "x", "results": []}
+    script = (ABORT_JS.replace("APP", json.dumps(str(APP_JS))).replace("FAST", json.dumps(fast))
+              .replace("ANSWER", json.dumps(answer)))
+    return json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+
+
+def test_d57_the_page_stops_waiting_after_75_s_with_a_message():
+    """D57: the server answers within its 60 s budget; a request still open at 75 s is aborted,
+    the user is told to try again, and the ask lock is released (the promise settles)."""
+    out = run_abort(fast=False)
+    assert out["limit"] == 75000 and out["armed"] == [75000]
+    assert out["sent"][-1] == {"url": "/v1/ask", "signal": True}
+    assert out["result"] == {"kind": "timeout", "message": "No answer after 75 seconds, so the page stopped waiting. Please try again."}
+
+
+def test_d57_a_normal_answer_clears_the_abort_timer():
+    out = run_abort(fast=True)
+    assert out["result"]["kind"] == "ok" and out["cleared"] == [True]
+
+
+def test_d57_the_pending_line_says_when_it_is_taking_longer():
+    out = run_abort(fast=True)
+    assert out["slow"] == 15000 and out["slowText"] == "Taking longer than usual..."
+    html = APP_JS.with_name("index.html").read_text()
+    assert "Northline.SLOW_AFTER_MS" in html and "Northline.MESSAGES.slow" in html and "clearTimeout(slow)" in html

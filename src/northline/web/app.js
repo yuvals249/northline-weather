@@ -516,6 +516,7 @@
   //   unauthorized a 401: the stored token was cleared, the sign-in bar should open
   //   error        any other non-200 status, with the server's message when it sent one
   //   network      the request or its response failed in transit
+  //   timeout      an ask got no answer within ASK_TIMEOUT_MS and the page stopped waiting (D57)
   // Only `network` says the server could not be reached.
 
   var TOKEN_KEY = "northline-token";
@@ -526,7 +527,15 @@
     network: "The server could not be reached.",
     signinNetwork: "The server could not be reached. Try signing in again.",
     unreadable: "The server returned an answer that could not be read.",
+    slow: "Taking longer than usual...",
+    timeout: "No answer after 75 seconds, so the page stopped waiting. Please try again.",
   };
+
+  // D57: the server gives the model at most 60 s per question and then answers by fixed rules,
+  // so the page waits 75 s (60 s plus the tools and the network) before it stops waiting; after
+  // 15 s (above the recorded p95 of 13.7 s) the pending line says it is taking longer.
+  var SLOW_AFTER_MS = 15000;
+  var ASK_TIMEOUT_MS = 75000;
 
   // Visible ASCII only: the same rule as NORTHLINE_TOKENS at startup. A character above U+00FF
   // makes fetch throw before sending, and anything else non-ASCII cannot match a token anyway.
@@ -638,10 +647,15 @@
       },
       signOut: signOut,
       ask: function (question, conversationId) {
+        var Abort = deps.AbortController || (typeof AbortController !== "undefined" ? AbortController : null);
+        var later = deps.setTimeout || setTimeout, cancel = deps.clearTimeout || clearTimeout;
+        var ctrl = Abort ? new Abort() : null;
+        var timer = ctrl ? later(function () { ctrl.abort(); }, ASK_TIMEOUT_MS) : null;
         return authorized("/v1/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ question: question, conversation_id: conversationId }),
+          signal: ctrl ? ctrl.signal : undefined,
         }, function (resp) {
           return resp.text().then(function (text) {
             try {
@@ -650,6 +664,10 @@
               return { kind: "error", status: 200, message: MESSAGES.unreadable };
             }
           });
+        }).then(function (r) {
+          if (timer !== null) cancel(timer);
+          if (r.kind === "network" && ctrl && ctrl.signal.aborted) return { kind: "timeout", message: MESSAGES.timeout };
+          return r;
         });
       },
       csv: function (url) {
@@ -726,7 +744,7 @@
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

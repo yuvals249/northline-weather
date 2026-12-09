@@ -265,7 +265,7 @@
 (function () {
   "use strict";
   // Page wiring only; sign-in, requests and where each message goes are in app.js (D52).
-  var session = Northline.createSession({ fetch: window.fetch.bind(window), storage: window.sessionStorage });
+  var session = Northline.createSession({ fetch: window.fetch.bind(window), storage: window.sessionStorage });  // D57: aborts an ask after 75 s
   var conversationId = null;
   var checking = false;
   var log = document.getElementById("log");
@@ -355,7 +355,13 @@
     }
     var entry = add('<p class="question">' + Northline.esc(q) + '</p><p class="pending" role="status">Working on it...</p>');
     question.value = "";
+    // D57: after 15 s the pending line says it is taking longer
+    var slow = setTimeout(function () {
+      var p = entry.querySelector(".pending");
+      if (p) p.textContent = Northline.MESSAGES.slow;
+    }, Northline.SLOW_AFTER_MS);
     lock.run(function () { return session.ask(q, conversationId); }).then(function (r) {
+      clearTimeout(slow);
       entry.querySelector(".pending").remove();
       if (r.kind === "ok") {
         conversationId = r.body.conversation_id;
