@@ -979,3 +979,14 @@ def test_fix_round_summary_strip_is_a_list_on_phones(api_client):
     page = api_client.get("/").text
     phone = page.split("/* item 8: on a phone the strip", 1)[1].split("\n  }", 1)[0]
     assert ".summary { grid-template-columns: minmax(0, 1fr); }" in phone and "justify-content: space-between" in phone
+
+
+def test_fix_round_favicon_is_the_header_mark(api_client):
+    """Item 9: the browser asked for a tab icon and got a 404. The page links /favicon.svg, served
+    without a token like the page itself; it is the header's mark (same shapes and colour)."""
+    html = api_client.get("/").text
+    assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in html
+    icon = api_client.get("/favicon.svg")
+    assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/svg+xml")
+    for shape in ('<rect width="28" height="28" rx="6" fill="#2563eb"/>', '<path d="M14 5.5 20 17l-6-3.2L8 17z" fill="#fff"/>'):
+        assert shape in icon.text and shape in html

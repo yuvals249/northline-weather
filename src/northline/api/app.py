@@ -123,6 +123,11 @@ def create_app(
     def ui_script() -> FileResponse:
         return FileResponse(WEB_DIR / "app.js", media_type="text/javascript")
 
+    # the header mark as the tab icon (browsers asked for /favicon.ico and got a 404)
+    @app.get("/favicon.svg", include_in_schema=False)
+    def ui_icon() -> FileResponse:
+        return FileResponse(WEB_DIR / "favicon.svg", media_type="image/svg+xml")
+
     @app.get("/v1/meta", response_model=Meta)
     def meta(
         cfg: Config = Depends(get_cfg), snap: Snapshot = Depends(get_snap), user: str = Depends(current_user)
