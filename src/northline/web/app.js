@@ -838,7 +838,12 @@
   var DISCLOSURE = "Answers come from stored NOAA data with a fixed ranking method. The table and figures are " +
     "computed by the system; the text above them is written by a language model and checked against them.";
   // Fix round, item 6: the box says what to ask on an empty page, and invites a follow-up after
-  var PLACEHOLDERS = { empty: "Ask about a hub, a region or a hazard...", followUp: "Ask a follow-up or a new question..." };
+  // emptyPhone and followUpPhone: fix round 2, item 4: on a phone the "+" (New conversation)
+  // shares the row, so the full texts no longer fit at 390 px
+  var PLACEHOLDERS = {
+    empty: "Ask about a hub, a region or a hazard...", emptyPhone: "Ask about a hub or hazard...",
+    followUp: "Ask a follow-up or a new question...", followUpPhone: "Ask a follow-up...",
+  };
 
   function renderExamples() {
     return '<h2 class="empty-title">Ask about weather risk at Northline\'s freight hubs</h2>' +

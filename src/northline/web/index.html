@@ -283,7 +283,10 @@
     /* 16 px: iOS Safari zooms into a smaller field on focus */
     .ask input { flex: 1 1 auto; min-width: 0; font-size: 16px; padding: 0 10px; }
     .ask input::placeholder { font-size: 13px; }  /* the full placeholder fits a 390 px phone */
-    .ask #new { display: none; }
+    /* fix round 2, item 4: New conversation stays in the box as a small "+" icon button, so it is
+       reachable however far the conversation scrolls; its name stays "New conversation" */
+    .ask #new { flex: none; width: 40px; padding: 0; justify-content: center; font-size: 0; }
+    .ask #new::before { content: "+"; font-size: 22px; font-weight: 400; line-height: 1; }
     .composer { padding: 8px 0; }
     .disclosure { margin-top: 6px; font-size: 11px; line-height: 1.4; }
   }
@@ -324,7 +327,7 @@
     <form id="ask" class="ask">
       <input id="question" type="text" maxlength="500" placeholder="Ask about a hub, a region or a hazard..." aria-label="Question" autocomplete="off">
       <button type="submit" id="ask-button" class="primary">Ask</button>
-      <button type="button" id="new">New conversation</button>
+      <button type="button" id="new" aria-label="New conversation" title="New conversation">New conversation</button>
     </form>
     <p id="disclosure" class="disclosure"></p>
   </div>
@@ -348,15 +351,19 @@
     askButton.disabled = busy;
     newButtons.forEach(function (b) { b.disabled = busy; });
   });
+  var phone = window.matchMedia("(max-width: 640px)");  // the same breakpoint as the phone CSS
+  phone.addEventListener("change", function () { showEmpty(); });
   var empty = document.getElementById("empty");
   empty.innerHTML = Northline.renderExamples();
   document.getElementById("disclosure").textContent = Northline.DISCLOSURE;
+  showEmpty();  // the placeholder for this width from the first view (item 4)
   // the examples show only while the conversation is empty; the placeholder follows (item 6)
   function showEmpty() {
     var started = log.children.length > 0;
     empty.hidden = started;
     document.body.classList.toggle("started", started);
-    question.placeholder = started ? Northline.PLACEHOLDERS.followUp : Northline.PLACEHOLDERS.empty;
+    var P = Northline.PLACEHOLDERS;
+    question.placeholder = started ? (phone.matches ? P.followUpPhone : P.followUp) : (phone.matches ? P.emptyPhone : P.empty);
   }
   // Item 1: the box's real height, for the scroll padding and the newest turn's height
   var composer = document.querySelector(".composer");

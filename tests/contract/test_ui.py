@@ -772,7 +772,7 @@ def test_fix_round_question_box_is_pinned_at_every_width_from_the_first_view(api
     assert "main.wrap { flex: 1 0 auto; display: flex; flex-direction: column;" in base
     assert "\n  .empty { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center;" in style
     phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
-    assert ".ask { flex-wrap: nowrap;" in phone and ".ask #new { display: none; }" in phone
+    assert ".ask { flex-wrap: nowrap;" in phone
     assert "body.started .top button.new-top { display: inline-flex; }" in phone
     assert 'document.body.classList.toggle("started", started);' in html
 
@@ -790,9 +790,10 @@ def test_fix_round_tagline_disclosure_and_placeholders(api_client):
     assert "Answers come from stored NOAA data" not in html.split("<header", 1)[1].split("</header>", 1)[0]
     assert 'document.getElementById("disclosure").textContent = Northline.DISCLOSURE;' in html
     assert disclosure not in welcome
-    assert placeholders == {"empty": "Ask about a hub, a region or a hazard...", "followUp": "Ask a follow-up or a new question..."}
+    assert placeholders == {"empty": "Ask about a hub, a region or a hazard...", "emptyPhone": "Ask about a hub or hazard...",
+                            "followUp": "Ask a follow-up or a new question...", "followUpPhone": "Ask a follow-up..."}
     assert f'placeholder="{placeholders["empty"]}"' in html
-    assert "question.placeholder = started ? Northline.PLACEHOLDERS.followUp : Northline.PLACEHOLDERS.empty;" in html
+    assert "question.placeholder = started ? (phone.matches ? P.followUpPhone : P.followUp) : (phone.matches ? P.emptyPhone : P.empty);" in html
 
 
 ABORT_JS = r"""
@@ -1064,3 +1065,21 @@ def test_fix_round_2_row_header_cells_follow_the_table_rules(api_client):
     style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
     assert "tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }" in style
     assert "tbody tr:hover td, tbody tr:hover th { background: var(--subtle); }" in style
+
+
+
+def test_fix_round_2_new_conversation_stays_in_the_box_on_phones(api_client):
+    """Item 4: on a phone New conversation was only in the header, which scrolls away. The box's
+    own button stays, as a small "+" icon whose accessible name is still "New conversation"; the
+    empty-page placeholder is shorter on a phone so it still fits beside it."""
+    html = api_client.get("/").text
+    assert '<button type="button" id="new" aria-label="New conversation" title="New conversation">New conversation</button>' in html
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
+    assert ".ask #new { display: none; }" not in style
+    assert ".ask #new { flex: none; width: 40px; padding: 0; justify-content: center; font-size: 0; }" in phone
+    assert '.ask #new::before { content: "+";' in phone
+    assert 'var phone = window.matchMedia("(max-width: 640px)");' in html
+    assert "(phone.matches ? P.emptyPhone : P.empty)" in html and "(phone.matches ? P.followUpPhone : P.followUp)" in html
+    assert "showEmpty();  // the placeholder for this width from the first view" in html
+    assert html.index('id="ask-button"') < html.index('id="new"')  # the "+" follows Ask, as in the tab order
