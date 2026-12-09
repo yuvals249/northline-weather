@@ -47,9 +47,10 @@ VARIABLES: tuple[Variable, ...] = (
     Variable("NORTHLINE_LLM_BASE_URL", "provider API address; overrides [llm].base_url", "<base-url>"),
     Variable(
         "NORTHLINE_LLM_TIMEOUT_SECONDS",
-        f"seconds to wait for one model request, at most {MAX_REQUEST_SECONDS} s per request; a question's requests "
-        f"share [llm].question_budget_seconds, at most {MAX_QUESTION_SECONDS} s per question (D57); overrides "
-        "[llm].timeout_seconds",
+        f"seconds one model request may take: at most {MAX_REQUEST_SECONDS} s per request, and never more than "
+        f"[llm].question_budget_seconds, the limit for all of a question's requests (at most {MAX_QUESTION_SECONDS} s per "
+        "question, set only in config) (D57); a higher value stops the command with a configuration error; "
+        "overrides [llm].timeout_seconds",
         "<seconds>",
     ),
     Variable("NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY", "questions each user may ask per day; overrides [limits].max_questions_per_user_per_day", "<questions-per-day>"),

@@ -12,12 +12,14 @@ answer that is the same every time, with every number traced to public NOAA data
 - **Data:** NOAA station data (GHCN-Daily), NOAA Storm Events and NHC hurricane tracks
   (HURDAT2) for 1996-2026. They are downloaded ahead of time into a snapshot committed to this
   repository, so no question depends on NOAA being up.
-- **Interfaces:** an HTTP API (for Northline's planning portal later), a thin demo web page on
-  that API, and a command line that ranks hubs without the language model.
+- **Interfaces:** an HTTP API (for Northline's planning portal later); a demo web page that
+  uses only that API (sign-in, answers with ranking, comparison and figure cards, sources and
+  coverage notes, suggested follow-ups and the CSV export); and a command line that ranks hubs
+  without the language model.
 
 The design document, [docs/design.md](docs/design.md), explains what was built and why, the
 key assumptions and decisions, the architecture and the known limitations. Every decision
-(D1-D59) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
+(D1-D65) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
 ## Quick start with Docker (no xAI key needed)
@@ -100,7 +102,8 @@ uv run northline rank winter --json             # the full result, with every so
 
 ### Main API endpoints
 
-All endpoints take `Authorization: Bearer <token>`. The full contract is in
+Every `/v1` endpoint takes `Authorization: Bearer <token>`; `GET /healthz` and the demo page
+(`GET /`) do not. The full contract is in
 [contracts/api.md](specs/001-hub-weather-risk/contracts/api.md).
 
 | Endpoint | What it returns |
@@ -114,6 +117,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 | `GET /v1/damage` | Damage reported in NOAA Storm Events, shown separately from every ranking |
 | `GET /v1/changes` | What changed between two data snapshots |
 | `GET /v1/meta` | Hubs, regions, hazards and the current snapshot |
+| `GET /healthz` | Liveness: status, the snapshot served, its data-as-of date and the config version (no token) |
 
 ### See a change report
 
@@ -141,7 +145,9 @@ The report lists the changed figures and positions from `20261130T000000Z` to
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 857 tests and runs in about 13 seconds. A fixture blocks every network
+The offline suite has 917 tests and runs in about 30 seconds on a first run (about 17 s once
+Python's caches are warm). The demo page's tests run its JavaScript in Node.js, so Node must be
+on the `PATH` (we used v26); without it those 56 tests are skipped, not run. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -226,7 +232,7 @@ every audit line.
 | `NORTHLINE_CACHE_DIR` | download cache for `refresh` | `var/cache` |
 | `NORTHLINE_LLM_MODEL` | xAI model | `[llm].model` (`grok-4.7`) |
 | `NORTHLINE_LLM_BASE_URL` | provider API address | `[llm].base_url` (`https://api.x.ai/v1`) |
-| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds to wait for one model request, at most 30 s per request; a question's requests share [llm].question_budget_seconds, at most 60 s per question (D57); overrides [llm].timeout_seconds | `[llm].timeout_seconds` (`30`) |
+| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds one model request may take: at most 30 s per request, and never more than [llm].question_budget_seconds, the limit for all of a question's requests (at most 60 s per question, set only in config) (D57); a higher value stops the command with a configuration error; overrides [llm].timeout_seconds | `[llm].timeout_seconds` (`30`) |
 | `NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY` | questions per user per day | `[limits].max_questions_per_user_per_day` (`100`) |
 
 An invalid value, or a placeholder left from `.env.example`, stops the command with an error that

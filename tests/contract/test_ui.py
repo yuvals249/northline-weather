@@ -833,6 +833,7 @@ def run_abort(fast: bool) -> dict:
     return json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
 
 
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_d57_the_page_stops_waiting_after_75_s_with_a_message():
     """D57: the server answers within its 60 s budget; a request still open at 75 s is aborted,
     the user is told to try again, and the ask lock is released (the promise settles)."""
@@ -842,11 +843,13 @@ def test_d57_the_page_stops_waiting_after_75_s_with_a_message():
     assert out["result"] == {"kind": "timeout", "message": "No answer after 75 seconds, so the page stopped waiting. Please try again."}
 
 
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_d57_a_normal_answer_clears_the_abort_timer():
     out = run_abort(fast=True)
     assert out["result"]["kind"] == "ok" and out["cleared"] == [True]
 
 
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_d57_the_pending_line_says_when_it_is_taking_longer():
     out = run_abort(fast=True)
     assert out["slow"] == 15000 and out["slowText"] == "Taking longer than usual..."
@@ -854,6 +857,7 @@ def test_d57_the_pending_line_says_when_it_is_taking_longer():
     assert "Northline.SLOW_AFTER_MS" in html and "Northline.MESSAGES.slow" in html and "clearTimeout(slow)" in html
 
 
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_d32_amended_changed_line_only_for_the_same_question_type():
     """Demo review: the Denver lookup after a ranking listed eight 'changed' parameters (question
     type, ranking, region, ...). Across question types the line says nothing useful; within one
