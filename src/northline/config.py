@@ -2,13 +2,15 @@
 
 Every value Northline could change (hubs, regions, thresholds, weights, windows, completeness
 rule, damage settings, limits, LLM settings) lives in these two files, so changing them never
-needs a code change (Principle XI). The configuration version is a hash of both files and is
-shown with every answer.
+needs a code change (Principle XI). The configuration version is a hash of what affects the
+data and the scores (both files without the model and server settings, D60) and is shown with
+every answer.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import tomllib
 from pathlib import Path
 from typing import Literal
@@ -284,9 +286,18 @@ class Config(_Frozen):
         return self
 
 
+# D60: model and server settings; they change neither the data nor the scores, so they are not in
+# config.version and changing one never forces a snapshot rebuild. Every other table is.
+RUNTIME_TABLES = ("llm", "limits")
+
+
 def config_version(settings_bytes: bytes, hubs_bytes: bytes) -> str:
-    """First 12 hex characters of SHA-256 over both files' bytes (settings, then hubs)."""
-    return hashlib.sha256(settings_bytes + hubs_bytes).hexdigest()[:12]
+    """First 12 hex characters of SHA-256 over the parsed content of both files, without
+    RUNTIME_TABLES, as canonical JSON (D60): comments and layout do not change it."""
+    settings = {k: v for k, v in tomllib.loads(settings_bytes.decode("utf-8")).items() if k not in RUNTIME_TABLES}
+    hubs = tomllib.loads(hubs_bytes.decode("utf-8"))
+    canonical = json.dumps({"settings": settings, "hubs": hubs}, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
 
 
 def load_config(config_dir: str | Path = "config") -> Config:
