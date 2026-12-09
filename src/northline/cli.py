@@ -191,7 +191,8 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         file=sys.stderr,
     )
     print(
-        f"northline serve: model {llm.model} at {llm.base_url}, timeout {llm.timeout_seconds:g} s; "
+        f"northline serve: model {llm.model} at {llm.base_url}, timeout {llm.timeout_seconds:g} s per request and "
+        f"{llm.question_budget_seconds:g} s per question (D57); "
         f"{cfg.settings.limits.max_questions_per_user_per_day} questions per user per day; "
         f"{len(set(env.tokens.values()))} user(s) can sign in",
         file=sys.stderr,

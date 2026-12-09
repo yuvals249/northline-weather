@@ -128,16 +128,24 @@ model = "grok-4.7"                  # alternative: "grok-4.3"
 reasoning_effort = "low"
 base_url = "https://api.x.ai/v1"
 api_key_env = "XAI_API_KEY"         # name of the env variable, never the key itself
-timeout_seconds = 60
+timeout_seconds = 30                # one model request; at most 30 (D57)
+question_budget_seconds = 60        # all requests of one question; at most 60 (D57)
 max_requests_per_question = 4
 ```
 
 Validation: every weight names a measure in its group; weights are non-negative and not all
 zero; thresholds have units; each measure has a `source`; every measure in `[damage].measures`
 and every key in `[damage.notes]` and `[damage.station_days]` names a configured measure; event
-type lists are non-empty; `match_days_before` and `match_days_after` are non-negative integers.
+type lists are non-empty; `match_days_before` and `match_days_after` are non-negative integers;
+`timeout_seconds` is more than 0 and at most 30, `question_budget_seconds` more than 0 and at
+most 60, and the timeout not more than the budget (D57 amended): a higher value is an error at
+load, never capped silently, and `NORTHLINE_LLM_TIMEOUT_SECONDS` is checked the same way.
 
-**Config version**: first 12 hex characters of SHA-256 over both files' bytes.
+**Config version** (D60): first 12 hex characters of SHA-256 over the parsed content of both
+files without the model and server settings (`[llm]` and `[limits]`), as canonical JSON. It
+covers what affects the data and the scores, so a timeout, model or daily-limit change and a
+comment never change it or force a snapshot rebuild; a hub, threshold, weight, window, damage
+or source change does.
 
 ## 2. Snapshot (SQLite, read-only after build)
 

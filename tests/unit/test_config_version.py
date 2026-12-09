@@ -35,7 +35,8 @@ def test_d60_the_runtime_tables_are_llm_and_limits():
 @pytest.mark.parametrize(
     "old, new",
     [
-        ("timeout_seconds = 60", "timeout_seconds = 20"),
+        ("timeout_seconds = 30", "timeout_seconds = 20"),
+        ("question_budget_seconds = 60", "question_budget_seconds = 45"),
         ('model = "grok-4.7"', 'model = "grok-4.3"'),
         ("max_requests_per_question = 4", "max_requests_per_question = 3"),
         ("max_question_chars = 500", "max_question_chars = 400"),

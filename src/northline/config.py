@@ -159,14 +159,30 @@ class Limits(_Frozen):
     max_questions_per_user_per_day: int = Field(gt=0)
 
 
+# D57: the most a user waits. Config may lower the limits, never raise them: a value above these
+# is rejected at load, not capped silently, so the value in config is the value used.
+MAX_REQUEST_SECONDS = 30
+MAX_QUESTION_SECONDS = 60
+
+
 class LLM(_Frozen):
     provider: str
     model: str
     reasoning_effort: str
     base_url: str
     api_key_env: str
-    timeout_seconds: float = Field(gt=0)
+    timeout_seconds: float = Field(gt=0, le=MAX_REQUEST_SECONDS)  # one model request
+    question_budget_seconds: float = Field(gt=0, le=MAX_QUESTION_SECONDS)  # all of one question's requests
     max_requests_per_question: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _request_fits_the_question(self) -> LLM:
+        if self.timeout_seconds > self.question_budget_seconds:
+            raise ValueError(
+                f"timeout_seconds ({self.timeout_seconds:g}) must not exceed question_budget_seconds "
+                f"({self.question_budget_seconds:g})"
+            )
+        return self
 
 
 class Sources(_Frozen):

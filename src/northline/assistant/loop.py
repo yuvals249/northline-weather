@@ -7,7 +7,8 @@ if it passes the number guard; otherwise, and on any provider error, decline or 
 fixed template renders the tool results. No second model is ever called. A timeout is retried
 once per question with the same request, and the retry is recorded (D45); so are a lost
 connection, HTTP 429 and a 5xx (D57), never a policy refusal or another 4xx. Each question has a
-time budget (D57): every request gets at most ATTEMPT_SECONDS and what is left of the budget; the
+time budget (D57): every request gets at most [llm].timeout_seconds and what is left of
+[llm].question_budget_seconds; the
 retry happens only if at least MIN_RETRY_SECONDS remain; once the budget is spent the answer is
 built from the results so far by the template (or the no-result message if no tool ran).
 
@@ -86,9 +87,8 @@ NarrativeBasis = Literal["model", "results", "lookup_message", "nothing"]
 # 30 s. Every timeout was a hang that either recovered within seconds on retry or hung again. So
 # a hang is cut at 30 s (40 s until amended on 2026-12-09, after a live hang held an answer 48.6
 # s), one retry gets what is left, and a question never waits more than 60 s for the model.
-# [llm].timeout_seconds still caps a single request.
-QUESTION_BUDGET_SECONDS = 60.0
-ATTEMPT_SECONDS = 30.0
+# The two limits are [llm].timeout_seconds and [llm].question_budget_seconds (amended 2026-12-09:
+# one source of truth; config rejects values above 30 s and 60 s, config.MAX_*_SECONDS).
 MIN_RETRY_SECONDS = 15.0
 _clock = time.monotonic  # replaced in tests
 
@@ -354,13 +354,14 @@ def ask(
     tool_choice = "auto"
     reasked = False
     retries: list[str] = []  # D45, D57: provider errors retried (at most one per question)
-    deadline = _clock() + QUESTION_BUDGET_SECONDS  # D57
-    attempt_cap = min(ATTEMPT_SECONDS, cfg.settings.llm.timeout_seconds)
+    budget = cfg.settings.llm.question_budget_seconds  # D57
+    deadline = _clock() + budget
+    attempt_cap = cfg.settings.llm.timeout_seconds
 
     while requests < max_requests:
         remaining = deadline - _clock()
         if remaining < 1:
-            provider_error = f"timeout: question time budget of {QUESTION_BUDGET_SECONDS:g} s spent (D57)"
+            provider_error = f"timeout: question time budget of {budget:g} s spent (D57)"
             break
         try:
             turn = provider.respond(instructions, history, tools, tool_choice, timeout=min(attempt_cap, remaining))

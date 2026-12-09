@@ -176,7 +176,10 @@ All configuration is in two files:
   the language model and source URLs.
 
 Adding a hub or changing a threshold is a configuration change, followed by a refresh. Every
-answer shows the configuration version (a hash of both files).
+answer shows the configuration version: a hash of what affects the data and the scores, so the
+model and server settings (`[llm]`, `[limits]`) are not in it and changing one needs no refresh
+(D60). The model limits are `[llm].timeout_seconds` (30 s per request) and
+`[llm].question_budget_seconds` (60 s per question); a higher value is rejected at start (D57).
 
 ### Environment variables
 
@@ -200,7 +203,7 @@ every audit line.
 | `NORTHLINE_CACHE_DIR` | download cache for `refresh` | `var/cache` |
 | `NORTHLINE_LLM_MODEL` | xAI model | `[llm].model` (`grok-4.7`) |
 | `NORTHLINE_LLM_BASE_URL` | provider API address | `[llm].base_url` (`https://api.x.ai/v1`) |
-| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds to wait for one model request; a request is also capped at 30 s and a question's model time at 60 s (D57) | `[llm].timeout_seconds` (`60`) |
+| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds to wait for one model request, at most 30 s per request; a question's requests share [llm].question_budget_seconds, at most 60 s per question (D57); overrides [llm].timeout_seconds | `[llm].timeout_seconds` (`30`) |
 | `NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY` | questions per user per day | `[limits].max_questions_per_user_per_day` (`100`) |
 
 An invalid value, or a placeholder left from `.env.example`, stops the command with an error that
