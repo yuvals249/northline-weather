@@ -301,8 +301,9 @@ Each `.md` file has three parts:
   - the pass rate, overall and by category;
   - how many answers showed the model's own text;
   - the number-guard, scope-check, leak-check and follow-up-check failures;
-  - provider errors and retries, labelled "timeouts retried" (D45; since D57 a retry can also
-    follow a lost connection, HTTP 429 or a 5xx);
+  - provider errors and provider retries (D45, D57: a timeout, a lost connection, HTTP 429 or a
+    5xx; the files recorded before D57 say "timeouts retried", and every retry in them was a
+    timeout);
   - latency and cost;
   - a table with each case's pass rate and its failed checks.
 - **Questions and answers**, for every run of every case:

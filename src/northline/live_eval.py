@@ -47,7 +47,7 @@ class StepResult:
     provider_error: str | None
     model_requests: int
     model_text: str | None = None  # the model's own text, shown when the answer is not it
-    provider_retries: list[str] = field(default_factory=list)  # D45
+    provider_retries: list[str] = field(default_factory=list)  # D45, D57
 
     @property
     def ok(self) -> bool:
@@ -379,7 +379,7 @@ def write_results(
         f"number guard failures {tot['number_guard_failures']}, scope check {tot['scope_check_failures']}, "
         f"leak check {tot['leak_check_failures']}, "
         f"follow-up check {tot['followup_check_failures']}, provider errors {tot['provider_errors']}, "
-        f"timeouts retried {tot['provider_retries']} (D45)",
+        f"provider retries {tot['provider_retries']} (D45, D57: timeout, lost connection, 429 or 5xx)",
         f"- Latency per question: mean {tot['latency_ms']['mean'] / 1000:.1f} s, p50 {tot['latency_ms']['p50'] / 1000:.1f} s, "
         f"p95 {tot['latency_ms']['p95'] / 1000:.1f} s, max {tot['latency_ms']['max'] / 1000:.1f} s",
         f"- Cost: ${tot['cost_usd']} in total, ${tot['cost_per_question_usd']} per question" if tot["cost_usd"] is not None else "- Cost: no price for this model",
@@ -410,7 +410,7 @@ def write_results(
                 lines += ["", "Model text not shown to the analyst (replaced by the guard, or a refusal):", ""]
                 lines += [f"> {line}" if line else ">" for line in s.model_text.split("\n")]
             if s.provider_retries:
-                lines += ["", f"Retried after: {', '.join(s.provider_retries)} (D45)"]
+                lines += ["", f"Retried after: {', '.join(s.provider_retries)} (D45, D57)"]
             if s.provider_error:
                 lines += ["", f"Provider error: {s.provider_error}"]
             g = a["guard"]

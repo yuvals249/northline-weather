@@ -1,6 +1,8 @@
-"""One retry on a provider timeout (D45): logged in the audit record and counted by the live eval."""
+"""One retry on a provider timeout (D45; since D57 also a lost connection, 429 or 5xx): logged in
+the audit record and counted by the live eval."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -90,3 +92,18 @@ def test_the_live_eval_counts_retries(config, snapshots_root):
     assert runs[0].ok and runs[0].steps[0].provider_retries == ["timeout: APITimeoutError"]
     tot = live_eval.totals(runs, [])
     assert tot["provider_retries"] == 1 and tot["questions_retried"] == 1 and tot["provider_errors"] == 0
+
+
+def test_d57_the_results_file_labels_every_retry_kind(config, snapshots_root, snapshot, tmp_path):
+    """The summary line counted only "timeouts retried" (D45); since D57 a retry can also follow a
+    lost connection, 429 or 5xx, so the label names them all."""
+    case = {"id": "c", "category": "wording", "steps": [{"question": "q", "tool": "rank_hubs"}]}
+    provider = ScriptedProvider([ProviderError("error", "HTTP 503", retryable=True), RANK, TEXT])
+    runs = live_eval.run_eval(config, snapshots_root / SNAPSHOT_ID, lambda: provider, [case], None, workers=1, progress=lambda s: None)
+    meta = live_eval.run_meta(config, snapshot, "scripted-model", Path("evals/live/questions.toml"), 1, None, "abc1234")
+    meta["finished_utc"] = meta["started_utc"]
+    md, _ = live_eval.write_results(tmp_path, "scripted-model", meta, [case], runs, [])
+    summary, details = md.read_text().split("## Questions and answers")
+    assert "timeouts retried" not in summary
+    assert "provider retries 1 (D45, D57: timeout, lost connection, 429 or 5xx)" in summary
+    assert "Retried after: error: HTTP 503 (D45, D57)" in details
