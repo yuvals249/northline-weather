@@ -125,11 +125,14 @@ changing it is a configuration change only. The six that matter most are in the
   kept in the audit line as `model_text`. Why: a demo review finding: a correct Denver lookup that said a missing day is "not a day
   without snow" fell back to the template. Replaying the check on the 84 recorded follow-up
   texts changes no outcome.
-- **[D58](../specs/001-hub-weather-risk/spec.md#d58). A question with nothing to look up ("?", "hmm", "more") gets a fixed
-  clarifying reply without the model**: content-free text (no letter or digit in any script) or
-  one of eight filler words; the previous main query stays for the next follow-up. Why: "?"
-  re-ran an earlier ranking without saying how it was read, because the re-ask forces a tool.
-  Questions in Hebrew or any other script are never caught.
+- **[D58](../specs/001-hub-weather-risk/spec.md#d58). A question with nothing to look up gets one
+  fixed scope reply, and a reply with no tool call is never re-asked**: content-free text ("?")
+  gets it without the model; any other question the model looks nothing up for ("yes",
+  "thanks", "כן", an injection) gets it with reason `no_tool`; the conversation stays as it was.
+  The reply says what the assistant answers, so it also serves as a refusal. Why: the forced
+  re-ask made the model rerun the previous query, and the first version's filler-word list
+  could not cover every reply or language; in 801 recorded steps the re-ask rescued no real
+  question (amended 2026-12-09).
 
 ## Guardrails
 
@@ -164,7 +167,9 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D57](../specs/001-hub-weather-risk/spec.md#d57). A question gets at most 60 s of model
   time, with one recorded retry and no silent SDK retry.** Each request gets at most 30 s
   (amended from 40 s after a live hang held an answer 48.6 s), the retry runs only with 15 s
-  left, and a spent budget ends in the template; the page stops waiting at 75 s. Why: the SDK's
+  left, and a spent budget ends in the template; the page stops waiting at 75 s. Both limits are
+  `[llm].timeout_seconds` and `[llm].question_budget_seconds`, and config rejects values above
+  30 s and 60 s instead of capping them silently (amended again). Why: the SDK's
   hidden retry plus D45 let one question wait 240 s (three recorded answers took 243 s), while
   the 751 clean recorded answers have a p95 of 13.7 s.
 
@@ -203,6 +208,10 @@ changing it is a configuration change only. The six that matter most are in the
 
 ## Running it: environment, Docker and sign-in
 
+- **[D60](../specs/001-hub-weather-risk/spec.md#d60). `config.version` covers only what affects
+  the data and the scores**: both files without `[llm]` and `[limits]`, by content. Why: a
+  timeout change would otherwise force a 33 MB snapshot rebuild; the snapshot's manifest was
+  restamped instead, checked against the config at the commit that built it.
 - **[D48](../specs/001-hub-weather-risk/spec.md#d48). Whatever changes between environments is an
   environment variable; the TOML keeps the method and is unchanged.** Why: a model or limit change
   per environment should not change `config.version` and force a snapshot rebuild.

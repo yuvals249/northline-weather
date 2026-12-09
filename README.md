@@ -121,7 +121,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 732 tests and runs in about 13 seconds. A fixture blocks every network
+The offline suite has 766 tests and runs in about 13 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;

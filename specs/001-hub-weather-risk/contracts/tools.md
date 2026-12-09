@@ -32,9 +32,13 @@ months; in a ranking or explanation it gives the office and the count as N of M 
 
 ## Rules enforced by code, not by the prompt
 
-- The first request of a turn uses `tool_choice: "auto"`; a turn that produced no tool call is
-  re-asked once with `tool_choice: "required"`, where `decline` is a valid choice, so refusals are
-  recorded by code (`refused`, `refusal_reason`) rather than inferred from the wording.
+- Every request uses `tool_choice: "auto"`, and refusals are recorded by code (`refused`,
+  `refusal_reason`, from `decline`) rather than inferred from the wording. A question the model
+  calls no tool for is not re-asked (D58 amended): the answer is the fixed scope reply
+  (`template.SCOPE_REPLY_FIRST` or `_FOLLOWUP`: what the assistant answers, so it also serves as
+  a refusal), with `narrative_reason` `no_tool`, `narrative_basis` `nothing`, the previous
+  answer's follow-ups or the examples, and the conversation as it was. The model's text is never
+  shown.
 - The answer's main query is its first result-producing call (D30; an all-hazards explanation
   wins over a winter explanation of the same hub). For a follow-up, code compares the new main
   query with the previous one and shows the changed parameters and the hubs whose position
@@ -62,13 +66,14 @@ months; in a ranking or explanation it gives the office and the count as N of M 
 - A place that is not a hub (D44): `decline` with `not_a_hub` gives a fixed sentence naming the
   place and listing the hubs from config; nothing is looked up for it.
 - Retries and time budget (D45, D57): a timeout, a lost connection, HTTP 429 or a 5xx is retried
-  once per question with the same request, and only if at least 15 s of the question's 60 s
-  budget remain; a policy refusal (D41) or any other 4xx is never retried. Each request gets at
-  most 30 s (never more than `[llm].timeout_seconds`) and what is left of the budget; a spent
-  budget ends in the template, or the no-result message if no tool ran.
+  once per question with the same request, and only if at least 15 s of the question's budget
+  remain; a policy refusal (D41) or any other 4xx is never retried. Each request gets
+  `[llm].timeout_seconds` (30 s) and what is left of `[llm].question_budget_seconds` (60 s);
+  config rejects higher values (D57 amended). A spent budget ends in the template, or the
+  no-result message if no tool ran.
 - A question with nothing to look up (D58): content-free text (no letter or digit in any
-  script) or exactly one filler word (hmm, huh, ok, okay, more, what, and, so) gets a fixed
-  clarifying reply before the model is called. No tool runs, the model is not sent the
+  script) gets the same fixed scope reply before the model is called (the filler-word list was
+  dropped by the amendment). No tool runs, the model is not sent the
   question, and the conversation's previous main query stays for the next follow-up. Its
   `narrative_reason` is `vague_question` and its `narrative_basis` `nothing`, and its `follow_ups` are the previous answer's, or
   the empty page's examples (D59).

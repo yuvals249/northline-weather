@@ -37,7 +37,7 @@ defend.
   (17 of 30 winters have snowfall data, and 24 are needed).
 - **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
   to 7th without it.
-- **Offline tests:** 732 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
+- **Offline tests:** 766 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
 - **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
@@ -66,8 +66,9 @@ defend.
 - The evaluation in detail: [evals/README.md](../evals/README.md).
 - How to run it: the [README](../README.md).
 
-Every number comes from the committed snapshot (config `09dc0e226fa7`), the code, or
-`evals/results/`.
+Every number comes from the committed snapshot (config `42d1171f7573`; `09dc0e226fa7` in the
+recorded results, the same data and scores before D60 left the model settings out of the
+version), the code, or `evals/results/`.
 
 ---
 
@@ -103,13 +104,13 @@ In the table below, quotes are from the assignment brief.
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
 | Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 732 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 766 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
 layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
-an audit log, a demo page (D55), a CSV export, a command line, the evaluation (732 offline tests
+an audit log, a demo page (D55), a CSV export, a command line, the evaluation (766 offline tests
 and three live sets), and Docker Compose packaging with settings from environment variables
 (D48-D51). Section 4 shows how they fit.
 
@@ -187,8 +188,9 @@ flowchart LR
     refresh -->|publishes a new snapshot| snapshot
 ```
 
-- **Config** holds every hub, threshold, weight and window. Its hash, the config version, is
-  stamped on every result.
+- **Config** holds every hub, threshold, weight and window. The hash of what affects the data
+  and scores, the config version, is stamped on every result; the model and server settings are
+  not in it, so changing a timeout needs no new snapshot (D60).
 - **Refresh** builds a snapshot in a temporary folder and publishes it by renaming it, so a
   failure leaves the current one in use. Missing days are stored as NULL, never 0, and Storm
   Events narratives are dropped, which closes an injection path.
@@ -239,7 +241,8 @@ result is indicative.
 
 Grok-4.7 won on accuracy and speed, and the extra cost is negligible at Northline's volume.
 Grok-4.3's failures became permanent checks whatever the model: a forced re-ask when no tool
-runs, and the follow-up check (D32).
+runs (later removed, D58 amended: it rescued no real question in 801 recorded steps and made
+the model rerun the previous query for "yes"), and the follow-up check (D32).
 
 **Comparison on the built system** (T053, R19): the real tools, prompt and checks, three runs
 per case, both models on the same commit.
@@ -299,7 +302,7 @@ src/northline/
   api/                  app.py, auth.py, models.py, csv_export.py
   web/                  index.html, app.js, favicon.svg (demo page)
   cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (419), eval/ (210), contract/ (76), integration/ (17),
+tests/                  unit/ (440), eval/ (223), contract/ (76), integration/ (17),
                         regression/ (8), top level (2: fixture and network block),
                         docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
@@ -342,7 +345,7 @@ detailed in
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 13 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 732 tests pass |
+| Offline suite, every change, about 13 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 766 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |

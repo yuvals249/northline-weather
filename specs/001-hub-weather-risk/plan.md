@@ -69,7 +69,7 @@ years x 3 elements (about 0.4 M daily rows) plus filtered event records; snapsho
 | VIII. API first | FastAPI with OpenAPI docs; UI uses only the API; structured endpoints work without the LLM | Pass |
 | IX. Honest refusals | System prompt rules plus eval cases for investment and forecast questions; evidence offered instead; if the model fails or declines, the fixed template answers, never a second model | Pass |
 | X. Not applicable is not zero | Applicability per hub and hazard in `hubs.toml`; engine returns `not_applicable`, counts it as 0 risk with its weight kept and shows it as "not applicable", never 0 (spec D19) | Pass |
-| XI. Configuration over code | `config/settings.toml` and `config/hubs.toml` hold every open-question value; config version = hash of both files, shown on every answer | Pass |
+| XI. Configuration over code | `config/settings.toml` and `config/hubs.toml` hold every open-question value; config version = hash of both files without the model and server settings (D60), shown on every answer | Pass |
 | XII. Narrow scope, done well | Build order: winter ranking end to end first, then explain, lookups, other hazards, follow-ups, changes | Pass |
 
 No violations; Complexity Tracking is empty.

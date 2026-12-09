@@ -13,7 +13,7 @@ never zero, not applicable is not zero, configuration over code).
 
 Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
 decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
-`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T077, marked `[X]` when done).
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T080, marked `[X]` when done).
 
 ## Commands
 
@@ -42,12 +42,16 @@ cold about 30 minutes. There is no linter configured.
 - **Config** (`config/settings.toml`, `config/hubs.toml`, loaded by `src/northline/config.py`):
   hubs, stations, event areas, regions, measures with thresholds, weights per ranking group,
   windows, completeness rule, damage matching, LLM settings and source URLs. Frozen Pydantic
-  models with cross-checks; a bad config fails at load. `config.version` is a hash of both files
-  and is stamped on every result, so any edit to either file changes it.
+  models with cross-checks; a bad config fails at load. `config.version` is a hash of both files'
+  parsed content without `[llm]` and `[limits]` (`config.RUNTIME_TABLES`, D60), stamped on every
+  result: a data or score change (hub, threshold, weight, window, damage, source) changes it; a
+  model or server setting or a comment does not. `[llm].timeout_seconds` (30) and
+  `[llm].question_budget_seconds` (60) are the D57 limits the loop uses; config rejects higher
+  values (`MAX_REQUEST_SECONDS`, `MAX_QUESTION_SECONDS`), and env overrides are validated too.
 - **Snapshot** (`src/northline/snapshot.py`, `data/snapshots/<id>/weather.sqlite` +
   `manifest.json`): the only data the engine reads, opened read-only. Built in a temp folder and
   published by atomic rename; the newest ID is current. The snapshot is committed to git (about
-  33 MB), and its manifest must carry the current config version: after editing
+  33 MB), and its manifest must carry the current config version: after a data or score edit to
   `config/*.toml`, run `uv run northline refresh`, delete the old snapshot folder and commit the
   new one, or `tests/integration/test_real_snapshot.py` fails.
 - **Refresh** (`src/northline/refresh/`): the only code that touches the network. `ghcn.py`
@@ -99,17 +103,17 @@ cold about 30 minutes. There is no linter configured.
   - `tools.py`: tool schemas built from config (enums for hubs, regions, hazards, windows),
     Pydantic input checks, `dispatch()` and `ranking_view()`, the compact result the model sees.
     A bad input returns an error with the valid values, never a guess.
-  - `loop.py`: `ask()` runs one question. A question with nothing to look up (`guard.is_vague`:
-    no letter or digit in any script, or one filler word such as "hmm") gets
-    `template.VAGUE_ANSWER_FIRST` or `_FOLLOWUP` without a model request and leaves the
-    conversation as it was (D58). Every answer carries a required `narrative_reason` (why this
+  - `loop.py`: `ask()` runs one question. Content-free text (`guard.is_vague`: no letter or
+    digit in any script) gets `template.SCOPE_REPLY_FIRST` or `_FOLLOWUP` without a model
+    request (`vague_question`); any other question the model calls no tool for gets the same
+    reply (`no_tool`) and is never re-asked; both leave the conversation as it was (D58,
+    amended). Every answer carries a required `narrative_reason` (why this
     text) and `narrative_basis` (what it was built from), set by the path, never by matching
     text; `Answer` accepts only `ALLOWED_PAIRS`, and the page's badge is one sentence for each
     (D59). It also carries `follow_ups` (the page's Ask next, from
     `followups.py`: offered only if it changes the answer; a vague question reuses the previous
     answer's, or `EXAMPLE_QUESTIONS`, which must equal `EXAMPLES` in `app.js`) (D59).
-    Otherwise: tool choice "auto", one re-ask with "required" if no
-    tool ran, at most `max_requests_per_question` requests. The model's text is the answer only
+    Every request uses tool choice "auto", at most `max_requests_per_question` requests. The model's text is the answer only
     if a tool ran and the number guard passed; otherwise `template.py` renders the results by
     fixed rules (also on provider errors and declines). The answer's main query is its first
     result-producing call (D30), and follow-ups diff against it (`changed`, `rank_changes`) and
@@ -123,8 +127,8 @@ cold about 30 minutes. There is no linter configured.
     tool call was rejected (D38). A place that is not a hub gets a fixed sentence and the hub
     list (D44). A timeout, a lost connection, HTTP 429 or a 5xx is retried once per question,
     recorded in `provider_retries` (D45, D57); the OpenAI client itself never retries
-    (`max_retries=0`). Each question has a 60 s model budget (D57, constants in `loop.py`): a
-    request gets at most 30 s, the retry runs only with 15 s left, and a spent budget ends in the
+    (`max_retries=0`). Each question has a 60 s model budget (D57, `[llm].question_budget_seconds`): a
+    request gets at most 30 s (`[llm].timeout_seconds`), the retry runs only with 15 s left, and a spent budget ends in the
     template. A refusal by xAI's own content policy (HTTP 403 permission-denied) is a refusal,
     not an outage (D41).
     Conversations live in memory, are pinned to one snapshot (the API switches new conversations to a newly published one and
@@ -194,7 +198,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D59 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D60 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

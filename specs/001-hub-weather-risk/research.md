@@ -26,7 +26,8 @@ for each main technology choice is written to be copied into the design document
 - **Decision**: two TOML files, `config/settings.toml` (thresholds, weights, windows,
   completeness rule, limits, LLM settings) and `config/hubs.toml` (hubs, stations, counties and
   zones, regions, hazard applicability), parsed with `tomllib` and validated with Pydantic.
-  The config version is the first 12 hex characters of the SHA-256 of both files.
+  The config version is the first 12 hex characters of the SHA-256 of both files (since D60:
+  of their parsed content without `[llm]` and `[limits]`).
 - **Rationale**: every value Northline might still answer lives here (Principle XI); TOML is
   readable by non-developers and needs no extra parser; the hash makes each answer name the exact
   settings used.
@@ -79,7 +80,10 @@ for each main technology choice is written to be copied into the design document
     `tool_choice = "required"`. A `decline` tool (reasons `off_topic`, `investment`, `forecast`,
     `manipulation`; no side effects) is always available, so the forced re-ask has a valid choice
     for questions that must be refused, and refusals are recorded by code (`refused`,
-    `refusal_reason`) instead of being inferred from the wording.
+    `refusal_reason`) instead of being inferred from the wording. (Changed by the D58 amendment of
+    2026-12-09: the `required` re-ask is gone; a turn with no tool call gets the fixed scope
+    reply, because the forced call made the model rerun the previous query for "yes" or
+    "thanks", and in 801 recorded steps it rescued no real question.)
   - At most 4 model requests per question; parallel tool calls are allowed and all results are
     returned together.
   - No sampling or seed controls are documented, so wording may vary; figures and orders do not,
@@ -268,7 +272,8 @@ for each main technology choice is written to be copied into the design document
     manipulation prompts; the model refuses by calling the `decline` tool (R6), which sets
     `refused` and `refusal_reason` and selects a fixed refusal text; a turn with no tool call is
     re-asked once with `tool_choice = "required"`, and if it still calls none, the template
-    answer "I can only answer from the hub data" is used.
+    answer "I can only answer from the hub data" is used (since the D58 amendment: no re-ask, and
+    the fixed scope reply).
   - **Injection**: tools are read-only by construction; source narratives are not stored; user
     text never changes tools, config or figures.
   - **Narrative checks**: the number guard (R13); the follow-up check (R19); en and em dashes in

@@ -43,7 +43,7 @@ configuration, so a typo cannot make a case pass or fail for nothing.
 uv run pytest            # or: uv run northline eval
 ```
 
-It runs 732 tests in about 13 seconds, with every non-local network connection blocked and a
+It runs 766 tests in about 13 seconds, with every non-local network connection blocked and a
 scripted fake in place of the language model. It covers:
 - **engine values:** checked against hand-derived values on a synthetic 8-hub snapshot;
 - **determinism:** the same ranking requested 20 times by two users is byte-identical;
@@ -292,6 +292,14 @@ pass rates stand as they are:
 - **D58, a fixed reply to a question with nothing to look up** ("?", "hmm", "more"), without
   the model. None of the 61 questions in the three live sets, and none of the 56 distinct
   questions in `results/`, is caught, so no recorded answer would change.
+- **D58 amended, no re-ask when the model calls no tool.** The answer is the fixed scope reply
+  (`no_tool`). In the 801 recorded steps the re-ask fired 10 times, all on guardrail questions:
+  5 ended in `decline` and 5 timed out. Those 10 would now get the scope reply in about 2 s;
+  the 5 refusals would show `refused: false`, so the `refused` check would fail on them until
+  its scoring is decided. Every other recorded answer is unchanged.
+- **D57 amended and D60:** the limits moved into config with the same values (30 s, 60 s), and
+  `config.version` no longer covers `[llm]` and `[limits]`; the results' `09dc0e226fa7` and the
+  current `42d1171f7573` name the same data and scores.
 - **D59, `narrative_reason`, `narrative_basis` and `follow_ups` on every answer.** New fields only: the text, the
   results and `narrative_source`, which the live evaluation reads, are unchanged.
 

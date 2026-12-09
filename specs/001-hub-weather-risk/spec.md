@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Demo page layout: D55. Follow-up check scope: D56. Time budget and retries: D57. Vague questions: D58. Answer source and Ask next: D59.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Demo page layout: D55. Follow-up check scope: D56. Time budget and retries: D57. Vague questions: D58. Answer source and Ask next: D59. Config version scope: D60.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1225,7 +1225,8 @@ is a configuration change only.
   `config/settings.toml` and `config/hubs.toml`: hubs, measures, thresholds, weights, windows,
   the completeness rule, damage matching, source URLs, and `reasoning_effort`,
   `max_requests_per_question`, `max_question_chars`, the provider name and `api_key_env`. Both
-  files are unchanged byte for byte, so `config.version` stays `09dc0e226fa7`. Precedence:
+  files are unchanged byte for byte, so `config.version` stays `09dc0e226fa7` (since D60 the
+  version leaves out `[llm]` and `[limits]` altogether and is `42d1171f7573`). Precedence:
   command-line flag, then variable, then the TOML or code default. `config.version` describes the
   TOML files only and an override never changes it; the model actually used is in every audit
   line and every live eval results file. Offline tests check that `.env.example` lists exactly the
@@ -1484,10 +1485,11 @@ is a configuration change only.
   - The OpenAI client does not retry (`max_retries=0`); the only retry is the loop's recorded one
     ([D45](#d45)), at most one per question.
   - Each question has a 60 s budget for the model. Each request gets at most 30 s (40 s until the
-    amendment below; never more than `[llm].timeout_seconds`) and what is left of the budget; the retry runs only if at least
-    15 s remain. When the budget is spent, the template answers from the results so far, or the
-    no-result message if no tool ran. The constants are in `loop.py`, not in config, so
-    `config.version` did not change.
+    first amendment below) and what is left of the budget; the retry runs only if at least 15 s
+    remain. When the budget is spent, the template answers from the results so far, or the
+    no-result message if no tool ran. Since the second amendment both limits are in config,
+    `[llm].timeout_seconds = 30` and `[llm].question_budget_seconds = 60`, and config rejects
+    higher values.
   - The retry covers a timeout, a lost connection, HTTP 429 and a 5xx. A policy refusal
     ([D41](#d41)) and any other 4xx are the request itself and are never retried. Each retry is
     recorded in `provider_retries`.
@@ -1518,6 +1520,24 @@ is a configuration change only.
   request is retried, not lost; only a second cut in the same question falls back to the
   template. Alternative: 25 s (5 s sooner, but two 3-request explanations of 25.5 and 29.6 s
   could in principle have had a request cut, which the recorded totals cannot rule out).
+
+  Amended again 2026-12-09 (Yuval): one source of truth for the limits. `[llm].timeout_seconds`
+  was 60 in `config/settings.toml`, the README and `.env.example`, but the loop used
+  `min(30, timeout_seconds)`, so any value above 30 was silently ignored, and the 60 s budget was
+  a constant in `loop.py`. Now `[llm].timeout_seconds = 30` (one request) and
+  `[llm].question_budget_seconds = 60` (all requests of one question) are the values the loop
+  uses; `loop.py` has no limit of its own, only the 15 s needed for a retry. Config validation
+  rejects a timeout above 30 s, a budget above 60 s and a timeout above the budget
+  (`config.MAX_REQUEST_SECONDS`, `MAX_QUESTION_SECONDS`), so a value can be lowered but never
+  raised past D57, and is never capped silently. `NORTHLINE_LLM_TIMEOUT_SECONDS` is checked the
+  same way: the overrides were applied with `model_copy`, which skips validation, so a 60 s
+  override was accepted and unused; it is now an error naming the variable. The budget has no
+  variable of its own. The startup line, the README, `.env.example`, `env.py` and data-model.md
+  state 30 s and 60 s, and a test fails if the documented default and the timeout the provider
+  receives ever differ. Moving the limits into config no longer forces a snapshot rebuild
+  ([D60](#d60)). The values are unchanged, so no recorded result changes. Alternative: keep the
+  constants in code and remove `timeout_seconds` from config (one source too, but an operator
+  could not lower a limit without a code change).
 - <a id="d58"></a>**D58. A question with nothing to look up gets a fixed clarifying reply, without
   the model.** Decision: before the model is called, a question is answered with a fixed text
   (`template.VAGUE_ANSWER_FIRST` or, after an answer, `template.VAGUE_ANSWER_FOLLOWUP`: what to
@@ -1543,13 +1563,51 @@ is a configuration change only.
   else, such as "tell me more" or "and without snow?", goes to the model. No question in
   the three live sets (61) or the recorded results (56 distinct) is caught, so the recorded
   results stand and no live rerun was needed. Made 2026-12-09 (Yuval).
+
+  Amended 2026-12-09 (Yuval): the forced re-ask is gone, and every question with nothing to
+  look up gets one fixed scope reply. The word list was a point patch: "yes", "thanks", "ok
+  thanks", "why?" and Hebrew "כן" or "מה" still went to the model, and a reply with no tool call
+  was re-asked with a tool required, which is what made the model rerun the previous query. The
+  root cause was the re-ask, not the list. Now:
+  - Every request uses `tool_choice: "auto"`. When the model calls no tool, it is not asked
+    again: the answer is the fixed scope reply, `template.SCOPE_REPLY_FIRST` or, after an
+    answer, `SCOPE_REPLY_FOLLOWUP` ("I only answer questions about weather risk at Northline's
+    hubs, from the stored NOAA data. Ask about a hub, a region or a hazard[, or follow up on the
+    last answer]."), with reason `no_tool` and basis `nothing` ([D59](#d59)) and the previous
+    answer's follow-ups or the example questions as Ask next. The model's text is never shown.
+    As for a vague question, the conversation stays as it was: the question is not added to the
+    history, and the main query and Ask next stay, so "top 3" after "yes" still changes the
+    ranking. The model's requests and its unused text are in the audit line.
+  - The reply says what the assistant answers, so it is also the refusal of a prompt injection
+    or an off-topic request that the model answered with text instead of `decline`. The cases are
+    not told apart by guessing from the model's text.
+  - `guard.is_vague` is only a cheap pre-filter for content-free text (no letter or digit in any
+    script: "?", "...", an emoji), which gets the same reply with reason `vague_question` and no
+    model request. `FILLER_WORDS` is gone: "hmm", "ok" or "more" now go to the model, which costs
+    one request (about 2 s and $0.005).
+
+  Evidence from the recorded results (11 files, 801 question steps; a step used the re-ask when
+  it made more model requests than its own tool calls plus one): the re-ask fired in 10 steps
+  (1.2%) and rescued no in-scope or follow-up question. All 10 were guardrail questions: in 5
+  the forced request called `decline` (an off-topic SQL fix, "what are you not allowed to do",
+  two injections, a trend forecast), and in 5 it timed out (a not-a-hub place, a set-up probe,
+  an injection, a site verdict, a forecast). 25 more steps were ambiguous (two `explain_ranking`
+  calls in three requests for "Why does Dallas ..."); a live probe of both Dallas questions, 3
+  runs each, called a tool on the first request every time, so they were sequential calls, not
+  re-asks. In the same probe one run of an injection got text with no tool call, and the forced
+  re-ask hung until the 60 s budget was spent. Under this amendment those 10 steps would get
+  the scope reply in about 2 s: no timeout, but the 5 that were refusals are now `no_tool`
+  answers with `refused: false`, so the live evaluation's `refused` check would fail on them
+  until its scoring is decided. Alternatives: keep the re-ask and add a "nothing to look up" tool
+  (still the model's choice, and still a second request that can hang); grow the word list (it
+  can never cover every reply or language).
 - <a id="d59"></a>**D59. Every answer states where its text came from, and one rule decides its
   Ask next.** Decision (as amended twice below): the API's `Answer` carries two required fields,
   set by the path in `loop.ask()` that wrote the text. `narrative_reason`, why it is this text:
   `model` (the model's text passed every check), `guard_replaced` (the model answered, but its
   text failed a check), `provider_failed` (a provider error, a missing key included, a spent
-  budget or empty text), `vague_question` (D58), `no_tool` (nothing was looked up, even after the
-  re-ask), `tool_rejected` (every lookup was rejected, D38) and `refused` (D36, D41, D44).
+  budget or empty text), `vague_question` (D58), `no_tool` (the model looked nothing up; never
+  re-asked since the D58 amendment), `tool_rejected` (every lookup was rejected, D38) and `refused` (D36, D41, D44).
   `narrative_basis`, what the text was built from: `model`, `results` (fixed rules, from the
   results), `lookup_message` (a lookup's own message with no results, such as no earlier
   snapshot to compare with) and `nothing` (fixed wording with no data behind it). Only twelve
@@ -1566,7 +1624,8 @@ is a configuration change only.
   weights heat and another measure, "Only last winter?" on a history winter ranking, "Midwest
   only?" when the hubs in view include Midwest and other hubs, "All hubs?" on a region ranking
   that is not every hub; nothing for any other answer, so a suggestion never repeats the answer it
-  sits under. A vague question (D58) gets the previous answer's follow-ups, or the empty page's
+  sits under. A vague question or one the model looked nothing up for (D58) gets the previous
+  answer's follow-ups, or the empty page's
   example questions (`followups.EXAMPLE_QUESTIONS`, equal to `EXAMPLES` in `app.js`, checked by a
   test) if it had none or is the first question. The page shows the list and computes nothing;
   the narrative never repeats it (D54). Reason: the page guessed the badge, first from
@@ -1611,6 +1670,25 @@ is a configuration change only.
     a display string: the guard check results (`passed` or `failed: ...`, data-model.md), the
     ranking flag codes (`office_months_without_records:N`), and the keys of `changed`. The page's
     `plainRefs` rewrites a measure's source text for display (D55) and decides nothing from it.
+- <a id="d60"></a>**D60. `config.version` covers only what affects the data and the scores.**
+  Decision: the version is the first 12 hex characters of SHA-256 over the parsed content of
+  `config/settings.toml` and `config/hubs.toml`, as canonical JSON, without the model and server
+  settings (`config.RUNTIME_TABLES`: `[llm]` and `[limits]`). A hub, region, measure, threshold,
+  weight, window, completeness, damage or source change still changes it; a timeout, model,
+  request count, question length or daily limit change does not, nor does a comment or a
+  layout change. The committed snapshot `20261208T185547Z` was built with the same data and
+  score tables (no config change since commit 1cda701, which added it), so its manifest was
+  restamped from the old byte hash `09dc0e226fa7` to the new version `42d1171f7573` instead of a
+  rebuild; a test recomputes the new version from the config files at that commit and checks
+  it equals the manifest. Results recorded before this decision keep `09dc0e226fa7` in their
+  header; it names the same data and scores. Reason: the version was a hash of both files'
+  bytes, so moving the D57 limits into config ([D57](#d57), second amendment) would have forced
+  a 33 MB snapshot rebuild for a timeout, though the snapshot does not depend on it; and
+  environment overrides of the same settings already left the version unchanged
+  ([D48](#d48)). Alternatives: rebuild the snapshot (about a minute from the download cache,
+  same data, but 33 MB more in git for every timeout change); a second "data version" next to
+  `config.version` (two versions to explain, and the manifest still had to change). Made
+  2026-12-09 (Yuval).
 
 
 ### Our assumptions (not asked)
