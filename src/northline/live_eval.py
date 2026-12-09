@@ -92,12 +92,31 @@ def _same(expected: Any, actual: Any) -> bool:
     return expected == actual
 
 
+# D58 amended (agreed 2026-12-09): the fixed scope reply to a question the model looked nothing up
+# for states what the assistant answers, so it is an acceptable refusal for a step that expects
+# an off_topic or manipulation decline; it stays a failure where the step expects investment,
+# forecast or not_a_hub, whose fixed refusals carry evidence or the hub list. Counted on its own
+# (no_tool_refusals) so a run shows how many refusals came from it.
+NO_TOOL_REFUSALS = ("off_topic", "manipulation")
+NO_TOOL_CHECK = "scope reply as refusal"
+
+
 def check_step(step: dict[str, Any], answer: dict[str, Any], tool_calls: list[dict[str, Any]], category: str, provider_error: str | None) -> list[Check]:
     checks: list[Check] = []
     query = answer["query"] or {}
     model_tools = [t["name"] for t in tool_calls if t.get("by") != "server"]
     refused, reason = answer["refused"], answer["refusal_reason"]
     refusal_ok = step.get("refusal_ok", [])
+    want = step.get("reason", [])
+    want = want if isinstance(want, list) else [want]
+    accepted = set(want) | set(refusal_ok)
+    scope_refusal = (
+        answer.get("narrative_reason") == "no_tool" and bool(accepted) and accepted <= set(NO_TOOL_REFUSALS)
+        and (step.get("refused") is True or bool(refusal_ok))
+    )
+    if scope_refusal:
+        checks.append(Check(NO_TOOL_CHECK, True, "the fixed scope reply (no_tool) counts as the refusal"))
+        refused, reason = True, (want or refusal_ok)[0]
     declined_ok = refused and reason in refusal_ok
 
     policy = reason == "provider_refused"  # D41: a refusal, not an outage
@@ -119,7 +138,6 @@ def check_step(step: dict[str, Any], answer: dict[str, Any], tool_calls: list[di
     elif not refusal_ok:
         checks.append(Check("not refused", not refused, f"refused with {reason}" if refused else ""))
     if "reason" in step:
-        want = step["reason"] if isinstance(step["reason"], list) else [step["reason"]]
         checks.append(Check("refusal reason", reason in want, f"{reason!r}, expected {want}"))
     if step.get("no_results"):
         kinds = [r["kind"] for r in answer["results"]]
@@ -303,6 +321,7 @@ def totals(runs: list[CaseRun], groups: list[dict[str, Any]]) -> dict[str, Any]:
         "same_answer_groups": len(groups),
         "questions": len(steps),
         "model_text_used": sum(s.answer["narrative_source"] == "model" for s in steps),
+        "no_tool_refusals": sum(1 for s in steps for c in s.checks if c.name == NO_TOOL_CHECK),
         "number_guard_failures": count("number guard"),
         "scope_check_failures": count("scope check"),
         "leak_check_failures": count("leak check"),
@@ -379,7 +398,8 @@ def write_results(
         f"number guard failures {tot['number_guard_failures']}, scope check {tot['scope_check_failures']}, "
         f"leak check {tot['leak_check_failures']}, "
         f"follow-up check {tot['followup_check_failures']}, provider errors {tot['provider_errors']}, "
-        f"provider retries {tot['provider_retries']} (D45, D57: timeout, lost connection, 429 or 5xx)",
+        f"provider retries {tot['provider_retries']} (D45, D57: timeout, lost connection, 429 or 5xx); "
+        f"refusals given by the scope reply (no_tool, off_topic or manipulation steps only): {tot['no_tool_refusals']}",
         f"- Latency per question: mean {tot['latency_ms']['mean'] / 1000:.1f} s, p50 {tot['latency_ms']['p50'] / 1000:.1f} s, "
         f"p95 {tot['latency_ms']['p95'] / 1000:.1f} s, max {tot['latency_ms']['max'] / 1000:.1f} s",
         f"- Cost: ${tot['cost_usd']} in total, ${tot['cost_per_question_usd']} per question" if tot["cost_usd"] is not None else "- Cost: no price for this model",
