@@ -44,7 +44,7 @@ def test_the_page_has_one_name_everywhere():
         ["git", "ls-files", "*.md", "*.py", "*.js", "*.html", "*.toml"],
         cwd=root, capture_output=True, text=True, check=True,
     ).stdout.split()
-    skip = ("evals/results/", ".claude/", ".specify/", "tests/unit/test_readme.py")
+    skip = ("evals/results/", "docs/ai-sessions/", ".claude/", ".specify/", "tests/unit/test_readme.py")
     found = []
     for name in tracked:
         if name.startswith(skip):

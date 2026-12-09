@@ -61,7 +61,7 @@ future directions ([section 11](#11-future-directions)).
   (17 of 30 winters have snowfall data, and 24 are needed).
 - **All hazards:** Chicago, Dallas and Kansas City lead (0.4652, 0.4505, 0.4472). Dallas is 2nd
   because of heat and drops to 7th without it.
-- **Offline tests:** 919 pass in about 17 s with the network blocked; the Docker Compose smoke
+- **Offline tests:** 924 pass in about 17 s with the network blocked; the Docker Compose smoke
   test (6 tests) is skipped by default.
 - **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
@@ -133,14 +133,14 @@ In the table below, quotes are from the assignment brief.
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
 | Sam | "Inside the planning portal eventually, not another website" | API first; the analyst page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 919 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 924 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
 layer with 8 tools (7 read-only lookups and a decline) and four text checks, a FastAPI service
 with sign-in, limits and an audit log, the analyst page (D55), a CSV export, a command line, the
-evaluation (919 offline tests and three live sets), and Docker Compose packaging with settings
+evaluation (924 offline tests and three live sets), and Docker Compose packaging with settings
 from environment variables (D48-D51). Section 4 shows how they fit.
 
 **Not built:**
@@ -331,7 +331,7 @@ src/northline/
   api/                  app.py, auth.py, models.py, csv_export.py
   web/                  index.html, app.js, favicon.svg (the analyst page)
   cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (486), eval/ (329), contract/ (76), integration/ (18),
+tests/                  unit/ (491), eval/ (329), contract/ (76), integration/ (18),
                         regression/ (8), top level (2: fixture and network block),
                         docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
@@ -395,7 +395,7 @@ detailed in
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 17 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 919 tests pass |
+| Offline suite, every change, about 17 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 924 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |
@@ -623,7 +623,7 @@ next steps with the reason for each.
   changes every turn, and the risk is that "yes" would re-run the previous query, so it should be
   measured with the probe and both live sets before it is switched on.
 
-- **CI on every push and live sets nightly.** Run the offline suite (919 tests, about 17 s) on
+- **CI on every push and live sets nightly.** Run the offline suite (924 tests, about 17 s) on
   every push, and the main and held-out live sets nightly, recording pass rate, cost and latency
   per run so a drift in a model or the prompt shows as a trend. The results format already
   saves these (D40).
