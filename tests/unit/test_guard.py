@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from northline.assistant import guard
 
 from northline.assistant.guard import (
     DailyLimiter, LimitReached, QuestionError, allowed_numbers, check_numbers, check_question, normalise_dashes,
@@ -197,3 +198,32 @@ def test_leak_check_passes_answers_and_text_the_tools_return():
     rules = ins.split("Rules:", 1)[1].split()
     label = " ".join(rules[100:120])
     assert leak_check(label, ins, [{"label": label}]) == "passed"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Coverage was 364 days with data and 1 day missing, so that missing day is unknown, not a day without snow.",
+        "Of 365 days, 364 had data and 1 was missing (unknown, not a day without snow).",
+        "Los Angeles has 30 winters without snow; that is recorded zero, not missing data.",
+        "Miami recorded months without hurricanes in most years.",
+    ],
+)
+def test_d56_weather_spans_without_a_hazard_are_not_change_claims(text):
+    """Demo review (live, Denver lookup): 'not a day without snow' was read as 'snow excluded'."""
+    assert guard.claimed_changes(text, ["snow", "heat", "hurricane"], {"midwest": "Midwest"}) == []
+
+
+def test_d56_claims_are_checked_only_against_queries_that_have_the_parameter():
+    """A lookup has no exclude_hazards or region, so it cannot contradict such a claim; a ranking
+    or explanation still fails when it says 'without snow' and does not exclude snow."""
+    hazards, regions = ["snow", "heat"], {"midwest": "Midwest"}
+    lookup = {"tool": "get_hub_figures", "hub_id": "denver", "measures": ["snow_days"], "window": "calendar_year", "year": None}
+    assert guard.followup_check("Without snow, only the Midwest counts.", lookup, hazards, regions) == "passed"
+    ranking = {"tool": "rank_hubs", "group": "winter", "region": None, "exclude_hazards": [], "window": "history", "year": None}
+    assert guard.followup_check("Without snow, Kansas City is first.", ranking, hazards, regions).startswith(
+        "failed: says 'without snow'"
+    )
+    assert guard.followup_check("Only the Midwest is shown.", ranking, hazards, regions).startswith("failed: says 'only the midwest'")
+    explain = {"tool": "explain_ranking", "hub_id": "chicago", "group": "all", "exclude_hazards": ["heat"], "region": None}
+    assert guard.followup_check("Without heat, Chicago stays first.", explain, hazards, regions) == "passed"

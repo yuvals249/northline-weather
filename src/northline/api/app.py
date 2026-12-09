@@ -306,6 +306,9 @@ def create_app(
                 "snapshot_id": a.snapshot_id,
                 "config_version": a.config_version,
                 "latency_ms": latency_ms,
+                # D56: the model's text when the guard replaced it, so a false positive can be
+                # diagnosed; when it is used it equals the narrative above
+                **({"model_text": outcome.model_text} if a.guard.replaced else {}),
             }
         )
         return a

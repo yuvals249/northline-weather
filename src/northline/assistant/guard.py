@@ -253,6 +253,10 @@ _REMOVE = (
     r"(?:without|excluding|excludes|excluded|minus|leaving out|leaves out|removing|removes|removed|"
     r"dropping|drops|dropped|no longer (?:includes|including|counting))"
 )
+# D56: "a day without snow", "winters without snow" describe weather, not a change to the query
+# ("that missing day is unknown, not a day without snow" made a correct lookup answer fail)
+_WEATHER_SPANS = ("day", "days", "week", "weeks", "month", "months", "winter", "winters", "year", "years", "season", "seasons")
+_NOT_AFTER_SPAN = "".join(rf"(?<!\b{w} )" for w in _WEATHER_SPANS)
 
 
 def claimed_changes(narrative: str, hazards: list[str], regions: dict[str, str]) -> list[tuple[str, str, str]]:
@@ -264,7 +268,7 @@ def claimed_changes(narrative: str, hazards: list[str], regions: dict[str, str])
     for hz in hazards:
         words = HAZARD_WORDS.get(hz, re.escape(hz.replace("_", " ")))
         for pattern in (
-            rf"\b{_REMOVE}\s+(?:the\s+|any\s+)?{words}\b",
+            rf"{_NOT_AFTER_SPAN}\b{_REMOVE}\s+(?:the\s+|any\s+)?{words}\b",
             rf"\b{words}\s+(?:is\s+|are\s+)?(?:removed|excluded|left out|taken out)\b",
         ):
             m = re.search(pattern, text)
@@ -287,12 +291,14 @@ def claimed_changes(narrative: str, hazards: list[str], regions: dict[str, str])
 
 def followup_check(narrative: str, query: dict[str, Any] | None, hazards: list[str], regions: dict[str, str]) -> str:
     """'passed', or 'failed: ...' naming the first change the narrative claims that the tool
-    input does not contain (contracts/tools.md: such a narrative is replaced by the template)."""
+    input does not contain (contracts/tools.md: such a narrative is replaced by the template).
+    D56: a claim is checked only against a query that has that parameter (rankings and
+    explanations); a lookup, comparison or damage answer cannot exclude a hazard or pick a region."""
     q = query or {}
     for kind, value, phrase in claimed_changes(narrative, hazards, regions):
-        if kind == "exclude" and value not in (q.get("exclude_hazards") or []):
+        if kind == "exclude" and "exclude_hazards" in q and value not in (q.get("exclude_hazards") or []):
             return f"failed: says '{phrase}' but the tool input does not exclude {value}"
-        if kind == "region" and q.get("region") != value:
+        if kind == "region" and "region" in q and q.get("region") != value:
             return f"failed: says '{phrase}' but the tool input's region is {q.get('region') or 'all hubs'}"
     return "passed"
 

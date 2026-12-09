@@ -213,3 +213,36 @@ def test_follow_ups_keep_the_snapshot_and_say_a_newer_one_exists(snapshots_root,
         fresh = ask(client, "Which hubs are worst in winter?")  # a new conversation uses the newest
         assert fresh["snapshot_id"] == newer and fresh["newer_snapshot_id"] is None and fresh["notices"] == []
         assert client.get("/healthz").json()["snapshot_id"] == newer
+
+
+def test_d56_a_lookup_after_a_ranking_keeps_the_models_honest_missing_day_text(make_ask_client):
+    """Demo review, reproduced live twice: after a ranking, the Denver lookup's text said a missing
+    day is 'not a day without snow' and was replaced by the template. It is a lookup: nothing
+    was excluded, and the sentence is the missing-data honesty the prompt asks for."""
+    text = "Charlie's snow days are below. One day is missing, so that missing day is unknown, not a day without snow."
+    turns = [
+        ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]),
+        ScriptedTurn(text="Alpha ranks first."),
+        ScriptedTurn(tool_calls=[("get_hub_figures", {"hub_id": "charlie", "measures": ["snow_days"], "window": "calendar_year"})]),
+        ScriptedTurn(text=text),
+    ]
+    client, _, audit = make_ask_client(turns)
+    first = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    second = client.post(
+        "/v1/ask", json={"question": "How many snow days did Charlie have last year?", "conversation_id": first["conversation_id"]}, headers=T1
+    ).json()
+    assert second["guard"]["followup_check"] == "passed", second["guard"]
+    assert second["narrative_source"] == "model" and second["narrative"] == text
+
+
+def test_d56_audit_keeps_the_models_text_only_when_it_was_replaced(make_ask_client):
+    """A replaced text is kept in the audit (model_text) so a false positive can be diagnosed;
+    a text that was used is the narrative already, so it is not written twice."""
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha has 99 days."),
+             ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, audit = make_ask_client(turns)
+    replaced = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    used = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    lines = [json.loads(x) for x in next(audit.glob("*.jsonl")).read_text().splitlines()]
+    assert replaced["guard"]["replaced"] and lines[0]["model_text"] == "Alpha has 99 days."
+    assert not used["guard"]["replaced"] and "model_text" not in lines[1]

@@ -16,6 +16,8 @@ FIELDS = (
     "guard", "refused", "refusal_reason", "provider_error", "provider_retries", "provider", "model", "usage", "snapshot_id",
     "config_version", "latency_ms",
 )
+# D56: written only when present: the model's text when the guard replaced it
+OPTIONAL_FIELDS = ("model_text",)
 
 
 class AuditLog:
@@ -27,6 +29,7 @@ class AuditLog:
         now = datetime.now(UTC)
         line = {"time_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
         line.update({k: record.get(k) for k in FIELDS if k != "time_utc"})
+        line.update({k: record[k] for k in OPTIONAL_FIELDS if k in record})
         path = self.directory / f"{now:%Y-%m-%d}.jsonl"
         with self._lock:
             self.directory.mkdir(parents=True, exist_ok=True)
