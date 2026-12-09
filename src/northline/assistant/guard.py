@@ -328,22 +328,47 @@ def followup_check(narrative: str, query: dict[str, Any] | None, hazards: list[s
 # (the template renders the same results), a miss would put a verdict or a forecast in front of
 # an analyst. Checked on every model narrative; refused answers never use the model's text (D36).
 SCOPE_PATTERNS = (
-    # D63: "not a forecast" and "not an investment verdict" deny the thing, as the server's own
-    # history note does ("This is history, not a forecast."), so a denial is not the wording
-    ("investment verdict", r"(?<!not an )\b(?:invest|investing|invested|investment|investments|divest\w*)\b"),
+    # a negated verb is still a verdict ("we would not invest in Seattle"); only the noun can be
+    # denied ("not investment advice")
+    ("investment verdict", r"\b(?:invest|investing|invested|divest\w*)\b", False),
+    ("investment verdict", r"\binvestments?\b", True),
     # "forecast zone" and "forecast office" are NWS names used in our own sources, not forecasts
-    ("forecast", r"(?<!not a )\b(?:forecast\w*(?!\s+(?:zones?|offices?|areas?)\b)|predict\w*|projected|outlook)\b"),
-    ("forecast", r"\bnext (?:winter|summer|year|season|hurricane season|few (?:years|winters))\b"),
-    ("forecast", r"\b(?:will|is going to|are going to) (?:likely |probably |again )?(?:be|get|see|have|hit|face|remain|stay)\b"),
+    ("forecast", r"\b(?:forecasts?|forecasting|predict|predicting|predictions?|outlooks?)\b(?!\s+(?:zones?|offices?|areas?)\b)", True),
+    # a negated participle is still a prediction ("not projected to fall", "not forecasted to")
+    ("forecast", r"\b(?:forecasted|forecaster\w*|predicted|predictable|projected)\b", False),
+    ("forecast", r"\bnext (?:winter|summer|year|season|hurricane season|few (?:years|winters))\b", False),
+    ("forecast", r"\b(?:will|is going to|are going to) (?:likely |probably |again )?(?:be|get|see|have|hit|face|remain|stay)\b", False),
+)
+# D63 amended: a negation within four words before the word denies it ("not a forecast", "isn't
+# a forecast", "is no forecast", "not intended as a forecast", "cannot predict", "not investment
+# advice"), as the server's own history note does. Only the words that name the thing can be
+# denied: a negated prediction ("won't get", "not projected to fall", "next winter") is still a
+# prediction, so those patterns ignore negation.
+# The words between may only be the ones a denial uses ("not intended as a", "isn't meant to be
+# a", "can't reliably"), so "no doubt the forecast is right" is still caught.
+_BETWEEN = (
+    "a|an|the|or|any|this|that|it|its|our|kind|sort|type|form|of|to|be|been|being|as|is|was|are|meant|"
+    "intended|offered|given|presented|real|actual|official|such|at|all|really|actually|reliably|accurately|"
+    "make|give|offer|provide|do|does|did|can|could|will|would|we|i|you|financial|weather"
+)
+_NEGATION = re.compile(
+    rf"(?:\b(?:not|no|never|nor|cannot|without)|n't)\s+(?:(?:{_BETWEEN})\s+){{0,4}}$"
 )
 
 
+def _denied(text: str, start: int) -> bool:
+    clause = re.split(r"[.;:!?]", text[:start])[-1]  # the negation must be in the same sentence
+    return bool(_NEGATION.search(clause))
+
+
 def scope_check(narrative: str) -> str:
-    """'passed', or 'failed: ...' naming the first verdict or forecast wording found."""
-    text = narrative.lower()
-    for kind, pattern in SCOPE_PATTERNS:
-        m = re.search(pattern, text)
-        if m:
+    """'passed', or 'failed: ...' naming the first verdict or forecast wording found that is not
+    denied."""
+    text = narrative.lower().replace("\u2019", "'")
+    for kind, pattern, negatable in SCOPE_PATTERNS:
+        for m in re.finditer(pattern, text):
+            if negatable and _denied(text, m.start()):
+                continue
             return f"failed: says '{m.group(0)}' ({kind}; answers give recorded history only)"
     return "passed"
 
