@@ -176,6 +176,10 @@
   td .note.office-gaps:first-child { margin-top: 0; }
   td .note + .note { margin-top: 4px; }
   .footnote { margin: 4px 0 0; }
+  /* fix round, item 10: a decision number as a small grey reference after the plain sentence */
+  .ref { display: inline-block; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px;
+    color: var(--muted); font-size: .6875rem; line-height: 1.5; font-variant-numeric: tabular-nums;
+    vertical-align: 1px; cursor: help; }
   details.evidence summary { cursor: pointer; }
   details.evidence { font-family: var(--mono); }
   details.evidence summary { font-family: var(--sans); }

@@ -70,7 +70,9 @@ def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_cli
         assert loc["station_id"] in html and loc["station_county"] in html and loc["event_county"] in html
     alpha_loc = data["rows"][0]["location"] if data["rows"][0]["hub_id"] == "alpha" else None
     alpha_loc = alpha_loc or next(r["location"] for r in data["rows"] if r["hub_id"] == "alpha")
-    assert alpha_loc["note"] and alpha_loc["note"] in html
+    # the note's decision number is a small reference on the page (fix round, item 10)
+    assert alpha_loc["note"].endswith(" (decision D16).")
+    assert alpha_loc["note"].replace(" (decision D16).", ". ") + '<span class="ref" title="Decision D16 in docs/decisions.md">D16</span>' in html
     # D18: the not-ranked hub is listed below the table with its reason and its figures
     echo, hotel = data["not_ranked"]
     section = html.split('<div class="not-ranked">', 1)[1]
@@ -886,3 +888,39 @@ def test_fix_round_office_gap_months_are_folded_with_the_summary_visible(make_as
     for m in g["months"]:
         assert m in fold
     assert "context, not proof" in fold
+
+
+REAL_CONFIG = Path(__file__).resolve().parents[2] / "config"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_decision_numbers_become_plain_words_and_small_refs():
+    """Item 10 (option B, page only): 'Our decision D3' and '(decision D16)' meant nothing to a
+    reader. Every real config source and the D16 location note read in plain words, and every
+    D number they carry is still on the page as a small reference."""
+    from northline.config import load_config
+
+    cfg = load_config(REAL_CONFIG)
+    texts = [m.source for m in cfg.measures] + [
+        "The station is in DuPage County; storm event records are for Cook County, the county containing the city center (decision D16)."
+    ]
+    out = node_eval("[" + ",".join(f"ui.plainRefs({json.dumps(t)})" for t in texts) + "]")
+    for text, html in zip(texts, out):
+        words = re.sub(r"<span class=\"ref\"[^>]*>D\d+</span>", "", html)
+        assert "decision" not in words.lower() and not re.search(r"\bD\d+\b", words), html
+        for ref in set(re.findall(r"\bD\d+\b", text)):
+            assert f'<span class="ref" title="Decision {ref} in docs/decisions.md">{ref}</span>' in html, (ref, html)
+    assert out[-1].startswith("The station is in DuPage County; storm event records are for Cook County, the county containing the city center. <span")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_sources_lead_with_the_measures_rule(api_client):
+    from northline.config import load_config
+
+    real = {m.id: m for m in load_config(REAL_CONFIG).measures}
+    data = api_client.get("/v1/rankings/winter", headers=T1).json()
+    for m in data["parameters_used"]["measures"]:
+        m["label"], m["source"] = real[m["id"]].label, real[m["id"]].source
+    html = render_ranking(data)
+    assert ("<li>Cold days (days with a low of 0 F or below): our choice, as Northline has no formal threshold; "
+            'computed from NOAA GHCN-Daily TMIN. <span class="ref" title="Decision D3 in docs/decisions.md">D3</span></li>') in html

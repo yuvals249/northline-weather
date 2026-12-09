@@ -55,6 +55,40 @@
     return String(group).replace(/_/g, " ") + " only";
   }
 
+  // Fix round, item 10 (option B, page only): server text names our decisions by number ("Our
+  // decision D3 (...)", "(decision D16)"), which means nothing to a reader. The sentence says it in
+  // words ("our choice, as ...") and each number moves to a small grey reference after it; the
+  // title points to docs/decisions.md. A number used as a noun ("reported alongside D2") stays in
+  // place as a reference. The API, the CSV export and the config keep the original text.
+  function refHtml(id) {
+    return '<span class="ref" title="Decision ' + id + ' in docs/decisions.md">' + id + "</span>";
+  }
+
+  function plainRefs(text) {
+    var refs = [];
+    function keep(ids) {
+      (ids.match(/D\d+/g) || []).forEach(function (d) { if (refs.indexOf(d) === -1) refs.push(d); });
+    }
+    var t = String(text).replace(/\b[Oo]ur decisions? (D\d+(?:(?:, | and )D\d+)*)(?: \(([^)]*)\))?/g, function (_, ids, why) {
+      keep(ids);
+      if (!why) return "our choice";
+      // a reason reads as "as ..."; a set of values (64 kt, 50 nmi, ...) stays in brackets
+      return /^\d/.test(why) ? "our choice (" + why + ")" : "our choice, as " + why.replace(/; /g, " and ");
+    }).replace(/ ?\((?:decisions? )?(D\d+(?:(?:, | and )D\d+)*)\)/g, function (_, ids) {
+      keep(ids);
+      return "";
+    });
+    var html = esc(t).replace(/\bD\d+\b/g, refHtml);
+    if (!refs.length) return html;
+    return html + (/[.!?]$/.test(t) ? " " : ". ") + refs.map(refHtml).join(" ");
+  }
+
+  // A Sources line leads with the measure's own rule in plain words, then where it comes from.
+  function sourceLine(id, label, source) {
+    var rule = label && /^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label;
+    return "<li>" + esc(measureName(id)) + (rule ? " (" + esc(rule) + ")" : "") + ": " + plainRefs(source) + "</li>";
+  }
+
   function capitalize(text) {
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
@@ -77,7 +111,7 @@
     var html =
       '<div class="where">Station ' + esc(loc.station_id) + " " + esc(loc.station_name) +
       " (" + esc(loc.station_county) + "); storm events: " + esc(loc.event_county) + "</div>";
-    if (loc.note) html += '<div class="note">' + esc(loc.note) + "</div>";
+    if (loc.note) html += '<div class="note">' + plainRefs(loc.note) + "</div>";
     return html;
   }
 
@@ -116,7 +150,7 @@
     params += "<li>Ranking: " + esc(capitalize(rankingName(p.ranking))) + "</li>";
     params += "<li>Region: " + esc(capitalize(p.region.name)) + ": " +
       esc(p.region.hubs.map(function (id) { return hubNames[id] || id; }).join(", ")) +
-      (p.region.source ? " (source: " + esc(p.region.source) + ")" : "") + "</li>";
+      (p.region.source ? " (source: " + plainRefs(p.region.source) + ")" : "") + "</li>";
     params += "<li>Window: " + windows.join("; ") + "</li>";
     params += "<li>" + weightsText(p.measures) + "</li>";
     // D54: one line; only a hazard that is not part of this ranking gets the mark, so the
@@ -127,7 +161,7 @@
         return esc(h) + (notInView.indexOf(h) >= 0 ? " (not part of this ranking)" : "");
       }).join(", ") + "</li>";
     }
-    params += "<li>Completeness rule (" + esc(p.completeness_rule.source) + "): a season counts with at least " +
+    params += "<li>Completeness rule (" + plainRefs(p.completeness_rule.source) + "): a season counts with at least " +
       Math.round(p.completeness_rule.min_day_share_per_season * 100) + "% of days; a hub needs at least " +
       Math.round(p.completeness_rule.min_season_share * 100) + "% of seasons</li>";
     params += "</ul></div>";
@@ -176,12 +210,12 @@
 
     html += '<div class="secondary"><div class="details">' + params + '<div class="sources"><h3>Sources</h3><ul>';
     p.measures.forEach(function (m) {
-      html += "<li>" + esc(measureName(m.id)) + ": " + esc(m.source) + "</li>";
+      html += sourceLine(m.id, m.label, m.source);
     });
     html += "</ul></div></div>";
     html += '<div class="provenance"><p class="asof">Data as of ' + esc(r.data_as_of) + ", snapshot " + esc(r.snapshot_id) +
       ", config " + esc(r.config_version) + "</p>";
-    html += '<p class="method">' + esc(r.method) + "</p></div></div>";
+    html += '<p class="method">' + plainRefs(r.method) + "</p></div></div>";
     html += "</section>";
     return html;
   }
@@ -234,11 +268,11 @@
     if (e.tie_break) html += '<p class="tie">' + esc(e.tie_break) + "</p>";
     html += '<div class="secondary"><div class="details"><div class="sources"><h3>Sources</h3><ul>';
     e.measures.forEach(function (m) {
-      html += "<li>" + esc(measureName(m.measure_id)) + ": " + esc(m.source) + "</li>";
+      html += sourceLine(m.measure_id, m.label, m.source);
     });
     html += '</ul></div></div><div class="provenance"><p class="asof">Data as of ' + esc(e.data_as_of) + ", snapshot " + esc(e.snapshot_id) +
       ", config " + esc(e.config_version) + "</p>";
-    html += '<p class="method">' + esc(e.method) + "</p></div></div></section>";
+    html += '<p class="method">' + plainRefs(e.method) + "</p></div></div></section>";
     return html;
   }
 
@@ -325,11 +359,11 @@
     });
     html += tableWrap("Comparison table", table + "</tbody></table>") + '<div class="secondary"><div class="details"><div class="sources"><h3>Sources</h3><ul>';
     c.measures.forEach(function (m) {
-      html += "<li>" + esc(measureName(m.measure_id)) + ": " + esc(m.source) + "</li>";
+      html += sourceLine(m.measure_id, m.label, m.source);
     });
     html += '</ul></div></div><div class="provenance"><p class="asof">Data as of ' + esc(c.data_as_of) + ", snapshot " + esc(c.snapshot_id) +
       ", config " + esc(c.config_version) + "</p>";
-    html += '<p class="method">' + esc(c.method) + "</p></div></div></section>";
+    html += '<p class="method">' + plainRefs(c.method) + "</p></div></div></section>";
     return html;
   }
 
@@ -407,8 +441,8 @@
       html += '<p class="meta">Records not included: ' + nr.count + (nr.count ? " (" + Object.keys(nr.reasons).map(function (k) {
         return esc(k.replace(/_/g, " ") + " " + nr.reasons[k]);
       }).join(", ") + ")" : "") + "</p>";
-      if (r.note) html += '<p class="note">' + esc(r.note) + "</p>";
-      if (r.coverage_note) html += '<p class="note coverage-note">' + esc(r.coverage_note) + "</p>";
+      if (r.note) html += '<p class="note">' + plainRefs(r.note) + "</p>";
+      if (r.coverage_note) html += '<p class="note coverage-note">' + plainRefs(r.coverage_note) + "</p>";
       html += locationHtml(r.location) + "</div>";
     });
     html += '<p class="asof">Source: NOAA Storm Events; data as of ' + esc(d.data_as_of) + ", snapshot " +
@@ -778,7 +812,7 @@
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);
