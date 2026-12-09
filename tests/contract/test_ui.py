@@ -823,3 +823,14 @@ def test_d57_the_pending_line_says_when_it_is_taking_longer():
     assert out["slow"] == 15000 and out["slowText"] == "Taking longer than usual..."
     html = APP_JS.with_name("index.html").read_text()
     assert "Northline.SLOW_AFTER_MS" in html and "Northline.MESSAGES.slow" in html and "clearTimeout(slow)" in html
+
+
+def test_d32_amended_changed_line_only_for_the_same_question_type():
+    """Demo review: the Denver lookup after a ranking listed eight 'changed' parameters (question
+    type, ranking, region, ...). Across question types the line says nothing useful; within one
+    type (a ranking follow-up) it stays."""
+    base = {"conversation_id": "c", "narrative": "x", "narrative_source": "template", "results": [], "notices": []}
+    across = render({**base, "changed": ["exclude_hazards", "group", "hub_id", "measures", "region", "tool", "window", "year"]})
+    assert "Changed from the previous answer" not in across
+    same = render({**base, "changed": ["exclude_hazards"]})
+    assert '<p class="meta changed">Changed from the previous answer: excluded hazards</p>' in same

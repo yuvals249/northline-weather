@@ -476,7 +476,9 @@
     (a.notices || []).forEach(function (n) {
       if (a.narrative.indexOf(n) === -1) html += '<p class="note notice">' + esc(n) + "</p>";
     });
-    if (a.changed && a.changed.length) {
+    // D32 as amended (fix round): the line compares two answers of the same kind; after a
+    // different question type (a lookup after a ranking) every parameter differs, so it is noise
+    if (a.changed && a.changed.length && a.changed.indexOf("tool") === -1) {
       html += '<p class="meta changed">Changed from the previous answer: ' + esc(a.changed.map(function (k) {
         return PARAM_NAMES[k] || k;
       }).join(", ")) + "</p>";
