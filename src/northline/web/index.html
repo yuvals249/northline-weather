@@ -55,7 +55,7 @@
   input:focus-visible { outline-offset: 0; border-color: var(--accent); }
 
   /* question box */
-  main { padding-top: 24px; padding-bottom: 48px; }
+  main.wrap { padding-top: 24px; padding-bottom: 48px; }
   .ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .ask input { flex: 1 1 280px; height: 40px; font-size: 15px; }
   .ask button { height: 40px; }
@@ -107,13 +107,14 @@
   td .where { font-size: 12px; max-width: 34ch; }
   /* numbers right-aligned in mono so the columns line up (score and measures; not the notes) */
   .rank-table td:first-child { font-family: var(--mono); font-weight: 600; white-space: nowrap; width: 1%; }
-  .rank-table td:nth-child(n+3):not(:last-child), .rank-table th:nth-child(n+3):not(:last-child),
-  .explain-table td:not(:first-child), .explain-table th:not(:first-child),
-  .changes-table td:nth-child(3), .changes-table td:nth-child(4), .changes-table th:nth-child(3), .changes-table th:nth-child(4),
-  .damage-table td:nth-child(5), .damage-table td:nth-child(6), .damage-table th:nth-child(5), .damage-table th:nth-child(6) {
+  .rank-table td:nth-child(n+3):not(:last-child), .explain-table td:not(:first-child),
+  .changes-table td:nth-child(3), .changes-table td:nth-child(4), .damage-table td:nth-child(5), .damage-table td:nth-child(6) {
     text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap;
   }
+  .rank-table th:nth-child(n+3):not(:last-child), .explain-table th:not(:first-child),
+  .changes-table th:nth-child(3), .changes-table th:nth-child(4), .damage-table th:nth-child(5), .damage-table th:nth-child(6) { text-align: right; }
   .figures-table td:nth-child(2), .damage-table td:first-child { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rank-table td:nth-child(2) { min-width: 15rem; }  /* on a narrow screen the table scrolls instead of squeezing the hub */
   .rank-table td:last-child { min-width: 16rem; color: var(--fg-2); }
   tr.moved td { background: var(--accent-tint); }
   tr.moved td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
