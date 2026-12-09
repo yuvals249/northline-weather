@@ -229,6 +229,9 @@
   .damage-block { margin-top: 16px; }
 
   .csv { height: 32px; font-size: 13px; }
+  /* copy: a small quiet button next to the note on what the text is */
+  .answer > .copy { height: 28px; margin: 12px 0 0 8px; padding: 0 10px; font-size: 12px; color: var(--muted); vertical-align: top; }
+  .answer > .copy:hover { color: var(--fg-2); }
 
   /* question chips: examples on the empty page, follow-ups under a ranking (D55) */
   /* the welcome fills the free space above the box, its content centred (item 1) */
@@ -434,6 +437,7 @@
         conversationId = r.body.conversation_id;
         entry.insertAdjacentHTML("beforeend", Northline.renderAnswer(r.body));
         entry.querySelectorAll(".table-box").forEach(markTable);
+        entry.querySelector("button.copy").copyText = Northline.copyText(r.body);
       } else if (Northline.messagePlace(r.kind) === "bar") {
         entry.remove();  // unanswered: the question goes back in the box, the message to the bar
         showEmpty();
@@ -451,6 +455,33 @@
     if (!chip) return;
     question.value = chip.getAttribute("data-fill");
     question.focus();
+  });
+
+  // Copy answer: the text and its data-as-of line. The clipboard API needs a secure context
+  // (https or localhost), so a plain-http deployment copies through a hidden text area.
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = document.execCommand("copy");
+      area.remove();
+      if (ok) resolve(); else reject(new Error("copy failed"));
+    });
+  }
+  log.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("button.copy");
+    if (!btn) return;
+    copy(btn.copyText).then(function () { btn.textContent = "Copied"; }, function () {
+      btn.textContent = "Could not copy";
+    }).then(function () {
+      setTimeout(function () { btn.textContent = "Copy answer"; }, 2000);
+    });
   });
 
   // CSV download with the sign-in header (a plain link cannot send it).

@@ -990,3 +990,21 @@ def test_fix_round_favicon_is_the_header_mark(api_client):
     assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/svg+xml")
     for shape in ('<rect width="28" height="28" rx="6" fill="#2563eb"/>', '<path d="M14 5.5 20 17l-6-3.2L8 17z" fill="#fff"/>'):
         assert shape in icon.text and shape in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_copy_answer_copies_the_text_and_its_data_as_of_line(make_ask_client, api_client):
+    """Each answer has a Copy answer button; it copies the answer text with its data-as-of line,
+    so a pasted answer still says how current it is. A plain-http page copies without the
+    clipboard API (it needs a secure context)."""
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]),
+                                    ScriptedTurn(text="Alpha ranks first.")])
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    text = f"Alpha ranks first.\n\nData as of {answer['data_as_of']}, snapshot {answer['snapshot_id']}"
+    assert node_eval(f"ui.copyText({json.dumps(answer)})") == text
+    html = render(answer)
+    assert html.count('<button type="button" class="copy">Copy answer</button>') == 1 and html.count("Alpha ranks first.") == 1
+    page = api_client.get("/").text
+    assert 'entry.querySelector("button.copy").copyText = Northline.copyText(r.body);' in page
+    assert 'ev.target.closest("button.copy")' in page and "copy(btn.copyText)" in page
+    assert "navigator.clipboard && window.isSecureContext" in page and 'document.execCommand("copy")' in page

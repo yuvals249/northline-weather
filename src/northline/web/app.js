@@ -517,6 +517,12 @@
     }).join("") + "</dl>";
   }
 
+  // Fix round: what "Copy answer" copies: the answer text as shown, then its data-as-of line, so a
+  // pasted answer still says how current it is.
+  function copyText(a) {
+    return a.narrative + "\n\nData as of " + a.data_as_of + ", snapshot " + a.snapshot_id;
+  }
+
   function renderAnswer(a) {
     var html = '<article class="answer">';
     var main = (a.results || []).filter(function (x) { return x.kind === "ranking"; })[0];
@@ -548,6 +554,8 @@
         ? n + " number" + (n === 1 ? "" : "s") + " in this text, each found in the results"
         : "Written by the model; no numbers to check") + "</p>";
     }
+    // the page attaches copyText(a) to the button, so the text is not repeated in the markup
+    html += '<button type="button" class="copy">Copy answer</button>';
     // D54: the server puts the newer-snapshot sentence in the narrative too, so a notice the
     // narrative already says is not printed again
     (a.notices || []).forEach(function (n) {
@@ -831,7 +839,7 @@
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, copyText: copyText, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);
