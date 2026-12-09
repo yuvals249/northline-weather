@@ -25,7 +25,7 @@ from northline.engine.explain import Explanation, HubNotInView, explain
 from northline.engine.measures import FigureLookup, UnknownHub, UnknownMeasure, available_measures, lookup
 from northline.engine.meta import build_meta
 from northline.engine.ranking import RankingResult, UnknownHazard, group_weights, groups, rank
-from northline.engine.seasons import WINDOWS, WindowError, periods_for
+from northline.engine.seasons import WINDOWS, WindowError, history_winters, history_years, periods_for
 from northline.snapshot import Snapshot
 
 DECLINE_REASONS = ("off_topic", "investment", "forecast", "manipulation", "not_a_hub")
@@ -370,11 +370,14 @@ def _ranking_properties(cfg: Config) -> dict[str, Any]:
         "window": {
             "type": "string",
             "enum": list(WINDOWS),
-            "description": "history (default: the last 30 complete winters), last_winter, calendar_year or snow_season",
+            "description": "history (default: the last 30 complete winters), last_winter, calendar_year or "
+            "snow_season (July to June; a named winter is the snow season it falls in)",
         },
         "year": {
             "type": "integer",
-            "description": "only for calendar_year (the year) or snow_season (its start year)",
+            "description": "only for calendar_year (the year) or snow_season (its start year). Pass the time "
+            "the question names even when it is not in the data (this year, this winter, next winter, "
+            "2027): the server answers a period that is not complete from the history window and says so",
         },
     }
 
@@ -413,11 +416,27 @@ def _with_notes(view: dict[str, Any], notes: list[str]) -> dict[str, Any]:
     return view
 
 
-def _check_window(inp: RankHubsInput | FiguresInput | CompareInput | DamageInput) -> None:
+def _check_window(cfg: Config, inp: RankHubsInput | FiguresInput | CompareInput | DamageInput) -> list[str]:
+    """D63: one rule against the data's coverage, never the question's wording. A calendar year or
+    snow season that ends after the last complete one in the data (this year, this winter, right
+    now, next winter, 2027) is answered from the history window, with one note saying so; the
+    query records the window used. A year before the data stays an error with the valid range."""
     if inp.window not in WINDOWS:
         raise ToolInputError(f"unknown window {inp.window!r}", list(WINDOWS))
     if inp.year is not None and inp.window not in ("calendar_year", "snow_season"):
         raise ToolInputError("year applies only to the calendar_year and snow_season windows", list(WINDOWS))
+    w = cfg.settings.windows
+    last = w.last_calendar_year if inp.window == "calendar_year" else w.last_winter_start_year
+    if inp.year is None or inp.year <= last:
+        return []
+    asked = f"{inp.year}" if inp.window == "calendar_year" else f"the {inp.year}-{(inp.year + 1) % 100:02d} winter"
+    winters, years = history_winters(cfg), history_years(cfg)
+    inp.window, inp.year = "history", None
+    return [
+        f"{asked[0].upper()}{asked[1:]} is not complete in the stored data, so this answer uses the history "
+        f"window: the last {len(winters)} complete winters ({winters[0].label} to {winters[-1].label}) and "
+        f"calendar years ({years[0].label} to {years[-1].label}). This is history, not a forecast."
+    ]
 
 
 def _resolve_hazards(cfg: Config, names: list[str], notes: list[str]) -> list[str]:
@@ -446,7 +465,7 @@ def _check_rank(cfg: Config, inp: RankHubsInput) -> list[str]:
     if inp.region is not None and inp.region not in regions:
         raise ToolInputError(f"unknown region {inp.region!r}", regions)
     inp.exclude_hazards = _resolve_hazards(cfg, inp.exclude_hazards, notes)
-    _check_window(inp)
+    notes.extend(_check_window(cfg, inp))
     try:
         periods_for(cfg, cfg.measure(next(iter(group_weights(cfg, inp.group)))), inp.window, inp.year)
     except WindowError as exc:
@@ -862,7 +881,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
         if name == "get_hub_figures":
             inp = _parse(FiguresInput, arguments, cfg)
             assert isinstance(inp, FiguresInput)
-            _check_window(inp)
+            notes = _check_window(cfg, inp)
             if not inp.measures:
                 raise ToolInputError("name at least one measure", available_measures(cfg))
             try:
@@ -876,18 +895,18 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             return ToolResult(
                 name,
                 True,
-                lookup_view(lk),
+                _with_notes(lookup_view(lk), notes),
                 kind="figures",
                 result=lk.model_dump(mode="json"),
                 query=inp.model_dump(),
                 summary=f"{lk.hub_id} {lk.window}: "
                 + ", ".join(f"{f.measure_id} {f.value if f.value is not None else f.status}" for f in lk.figures),
+                notes=notes,
             )
         if name == "compare_hubs":
             inp = _parse(CompareInput, arguments, cfg)
             assert isinstance(inp, CompareInput)
-            _check_window(inp)
-            notes: list[str] = []
+            notes = _check_window(cfg, inp)
             inp.hazards = _resolve_hazards(cfg, inp.hazards, notes)
             try:
                 comp = compare(cfg, snapshot, inp.hub_ids, inp.hazards, inp.window, inp.year)
@@ -929,7 +948,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
         if name == "get_reported_damage":
             inp = _parse(DamageInput, arguments, cfg)
             assert isinstance(inp, DamageInput)
-            _check_window(inp)
+            notes = _check_window(cfg, inp)
             try:
                 dmg = damage(cfg, snapshot, inp.hub_ids, inp.measures, inp.window, inp.year)
             except UnknownHub as exc:
@@ -941,11 +960,12 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             return ToolResult(
                 name,
                 True,
-                damage_view(dmg),
+                _with_notes(damage_view(dmg), notes),
                 kind="damage",
                 result=dmg.model_dump(mode="json"),
                 query=inp.model_dump(),
                 summary=f"damage for {', '.join(dmg.query.hubs)}: {', '.join(dmg.query.measures)}",
+                notes=notes,
             )
         if name == "explain_ranking":
             inp = _parse(ExplainInput, arguments, cfg)

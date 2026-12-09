@@ -256,29 +256,30 @@ def _rank_changes(cfg: Config, snapshot: Snapshot, previous: dict | None, curren
 def _evidence_calls(cfg: Config, reason: str, hubs: list[str], hazards: list[str]) -> list[tuple[str, dict[str, Any]]]:
     """The tool calls the server makes for an investment or forecast refusal (D36).
 
-    Investment: each named hub explained against the all-hazards ranking (position and the
-    measures behind it); no hub named: the all-hazards ranking. Forecast: each named hub's
-    history figures for the hazards asked about (every measure if none); no hub named: the
-    history ranking for the one hazard asked about, the winter ranking when the hazards are
-    winter ones or none are named, else the all-hazards ranking. Never damage (D15).
+    D64: the evidence is the history answer the question would get, as one main result, never a
+    list of lookups. No hub named, or every hub: the history ranking (for the one hazard asked
+    about, the winter ranking when the hazards are winter ones or none are named for a forecast,
+    else all hazards). Investment: each named hub explained against the all-hazards ranking.
+    Forecast: one hub's history figures for the hazards asked about (every measure if none), or
+    a comparison of the named hubs. Never damage (D15).
     """
-    if reason == "investment":
-        if hubs:
+    if reason not in ("investment", "forecast"):
+        return []
+    if hubs and set(hubs) != {h.id for h in cfg.hubs}:
+        if reason == "investment":
             return [("explain_ranking", {"hub_id": h, "group": "all"}) for h in hubs]
-        return [("rank_hubs", {"group": "all"})]
-    if reason == "forecast":
-        if hubs:
+        if len(hubs) == 1:
             measures = [m.id for m in cfg.measures if not hazards or m.hazard in hazards]
-            return [("get_hub_figures", {"hub_id": h, "measures": measures}) for h in hubs]
-        winter = {m.hazard for m in cfg.measures if m.group == "winter"}
-        if len(hazards) == 1:
-            group = hazards[0]
-        elif set(hazards) <= winter:
-            group = "winter"
-        else:
-            group = "all"
-        return [("rank_hubs", {"group": group})]
-    return []
+            return [("get_hub_figures", {"hub_id": hubs[0], "measures": measures})]
+        return [("compare_hubs", {"hub_ids": hubs, "hazards": hazards})]
+    winter = {m.hazard for m in cfg.measures if m.group == "winter"}
+    if len(hazards) == 1:
+        group = hazards[0]
+    elif reason == "forecast" and set(hazards) <= winter:
+        group = "winter"
+    else:
+        group = "all"
+    return [("rank_hubs", {"group": group})]
 
 
 _BASIS = {"results": "results", "info": "lookup_message", "nothing": "nothing"}

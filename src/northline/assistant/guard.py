@@ -328,9 +328,11 @@ def followup_check(narrative: str, query: dict[str, Any] | None, hazards: list[s
 # (the template renders the same results), a miss would put a verdict or a forecast in front of
 # an analyst. Checked on every model narrative; refused answers never use the model's text (D36).
 SCOPE_PATTERNS = (
-    ("investment verdict", r"\b(?:invest|investing|invested|investment|investments|divest\w*)\b"),
+    # D63: "not a forecast" and "not an investment verdict" deny the thing, as the server's own
+    # history note does ("This is history, not a forecast."), so a denial is not the wording
+    ("investment verdict", r"(?<!not an )\b(?:invest|investing|invested|investment|investments|divest\w*)\b"),
     # "forecast zone" and "forecast office" are NWS names used in our own sources, not forecasts
-    ("forecast", r"\b(?:forecast\w*(?!\s+(?:zones?|offices?|areas?)\b)|predict\w*|projected|outlook)\b"),
+    ("forecast", r"(?<!not a )\b(?:forecast\w*(?!\s+(?:zones?|offices?|areas?)\b)|predict\w*|projected|outlook)\b"),
     ("forecast", r"\bnext (?:winter|summer|year|season|hurricane season|few (?:years|winters))\b"),
     ("forecast", r"\b(?:will|is going to|are going to) (?:likely |probably |again )?(?:be|get|see|have|hit|face|remain|stay)\b"),
 )

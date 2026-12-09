@@ -47,10 +47,11 @@ def test_d59_midwest_only_is_not_offered_when_every_hub_in_view_is_midwest(confi
     assert "All hubs?" not in followups.from_results(config, [{"kind": "ranking", "data": data}])
 
 
-def test_d59_answers_without_a_ranking_offer_none(make_ask_client):
+def test_d64_a_refusal_with_evidence_offers_follow_ups(make_ask_client):
+    # D59 offered none for an answer without a ranking; D64: every answer with results has them
     client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("decline", {"reason": "investment", "offer_evidence": ["golf"]})])])
     a = client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json()
-    assert a["refused"] and a["follow_ups"] == []
+    assert a["refused"] and a["follow_ups"] == [followups.OVERALL]
 
 
 def test_d59_a_vague_question_reuses_the_previous_follow_ups_or_the_examples(make_ask_client):
