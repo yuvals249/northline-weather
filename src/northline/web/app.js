@@ -267,14 +267,18 @@
     }).join("");
   }
 
-  // D31: months with no Storm Events records at all from the hub's NWS office.
+  // D31: months with no Storm Events records at all from the hub's NWS office. Fix round, item 7:
+  // the summary stays visible (FR-012); the month list with usual counts (D35) is one click away.
   function gapsHtml(g) {
     if (!g || !g.months || !g.months.length) return "";
-    return '<div class="note office-gaps" data-wfo="' + esc(g.wfo) + '">NWS office ' + esc(g.wfo) + " has no records at all in " +
-      g.months.length + " of " + g.months_in_window + " months (" + esc(g.months.map(function (m) {
+    var n = g.months.length;
+    return '<div class="note office-gaps" data-wfo="' + esc(g.wfo) + '">NWS office ' + esc(g.wfo) + " has no records in " +
+      n + " of " + g.months_in_window + " months; missing or quiet, so a 0 there is not confirmed." +
+      '<details class="gap-months"><summary>Show the ' + (n === 1 ? "month" : n + " months") + "</summary>" +
+      esc(g.months.map(function (m) {
         var u = g.usual_records && g.usual_records[m];
-        return u === undefined ? m : m + ", usually " + u;
-      }).join("; ")) + "); missing or quiet, so a 0 there is not confirmed. The usual count for that calendar month is context, not proof.</div>";
+        return u === undefined ? m : m + " (usually " + u + ")";
+      }).join(", ")) + ". The usual count for that calendar month is context, not proof.</details></div>";
   }
 
   // What a count was made from: the hurricane hits by name, or the Storm Events record IDs (FR-037).

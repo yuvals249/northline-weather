@@ -864,3 +864,25 @@ def test_fix_round_explanation_heading_names_the_ranking(make_ask_client):
     answer = client.post("/v1/ask", json={"question": "Why is Alpha first?"}, headers=T1).json()
     html = render(answer)
     assert "<h3>Explaining the all-hazards ranking for all hubs</h3>" in html, re.findall(r"<h3>Explaining[^<]*", html)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_office_gap_months_are_folded_with_the_summary_visible(make_ask_client):
+    """Item 7: Miami vs Houston listed every month without records in one paragraph. The summary
+    (office, N of M months, 0 not confirmed) stays visible (FR-012); the months with their usual
+    counts (D35) are in a <details> fold, all of them still in the page."""
+    turns = [ScriptedTurn(tool_calls=[("compare_hubs", {"hub_ids": ["alpha", "bravo"], "hazards": ["ice"]})]),
+             ScriptedTurn(text="Here they are side by side.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Alpha vs Bravo for ice"}, headers=T1).json()
+    gaps = [f["coverage"]["office_gaps"] for m in answer["results"][0]["data"]["measures"] for f in m["figures"]
+            if f["coverage"] and f["coverage"].get("office_gaps")]
+    assert gaps, "the fixture has an FXA gap month"
+    html = render(answer)
+    g = gaps[0]
+    visible = html.split('<details class="gap-months">', 1)[0]
+    assert f"NWS office FXA has no records in {len(g['months'])} of {g['months_in_window']} months; missing or quiet, so a 0 there is not confirmed." in visible
+    fold = html.split('<details class="gap-months"><summary>Show the month</summary>', 1)[1].split("</details>", 1)[0]
+    for m in g["months"]:
+        assert m in fold
+    assert "context, not proof" in fold
