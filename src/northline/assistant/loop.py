@@ -56,18 +56,22 @@ RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage", "ch
 #                          fixed rules wrote the text instead
 #   built_from_results     fixed rules wrote the text from the results, because the model gave no
 #                          text after its lookups (a provider error, a spent budget, empty text)
+#   lookup_message         the text is a lookup's own message and there are no results (no
+#                          earlier snapshot to compare with), in place of the model's text
 #   vague_question         the fixed reply to a question with nothing to look up; no model (D58)
 #   no_tool                the model looked nothing up, even after the re-ask
 #   tool_rejected          every lookup the model asked for was rejected (D38)
-#   assistant_unavailable  no model answer and no results (no key, a provider error first)
+#   assistant_unavailable  no model answer and nothing to build one from (no key, a provider
+#                          error first, or replaced model text with no results)
+# The three fixed-text reasons come from template.fallback()'s basis, never from the text (D59).
 #   refused                a fixed refusal, with any evidence or in-scope results (D36, D41, D44)
 NARRATIVE_REASONS = (
-    "model", "guard_replaced", "built_from_results", "vague_question", "no_tool", "tool_rejected",
-    "assistant_unavailable", "refused",
+    "model", "guard_replaced", "built_from_results", "lookup_message", "vague_question", "no_tool",
+    "tool_rejected", "assistant_unavailable", "refused",
 )
 NarrativeReason = Literal[
-    "model", "guard_replaced", "built_from_results", "vague_question", "no_tool", "tool_rejected",
-    "assistant_unavailable", "refused",
+    "model", "guard_replaced", "built_from_results", "lookup_message", "vague_question", "no_tool",
+    "tool_rejected", "assistant_unavailable", "refused",
 ]
 
 # D57, from the recorded live latencies (evals/results, 751 clean answers): p95 13.7 s, p99 21 s;
@@ -260,6 +264,18 @@ def _evidence_calls(cfg: Config, reason: str, hubs: list[str], hazards: list[str
     return []
 
 
+def _fixed_text(results: list[dict[str, Any]], model_views: list[dict[str, Any]], replaced: bool) -> tuple[str, str]:
+    """D59: the fixed narrative when the model's text is not used, and its reason, set from what
+    the template built (its basis), not from the text."""
+    infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
+    built = template.fallback(results, infos)
+    if built.basis == "results":
+        return built.text, "guard_replaced" if replaced else "built_from_results"
+    if built.basis == "info":
+        return built.text, "lookup_message"
+    return built.text, "assistant_unavailable"
+
+
 def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, current_snapshot_id: str | None) -> Outcome:
     """D58: the fixed clarifying reply, without a model request. The conversation's history and
     main query stay as they were (D34), so the next follow-up starts from the previous answer."""
@@ -405,10 +421,8 @@ def ask(
         narrative = template.tool_error_text(errors, [h.name for h in cfg.hubs], [h.id for h in cfg.hubs])
         source, reason = "template", "tool_rejected"
     elif provider_error or not text:
-        infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
-        narrative = template.answer_text(results) if results or not infos else infos[0]
+        narrative, reason = _fixed_text(results, model_views, replaced=False)
         source = "template"
-        reason = "assistant_unavailable" if narrative == template.NO_RESULT_ANSWER else "built_from_results"
     else:
         candidate = guard_mod.normalise_dashes(text)
         allowed = guard_mod.allowed_numbers(model_views, [c["query"] for c in calls])  # not the question (D25)
@@ -428,9 +442,8 @@ def ask(
             narrative, source, reason = candidate, "model", "model"
         else:
             guard.replaced = True
-            infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
-            narrative = template.answer_text(results) if results or not infos else infos[0]
-            source, reason = "template", "guard_replaced"
+            narrative, reason = _fixed_text(results, model_views, replaced=True)
+            source = "template"
 
     snap = conv.snapshot
     newer = current_snapshot_id if current_snapshot_id and current_snapshot_id != snap.snapshot_id else None

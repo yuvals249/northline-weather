@@ -73,6 +73,7 @@ class Coverage(BaseModel):
     missing_days: int | None = None  # station measures: days with no valid value, never read as 0
     years_loaded: int | None = None
     years_expected: int | None = None
+    years_from: Literal["storm_events", "hurdat2"] | None = None  # event measures: which dataset's years (D59)
     office_gaps: OfficeGaps | None = None  # Storm Events figures (D31)
     note: str | None = None
 
@@ -441,6 +442,7 @@ def event_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, pe
             seasons_total=len(periods),
             years_loaded=years_loaded,
             years_expected=len(years_expected),
+            years_from="storm_events",
             office_gaps=gaps,
             note=" ".join(n for n in (EVENT_COVERAGE_NOTE, office_gap_note(gaps)) if n),
         ),
@@ -486,6 +488,7 @@ def hurricane_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure
             seasons_total=len(periods),
             years_loaded=years_loaded,
             years_expected=len(years_expected),
+            years_from="hurdat2",
             note=HURRICANE_COVERAGE_NOTE,
         ),
         source=Source(

@@ -4,7 +4,8 @@ usable (provider error, decline, no text, or a failed number guard), and the ref
 from __future__ import annotations
 
 import re
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
 REFUSALS = {
     "off_topic": "I can only answer questions about weather risk at Northline's hubs, from the stored "
@@ -374,5 +375,26 @@ _RENDER = {"changes": changes_text, "damage": damage_text, "ranking": ranking_te
 
 def answer_text(results: list[dict[str, Any]]) -> str:
     """The fixed narrative for an answer's results, or the no-result message."""
+    return fallback(results, []).text
+
+
+@dataclass(frozen=True)
+class Fallback:
+    """D59 amended: a fixed narrative and what it was built from, so the caller sets the answer's
+    reason from this state, never by comparing the text to a constant.
+    basis: "results" (rendered from the results), "info" (a lookup's own message, such as no
+    earlier snapshot to compare with) or "nothing" (NO_RESULT_ANSWER)."""
+
+    text: str
+    basis: Literal["results", "info", "nothing"]
+
+
+def fallback(results: list[dict[str, Any]], infos: list[str]) -> Fallback:
+    """The fixed narrative when the model's text is not used: the results if any can be rendered,
+    else the first lookup message, else the no-result message."""
     texts = [_RENDER[r["kind"]](r["data"]) for r in results if r["kind"] in _RENDER]
-    return "\n\n".join(texts) if texts else NO_RESULT_ANSWER
+    if texts:
+        return Fallback("\n\n".join(texts), "results")
+    if infos:
+        return Fallback(infos[0], "info")
+    return Fallback(NO_RESULT_ANSWER, "nothing")

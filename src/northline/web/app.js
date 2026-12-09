@@ -304,7 +304,7 @@
     if (!c) return "";
     var text = c.valid_days !== null && c.valid_days !== undefined
       ? c.valid_days + " of " + c.expected_days + " days with data, " + c.missing_days + " missing"
-      : (f.source.dataset.indexOf("HURDAT2") >= 0 ? "HURDAT2 covers " : "Storm Events loaded for ") +
+      : (c.years_from === "hurdat2" ? "HURDAT2 covers " : "Storm Events loaded for ") +  // the engine says which, D59
         c.years_loaded + " of " + c.years_expected + " years";
     if (f.period.seasons > 1) text += "; " + c.seasons_used + "/" + c.seasons_total + " seasons";
     var b = f.source.backup_station;
@@ -551,6 +551,7 @@
     model: "",  // built from the guard fields in sourceBadge
     guard_replaced: "This text was built from the results by fixed rules",
     built_from_results: "This text was built by fixed rules from what the lookups returned; the model gave no text of its own.",
+    lookup_message: "A fixed reply: this is the lookup's own message, and there are no results to show.",
     vague_question: "A fixed reply: this question had nothing to look up, so the model was not asked.",
     no_tool: "A fixed reply: the model did not look anything up, so there are no results to show.",
     tool_rejected: "A fixed reply: every lookup the model asked for was rejected, so there are no results to show.",

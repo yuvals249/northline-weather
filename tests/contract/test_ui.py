@@ -164,6 +164,10 @@ def test_rendered_comparison_shows_figures_storms_records_and_not_applicable(mak
     hurr = re.search(r'<tr data-measure="hurricanes"[^>]*>(.*?)</tr>', html).group(1)
     golf = re.search(r'<td data-hub="golf"[^>]*>(.*?)</td>', hurr).group(1)
     assert "0.60" in golf and "HURDAT2 covers 5 of 5 years" in golf
+    # the wording follows the engine's years_from (D59 amended), not the dataset's name
+    assert '"years_from": "hurdat2"' in json.dumps(answer) and '"years_from": "storm_events"' in json.dumps(answer)
+    renamed = json.loads(json.dumps(answer).replace("NHC HURDAT2 Atlantic best track", "NHC best track"))
+    assert "HURDAT2 covers 5 of 5 years" in render(renamed)
     assert "Hits: ALPHA (2022-09-28, AL012022), BRAVO (2024-10-09, AL022024), CHARLIE (2024-10-11, AL032024)" in golf
     alpha = re.search(r'<td data-hub="alpha"[^>]*>(.*?)</td>', hurr).group(1)
     assert '<span class="status">not applicable</span>' in alpha and "0.00" not in alpha
