@@ -59,7 +59,7 @@ NAMES = frozenset(v.name for v in VARIABLES)
 
 _PLACEHOLDER = re.compile(r"^<[^<>]*>$")
 _SNAPSHOT_ID = re.compile(r"^\d{8}T\d{6}Z$")
-_VISIBLE_ASCII = re.compile(r"^[\x21-\x7e]+$")  # the same rule as the demo page's sign-in bar (D52)
+_VISIBLE_ASCII = re.compile(r"^[\x21-\x7e]+$")  # the same rule as the analyst page's sign-in bar (D52)
 
 
 class EnvError(ValueError):

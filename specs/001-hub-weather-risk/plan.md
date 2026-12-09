@@ -19,7 +19,7 @@ renders the results instead (no fallback model). A number check rejects any figu
 in the narrative that no tool returned. A FastAPI service exposes everything (with and without
 the LLM) so the planning portal can use it later. Reported damage from NOAA event records is
 shown in a separate labelled block, only when the question asks about cost, losses or
-damage, and never enters a score. A single static HTML page is the demo UI. An
+damage, and never enters a score. A single static HTML page is the analyst page. An
 offline pytest suite (engine, determinism, provenance, guardrails, the three pilot regression
 tests) plus an optional live LLM eval show it still works after a change.
 
@@ -90,7 +90,7 @@ specs/001-hub-weather-risk/
 ├── data-model.md        # Phase 1: entities, snapshot schema, config schema
 ├── quickstart.md        # Phase 1: run and validation guide
 ├── contracts/
-│   ├── api.md           # HTTP API contract (portal and demo UI)
+│   ├── api.md           # HTTP API contract (portal and analyst page)
 │   └── tools.md         # LLM tool contract (read-only)
 └── tasks.md             # Phase 2 (/speckit-tasks, not created here)
 ```
@@ -135,7 +135,7 @@ src/northline/
 │   └── models.py            # request/response models
 ├── audit.py                 # JSON Lines audit log
 ├── cli.py                   # northline refresh | serve | rank | eval
-└── web/index.html           # thin demo UI (static, calls the API)
+└── web/index.html           # analyst page (static, calls the API)
 tests/
 ├── fixtures/                # tiny synthetic snapshot + config
 ├── unit/                    # seasons, measures, coverage, ranking, scaling, tie-break

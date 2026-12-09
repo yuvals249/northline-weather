@@ -1,4 +1,4 @@
-// Rendering for the demo UI. Pure functions from API results to HTML strings, so they can be
+// Rendering for the analyst page. Pure functions from API results to HTML strings, so they can be
 // tested without a browser (tests/contract/test_ui.py runs them in Node). Every figure shown
 // here comes from the structured `results`; the narrative is shown as text only.
 // Decisions D16, D18, D19: each hub shows its station and counties; not-ranked hubs are listed

@@ -1,5 +1,5 @@
 """FastAPI service: structured endpoints over the engine, `POST /v1/ask`, the CSV export and the
-demo UI (contracts/api.md, Principle VIII).
+analyst page (contracts/api.md, Principle VIII).
 
 Config and the current snapshot are loaded read-only at startup. Structured responses carry
 snapshot_id, data_as_of and config_version and contain no timestamps, so the same request

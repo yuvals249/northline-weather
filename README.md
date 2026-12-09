@@ -168,7 +168,7 @@ The report lists the changed figures and positions from `20261130T000000Z` to
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 918 tests and runs in about 30 seconds on a first run (about 17 s once
+The offline suite has 919 tests and runs in about 30 seconds on a first run (about 17 s once
 Python's caches are warm). The analyst page's tests run its JavaScript in Node.js, so Node must be
 on the `PATH` (we used v26); without it those 56 tests are skipped, not run. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite

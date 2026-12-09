@@ -41,7 +41,7 @@ for each main technology choice is written to be copied into the design document
   portal team a documented contract for free, with very little code.
 - **Alternatives**: Flask (no built-in schema or docs); Django (far more than needed).
 
-## R5. Demo UI
+## R5. Analyst page
 
 - **Decision**: one static `index.html` with plain JavaScript, served by the same FastAPI app,
   calling only the public API. It shows the narrative, the ranking table rendered from the

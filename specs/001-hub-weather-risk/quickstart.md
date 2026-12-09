@@ -23,7 +23,7 @@ uv sync                 # not needed for Docker
 ## Run
 
 ```bash
-uv run --env-file .env northline serve   # API + demo UI on http://127.0.0.1:8000
+uv run --env-file .env northline serve   # API + analyst page on http://127.0.0.1:8000
 docker compose up --build                # or: the same in a container (D50, D51)
 uv run northline rank winter --region midwest   # committee list without the LLM
 ```

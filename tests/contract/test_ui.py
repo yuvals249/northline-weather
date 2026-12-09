@@ -1,4 +1,4 @@
-"""Demo UI (T031): the page is served, and its renderer shows what the results say.
+"""Analyst page (T031): the page is served, and its renderer shows what the results say.
 
 `src/northline/web/app.js` holds pure functions from API results to HTML; this test runs them
 in Node on a real `/v1/ask` answer and checks decisions D16, D18 and D19 in the output.

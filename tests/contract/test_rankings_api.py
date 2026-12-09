@@ -76,7 +76,7 @@ def test_sign_in_required(api_client):
 @pytest.mark.parametrize("token", [b"caf\xe9", b"token-one\xa0", "caf\u00e9".encode()])
 def test_a_non_ascii_token_gets_the_json_401_never_a_500(api_client, token):
     """T063: hmac.compare_digest raised on non-ASCII text, so such a header got a plain-text 500,
-    which the demo page read as "server could not be reached"."""
+    which the analyst page read as "server could not be reached"."""
     for path in ("/v1/meta", "/v1/rankings/winter.csv"):
         resp = api_client.get(path, headers={"Authorization": b"Bearer " + token})
         assert resp.status_code == 401

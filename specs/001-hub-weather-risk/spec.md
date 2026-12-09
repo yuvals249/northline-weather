@@ -469,7 +469,7 @@ reports pass or fail per case.
 **Integration and evaluation**
 
 - **FR-030**: Every capability MUST be available through a documented programmatic interface
-  that another application (the planning portal) can call; the demo interface MUST use only
+  that another application (the planning portal) can call; the analyst page MUST use only
   that interface (Principle VIII).
 - **FR-031**: The ranking, explanation and lookup functions MUST be callable without the language
   model, so the committee list can be produced even if the model is unavailable.
@@ -724,7 +724,7 @@ is a configuration change only.
   not Fulton), so using the station's county would describe the airport, not the city. The
   station and the county are both shown in every answer, so the difference is visible: every
   figure and every ranked or not-ranked hub carries a `location` (station, station county, event
-  county, and a note when they differ), and the API, CLI, demo UI and CSV show it. Made during
+  county, and a note when they differ), and the API, CLI, analyst page and CSV show it. Made during
   the data refresh (2026-12-08), after checking station coordinates against the Census geocoder.
   After D17 the station is outside the event county only for Chicago (DuPage), Kansas City
   (Platte) and Atlanta (Clayton). Limitations: for large counties (Los Angeles, King) the
@@ -790,7 +790,7 @@ is a configuration change only.
 - <a id="d19"></a>**D19. "Not applicable" counts as 0 risk and is shown as "not applicable".** Decision: a
   hazard that configuration marks as not applicable to a hub (hurricanes everywhere except Miami
   and Houston, D7) counts as 0 risk in that hub's score and keeps its weight, with no
-  renormalisation. The API, CLI, demo UI and CSV show it as "not applicable", never as 0 (in the
+  renormalisation. The API, CLI, analyst page and CSV show it as "not applicable", never as 0 (in the
   API the scaled value is the string `"not_applicable"` and the figure's status is
   `not_applicable`). Reason: renormalising would give an inland hub's other measures more weight
   and inflate it against Miami and Houston in the all-hazards view. This is different from a
@@ -1344,7 +1344,7 @@ is a configuration change only.
   showed "Signed in." for a token the server had never accepted. Alternatives: a prompt on load
   (cancelling it leaves you stuck, and the token can be neither seen nor changed); re-prompting
   and retrying the question at once (needs a loop limit and is still a modal); a new
-  `GET /v1/whoami` for the check (a new endpoint and server code for a analyst page; `/v1/meta`
+  `GET /v1/whoami` for the check (a new endpoint and server code for an analyst page; `/v1/meta`
   already answers the question); not checking again on load (a stale token would show as signed
   in). Made 2026-12-09 (Yuval) in T063 and T064.
 

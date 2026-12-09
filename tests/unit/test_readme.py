@@ -3,13 +3,14 @@ missing), the timeout row is the variable's help text from env.py (D57), and the
 requirement of the page tests is stated."""
 
 import re
+import subprocess
 from pathlib import Path
 
 from northline.env import VARIABLES
 
 ROOT = Path(__file__).resolve().parents[2]
 README = (ROOT / "README.md").read_text()
-PAGE_FILES = {"/", "/app.js", "/favicon.svg"}  # the demo page's own files, not API endpoints
+PAGE_FILES = {"/", "/app.js", "/favicon.svg"}  # the analyst page's own files, not API endpoints
 
 
 def test_every_api_route_is_in_the_endpoint_table():
@@ -30,3 +31,24 @@ def test_the_readme_says_the_page_tests_need_node_and_no_longer_says_thin():
     assert "Node must be" in README and "skipped" in README
     assert "thin demo" not in README
     assert "about 13 seconds" not in README
+
+
+OLD_PAGE_NAMES = re.compile(r"\b(?:thin )?demo[ \n](?:UI|page|interface)\b|\b[aA] analyst\b", re.IGNORECASE)
+
+
+def test_the_page_has_one_name_everywhere():
+    """The web page is the "analyst page" in every doc, comment and docstring; the older names
+    ("demo page", "demo UI", "thin demo ...") and "a analyst" must not come back."""
+    root = Path(__file__).resolve().parents[2]
+    tracked = subprocess.run(
+        ["git", "ls-files", "*.md", "*.py", "*.js", "*.html", "*.toml"],
+        cwd=root, capture_output=True, text=True, check=True,
+    ).stdout.split()
+    skip = ("evals/results/", ".claude/", ".specify/", "tests/unit/test_readme.py")
+    found = []
+    for name in tracked:
+        if name.startswith(skip):
+            continue
+        for match in OLD_PAGE_NAMES.finditer((root / name).read_text(encoding="utf-8")):
+            found.append(f"{name}: {match.group(0)!r}")
+    assert not found, found
