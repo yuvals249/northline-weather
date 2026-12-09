@@ -116,3 +116,72 @@ def test_d57_the_server_logs_when_a_question_starts(make_ask_client, caplog):
     with caplog.at_level(logging.INFO, logger="uvicorn.error"):
         client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers={"Authorization": "Bearer token-one"})
     assert any(r.getMessage().startswith("ask started: user analyst1, conversation ") for r in caplog.records)
+
+
+class FailingProvider(TimedProvider):
+    """Like TimedProvider, but a step may be a ProviderError raised after its seconds."""
+
+    def respond(self, instructions, history, tools, tool_choice, timeout=None):
+        if self._turns and isinstance(self._turns[0], ProviderError):
+            self.clock.now += self.seconds.pop(0)
+            self.requests.append({"timeout": timeout})
+            raise self._turns.pop(0)
+        return super().respond(instructions, history, tools, tool_choice, timeout)
+
+
+def test_d57_a_server_error_is_retried_within_the_budget(config, snapshot, clock):
+    p = FailingProvider(clock, [(2, RANK), (3, ProviderError("error", "HTTP 503", retryable=True)), (1, TEXT)])
+    out = run(config, snapshot, p)
+    assert out.provider_retries == ["error: HTTP 503"] and out.provider_error is None
+    assert [r["timeout"] for r in p.requests] == [40, 40, 40] and out.answer.narrative_source == "model"
+
+
+def test_d57_no_retry_of_a_server_error_when_less_than_15_s_remain(config, snapshot, clock):
+    p = FailingProvider(clock, [(35, RANK), (12, ProviderError("error", "HTTP 503", retryable=True)), (1, TEXT)])
+    out = run(config, snapshot, p)  # 47 s used, 13 s left
+    assert out.provider_retries == [] and out.provider_error == "error: HTTP 503"
+    assert len(p.requests) == 2 and out.answer.narrative_source == "template" and out.answer.results
+
+
+def _status_error(cls, status, text=""):
+    import httpx
+
+    request = httpx.Request("POST", "https://api.x.ai/v1/responses")
+    return cls(f"HTTP {status}", response=httpx.Response(status, request=request, text=text), body=None)
+
+
+@pytest.mark.parametrize(
+    "make, kind, detail, retryable",
+    [
+        (lambda o, h: o.APITimeoutError(request=h.Request("POST", "https://api.x.ai")), "timeout", "APITimeoutError", True),
+        (lambda o, h: o.APIConnectionError(request=h.Request("POST", "https://api.x.ai")), "error", "APIConnectionError", True),
+        (lambda o, h: _status_error(o.RateLimitError, 429), "error", "HTTP 429", True),
+        (lambda o, h: _status_error(o.InternalServerError, 500), "error", "HTTP 500", True),
+        (lambda o, h: _status_error(o.InternalServerError, 503), "error", "HTTP 503", True),
+        (lambda o, h: _status_error(o.BadRequestError, 400), "error", "HTTP 400", False),
+        (lambda o, h: _status_error(o.NotFoundError, 404), "error", "HTTP 404", False),
+        (lambda o, h: _status_error(o.PermissionDeniedError, 403, '{"code":"permission-denied","error":"I\'m sorry, I can\'t help with that request."}'),
+         "refusal", "HTTP 403 permission-denied (xAI content policy)", False),
+        (lambda o, h: _status_error(o.PermissionDeniedError, 403, '{"code":"permission-denied","error":"The API key does not have access to this model."}'),
+         "error", "HTTP 403", False),
+    ],
+    ids=["timeout", "connection", "429", "500", "503", "400", "404", "403-policy", "403-key"],
+)
+def test_d57_the_adapter_marks_which_errors_may_be_retried(config, monkeypatch, make, kind, detail, retryable):
+    import httpx
+    import openai
+
+    from northline.assistant.providers.xai_responses import XAIResponsesProvider
+
+    monkeypatch.setenv(config.settings.llm.api_key_env, "xai-test-key-not-real")
+    provider = XAIResponsesProvider(config.settings.llm)
+    client = provider._get_client()
+    error = make(openai, httpx)
+
+    def create(**kwargs):
+        raise error
+
+    monkeypatch.setattr(client.responses, "create", create)
+    with pytest.raises(ProviderError) as info:
+        provider.respond("i", [], [], "auto", timeout=10)
+    assert (info.value.kind, info.value.detail, info.value.retryable) == (kind, detail, retryable)

@@ -72,10 +72,14 @@ class XAIResponsesProvider:
             )
         except openai.APITimeoutError as exc:
             raise ProviderError("timeout", type(exc).__name__) from exc
+        except openai.APIConnectionError as exc:  # D57: a lost connection may not happen again
+            raise ProviderError("error", type(exc).__name__, retryable=True) from exc
         except openai.APIStatusError as exc:
             if is_policy_refusal(exc.status_code, exc.response.text if exc.response is not None else ""):
                 raise ProviderError("refusal", f"HTTP {exc.status_code} permission-denied (xAI content policy)") from exc
-            raise ProviderError("error", f"HTTP {exc.status_code}") from exc
+            # D57: a rate limit or a server error may pass; any other 4xx is the request itself
+            retryable = exc.status_code == 429 or exc.status_code >= 500
+            raise ProviderError("error", f"HTTP {exc.status_code}", retryable=retryable) from exc
         except openai.OpenAIError as exc:
             raise ProviderError("error", type(exc).__name__) from exc
         return parse_response(resp)

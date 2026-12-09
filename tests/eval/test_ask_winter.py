@@ -67,19 +67,19 @@ def test_d25_a_number_planted_in_the_question_does_not_pass(make_ask_client):
 
 
 def test_provider_error_before_any_tool_gives_the_fixed_message(make_ask_client):
-    client, provider, _ = make_ask_client([ProviderError("error", "HTTP 503")])  # a timeout is retried (D45)
+    client, provider, _ = make_ask_client([ProviderError("error", "HTTP 400")])  # a request error is not retried (D45, D57)
     a = ask(client).json()
     assert a["narrative_source"] == "template" and a["narrative"] == template.NO_RESULT_ANSWER
     assert a["results"] == [] and len(provider.requests) == 1  # no second model call
 
 
 def test_provider_error_after_the_tool_renders_the_results(make_ask_client):
-    client, provider, audit_dir = make_ask_client([RANK_MIDWEST, ProviderError("error", "HTTP 500")])
+    client, provider, audit_dir = make_ask_client([RANK_MIDWEST, ProviderError("error", "HTTP 400")])
     a = ask(client).json()
     assert a["narrative_source"] == "template" and a["narrative"].startswith("Winter ranking for Midwest")
     assert len(provider.requests) == 2
     line = json.loads(next(audit_dir.glob("*.jsonl")).read_text().splitlines()[0])
-    assert line["provider_error"] == "error: HTTP 500"
+    assert line["provider_error"] == "error: HTTP 400"
 
 
 def test_decline_gives_the_fixed_refusal_and_no_second_call(make_ask_client):

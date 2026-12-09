@@ -45,13 +45,17 @@ class ProviderTurn:
 class ProviderError(RuntimeError):
     """The provider failed, timed out, refused or is not configured.
 
-    `kind` is one of: error, timeout, refusal, not_configured.
+    `kind` is one of: error, timeout, refusal, not_configured. `retryable` (D57): a failure that
+    the same request may not meet again: a timeout, a lost connection, HTTP 429 or a 5xx. A policy
+    refusal (403) or another 4xx is the request itself, so it is never retried. A timeout is
+    retryable unless the caller says otherwise.
     """
 
-    def __init__(self, kind: str, detail: str):
+    def __init__(self, kind: str, detail: str, retryable: bool | None = None):
         super().__init__(f"{kind}: {detail}")
         self.kind = kind
         self.detail = detail
+        self.retryable = kind == "timeout" if retryable is None else retryable
 
 
 class LLMProvider(Protocol):

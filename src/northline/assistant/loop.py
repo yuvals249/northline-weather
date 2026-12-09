@@ -5,7 +5,8 @@ once with "required" (decline is always a valid choice); at most `max_requests_p
 requests; all tool results of a turn go back together. The narrative is the model's text only
 if it passes the number guard; otherwise, and on any provider error, decline or empty text, the
 fixed template renders the tool results. No second model is ever called. A timeout is retried
-once per question with the same request, and the retry is recorded (D45). Each question has a
+once per question with the same request, and the retry is recorded (D45); so are a lost
+connection, HTTP 429 and a 5xx (D57), never a policy refusal or another 4xx. Each question has a
 time budget (D57): every request gets at most ATTEMPT_SECONDS and what is left of the budget; the
 retry happens only if at least MIN_RETRY_SECONDS remain; once the budget is spent the answer is
 built from the results so far by the template (or the no-result message if no tool ran).
@@ -254,7 +255,7 @@ def ask(
     requests = 0
     tool_choice = "auto"
     reasked = False
-    retries: list[str] = []  # D45: provider errors retried (at most one timeout per question)
+    retries: list[str] = []  # D45, D57: provider errors retried (at most one per question)
     deadline = _clock() + QUESTION_BUDGET_SECONDS  # D57
     attempt_cap = min(ATTEMPT_SECONDS, cfg.settings.llm.timeout_seconds)
 
@@ -266,8 +267,10 @@ def ask(
         try:
             turn = provider.respond(instructions, history, tools, tool_choice, timeout=min(attempt_cap, remaining))
         except ProviderError as exc:
-            if exc.kind == "timeout" and not retries and deadline - _clock() >= MIN_RETRY_SECONDS:
-                retries.append(str(exc))  # D45: one retry per question, same request
+            if exc.retryable and not retries and deadline - _clock() >= MIN_RETRY_SECONDS:
+                # D45, extended by D57 to a lost connection, 429 and 5xx: one retry per question,
+                # same request, recorded in provider_retries
+                retries.append(str(exc))
                 continue
             provider_error = str(exc)
             if exc.kind == "refusal" and refusal_reason is None:

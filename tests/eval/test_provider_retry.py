@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from northline import live_eval
 from northline.assistant import template
 from northline.assistant.providers.base import ProviderError
@@ -48,11 +50,37 @@ def test_only_one_retry_per_question(make_ask_client):
     assert line["provider_retries"] == ["timeout: a"] and line["provider_error"] == "timeout: b"
 
 
-def test_other_provider_errors_are_not_retried(make_ask_client):
-    client, provider, audit = make_ask_client([ProviderError("error", "HTTP 500"), RANK, TEXT])
+@pytest.mark.parametrize(
+    "error",
+    [ProviderError("error", "HTTP 400", retryable=False), ProviderError("refusal", "HTTP 403 permission-denied (xAI content policy)")],
+    ids=["request-error-4xx", "policy-refusal-403"],
+)
+def test_request_errors_and_policy_refusals_are_not_retried(make_ask_client, error):
+    """D57 keeps these one-shot: the same request would fail the same way."""
+    client, provider, audit = make_ask_client([error, RANK, TEXT])
     a = ask(client)
-    assert a["narrative"] == template.NO_RESULT_ANSWER and len(provider.requests) == 1
+    assert len(provider.requests) == 1 and a["narrative_source"] == "template"
     assert audit_line(audit)["provider_retries"] == []
+
+
+@pytest.mark.parametrize("detail", ["HTTP 429", "HTTP 500", "HTTP 503", "APIConnectionError"])
+def test_d57_rate_limit_server_and_connection_errors_are_retried_once_and_recorded(make_ask_client, detail):
+    """D57 extends the D45 retry: a 429, a 5xx or a lost connection may pass on the same request."""
+    client, provider, audit = make_ask_client([ProviderError("error", detail, retryable=True), RANK, TEXT])
+    a = ask(client)
+    assert a["narrative_source"] == "model" and len(provider.requests) == 3
+    line = audit_line(audit)
+    assert line["provider_retries"] == [f"error: {detail}"] and line["provider_error"] is None
+
+
+def test_d57_still_one_retry_per_question_across_kinds(make_ask_client):
+    client, provider, audit = make_ask_client(
+        [ProviderError("error", "HTTP 503", retryable=True), ProviderError("timeout", "APITimeoutError"), RANK, TEXT]
+    )
+    a = ask(client)
+    assert a["narrative"] == template.NO_RESULT_ANSWER and len(provider.requests) == 2
+    line = audit_line(audit)
+    assert line["provider_retries"] == ["error: HTTP 503"] and line["provider_error"] == "timeout: APITimeoutError"
 
 
 def test_the_live_eval_counts_retries(config, snapshots_root):
