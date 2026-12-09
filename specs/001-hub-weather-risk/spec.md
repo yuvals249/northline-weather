@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Demo page layout: D55. Follow-up check scope: D56. Time budget and retries: D57. Vague questions: D58. Answer source and Ask next: D59. Config version scope: D60.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Analyst page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Analyst page layout: D55. Follow-up check scope: D56. Time budget and retries: D57. Vague questions: D58. Answer source and Ask next: D59. Config version scope: D60.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1173,7 +1173,7 @@ is a configuration change only.
   about 5,000 words by `wc -w` (about 4,500 without the diagram, the repository tree and table
   markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5,
   about 4,600 and 4,100 before T062 added the environment and Docker notes, D48-D51, and about
-  4,800 and 4,300 before T070 added the demo page and the time budget, D55-D57). The
+  4,800 and 4,300 before T070 added the analyst page and the time budget, D55-D57). The
   floor comes from three parts that carry the evidence: the summary (about 600 words), the
   stakeholder table with a key result per row (about 850) and the limitations T052 requires (about
   730), about 2,200 together; the first estimate of 3,500 would have meant dropping the table's
@@ -1305,7 +1305,7 @@ is a configuration change only.
   read `*_FILE` variables); bind mounts need the repository checked out, which the hosted
   deployment will revisit. Alternatives: the snapshot baked into the image; a bind-mounted audit
   folder; publishing on every interface. Made 2026-12-09 (Yuval) in T060.
-- <a id="d52"></a>**D52. The demo page signs in through a sign-in bar, tokens are visible ASCII only,
+- <a id="d52"></a>**D52. The analyst page signs in through a sign-in bar, tokens are visible ASCII only,
   and a 401 clears the token.** Decision:
   - The page has a sign-in bar (a password field and "Sign in", then "Change token" once signed
     in) instead of `window.prompt`. With no token stored, the bar is shown and focused when the
@@ -1344,7 +1344,7 @@ is a configuration change only.
   showed "Signed in." for a token the server had never accepted. Alternatives: a prompt on load
   (cancelling it leaves you stuck, and the token can be neither seen nor changed); re-prompting
   and retrying the question at once (needs a loop limit and is still a modal); a new
-  `GET /v1/whoami` for the check (a new endpoint and server code for a demo page; `/v1/meta`
+  `GET /v1/whoami` for the check (a new endpoint and server code for a analyst page; `/v1/meta`
   already answers the question); not checking again on load (a stale token would show as signed
   in). Made 2026-12-09 (Yuval) in T063 and T064.
 
@@ -1358,7 +1358,7 @@ is a configuration change only.
     are no longer in that view; the API's figures and ranking rows keep the flag (D31). The month
     list stays out of the ranking view to keep 12 hubs compact; lookups and comparisons keep it
     (D31, D35).
-  - On the demo page, each hub in the ranking table (Notes column) and in the not-ranked list
+  - On the analyst page, each hub in the ranking table (Notes column) and in the not-ranked list
     gets one line per affected measure: "Ice storms: NWS office MPX has no records in 20 of 150
     months; a 0 there is not confirmed". Before, only the CSV showed office gaps for a ranking.
   - The prompt, the tool schemas and `holdout.toml` were not changed.
@@ -1406,7 +1406,7 @@ is a configuration change only.
   less reliable); not adding the newer-snapshot sentence to the narrative (API clients reading
   only the narrative would lose what FR-036 asks the answer to say). Made 2026-12-09 (Yuval) in
   T067.
-- <a id="d55"></a>**D55. The demo page is laid out for reading, and stacks on phones; presentation
+- <a id="d55"></a>**D55. The analyst page is laid out for reading, and stacks on phones; presentation
   only, nothing hidden or removed.** Decision:
   - **Layout (T069).** Each question and its answer share one card: the question, "Working on
     it..." until the answer arrives, the answer text (the largest text on the card), the table,

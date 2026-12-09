@@ -18,7 +18,7 @@ the brief's six items in the brief's order, and each links to its section.
      picks read-only lookups and writes a few sentences, checked by code; the evaluation;
      Docker Compose packaging.
    - **Not built:** forecasts, investment verdicts, voice, live warnings, paid data, the FEMA
-     index, single sign-on, a hosted URL (still open), persistent conversations and
+     index, single sign-on, a hosted URL ([section 11](#11-future-directions), live deploy), persistent conversations and
      inflation-adjusted damage. Each has its reason in the section.
 3. **Assumptions, and what we would ask the customer** ([section 3](#3-assumptions-and-questions-for-the-customer)).
    - **Northline's answers (Ofek, 2026-12-08):** Atlanta is the 12th hub; the Midwest is
@@ -154,7 +154,7 @@ from environment variables (D48-D51). Section 4 shows how they fit.
 | Paid data sources | Brief: "Public data only, there is no budget for paid sources." |
 | The FEMA National Risk Index | Ofek: "If there is a public source for losses, show it separately." NOAA Storm Events traces to events; the Risk Index is modelled (D11) |
 | Single sign-on, portal integration | Brief: "inside the planning portal eventually". The portal is unknown, so the API is the integration point |
-| A hosted URL | Brief: "Deploying it to a URL is preferred, but not mandatory." Still open (T055); the container it needs is built (D50, D51) |
+| A hosted URL | Brief: "Deploying it to a URL is preferred, but not mandatory." Not deploying now; the container it needs is built (D50, D51), and the live deploy is a direction in [section 11](#11-future-directions) |
 | Persistent conversations | Our choice for a one-day scope: conversations live in memory. A direction in [section 11](#11-future-directions) |
 | Inflation-adjusted damage | Our choice: amounts are shown as NOAA recorded them, labelled nominal (D11). A direction in [section 11](#11-future-directions) |
 | A rule for quiet or missing Storm Events months | Our choice: such months are flagged, never filled (D35). A direction in [section 11](#11-future-directions) |

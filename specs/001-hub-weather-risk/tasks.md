@@ -280,7 +280,7 @@ review. Decisions D48 to D51. T054 and T056 stay last, so they include this work
 
 ---
 
-## Phase 14: Fix - Demo page sign-in
+## Phase 14: Fix - Analyst page sign-in
 
 Branch `003-demo-token-fix`, created from `001-hub-weather-risk` after improvement 1 was merged.
 Decision D52.
@@ -288,7 +288,7 @@ Decision D52.
 - [X] T063 Compare bearer tokens as bytes in `src/northline/api/auth.py`, so a non-ASCII token gets the JSON 401 instead of a plain-text 500 (a bug fix, not a decision; test in `tests/contract/test_rankings_api.py`); reject tokens that are not visible ASCII in `NORTHLINE_TOKENS` at startup (D52, in `src/northline/env.py`)
 - [X] T064 Move the page's sign-in and request logic to `src/northline/web/app.js` (`createSession`: the token check, per-case messages for Ask and the CSV download, the token cleared on 401), replace `window.prompt` with a sign-in bar in `src/northline/web/index.html` shown on load, and test the flows in Node with real server responses in `tests/contract/test_ui.py` (D52)
   - Changed after Yuval's browser review 2026-12-09 (D52): sign-in and page load check the token with `GET /v1/meta` and show "Signed in." only after a 200 ("Checking..." meanwhile; Retry after a network failure); each message appears once, sign-in problems in the bar (`messagePlace`), and an Ask that got a 401 leaves the log and goes back in the box.
-- [X] T065 Update README.md (demo page), quickstart.md (a sign-in validation row), design.md and CLAUDE.md for D52
+- [X] T065 Update README.md (analyst page), quickstart.md (a sign-in validation row), design.md and CLAUDE.md for D52
 
 ## Phase 15: Fix - Answer wording
 
@@ -301,14 +301,14 @@ merged. Two findings from Yuval's demo review, not from an eval result. Decision
 
 ---
 
-## Phase 16: Improvement - Demo page redesign, and fixes from the demo review
+## Phase 16: Improvement - Analyst page redesign, and fixes from the demo review
 
 Branch `005-ui-redesign`, created from `001-hub-weather-risk` after the answer-wording fix was
 merged. Decisions D55 to D58, and D32 and D57 amended. Every change came from Yuval's demo and
 browser reviews of 2026-12-09, not from an eval result. T071 and T072 were added during fix
 round 1, after T070 had been planned, so they are numbered after it.
 
-- [X] T069 Lay out the demo page for reading (D55), presentation only, nothing hidden or removed, in `src/northline/web/index.html` and `src/northline/web/app.js`, with tests in `tests/contract/test_ui.py` that fail on the code before each change: one card per question with the answer, the table, then the parameters, sources, data as of and method; one question at a time (`createAskLock`) with "Working on it..."; score bars, neutral rank chips, the summary strip, the trust note from `guard.numbers_checked`, example questions on the empty page and follow-up chips under a ranking
+- [X] T069 Lay out the analyst page for reading (D55), presentation only, nothing hidden or removed, in `src/northline/web/index.html` and `src/northline/web/app.js`, with tests in `tests/contract/test_ui.py` that fail on the code before each change: one card per question with the answer, the table, then the parameters, sources, data as of and method; one question at a time (`createAskLock`) with "Working on it..."; score bars, neutral rank chips, the summary strip, the trust note from `guard.numbers_checked`, example questions on the empty page and follow-up chips under a ranking
   - Fix round 1 (demo review, 12 items): the box pinned at every width with the empty page filling the space above it, the tagline and the disclosure line under the box, placeholders, readable ranking and region names, equal weights said once, office-gap months folded under the visible N of M summary, the table fade and scroll hint, decision numbers in plain words with grey references (`plainRefs`, option B; option A recorded as a follow-up in `docs/decisions.md`), the favicon and Copy answer; "Changed from the previous answer" only for the same question type (D32 amended, page only)
   - Fix round 2 (phones, under 640 px): a new question scrolls to the top above the pinned box; the scroll hint goes at the table's end; the comparison, the ranking and the explanation stack into one card per measure or hub (CSS over the same markup, table roles, labelled values, nothing folded); New conversation stays in the box as a "+" and is the only control for it at every width; two windows on separate lines in the summary strip. Checked in a browser at 390 and 1440 px with saved real answers
 - [X] T070 Document D55, D56 and D57 and the D32 amendment in spec.md and `docs/decisions.md` (with the option A follow-up); note in `evals/README.md` that the recorded latencies predate D57 and that the D56 replay on the 84 recorded follow-up texts changed no result; update this phase, README.md and `docs/design.md` (test counts 654)
