@@ -49,12 +49,14 @@ from northline.snapshot import Snapshot
 
 RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage", "changes")
 
-# D57, from the recorded live latencies (evals/results, 751 clean answers): p95 13.7 s, p99 21 s,
-# slowest 29.6 s; every timeout was a hang that either recovered within seconds on retry or hung
-# again. So a hang is cut at 40 s, one retry gets what is left, and a question never waits more
-# than 60 s for the model. [llm].timeout_seconds still caps a single request.
+# D57, from the recorded live latencies (evals/results, 751 clean answers): p95 13.7 s, p99 21 s;
+# only one took over 30 s in total (63.4 s), so no other clean answer can have had a request over
+# 30 s. Every timeout was a hang that either recovered within seconds on retry or hung again. So
+# a hang is cut at 30 s (40 s until amended on 2026-12-09, after a live hang held an answer 48.6
+# s), one retry gets what is left, and a question never waits more than 60 s for the model.
+# [llm].timeout_seconds still caps a single request.
 QUESTION_BUDGET_SECONDS = 60.0
-ATTEMPT_SECONDS = 40.0
+ATTEMPT_SECONDS = 30.0
 MIN_RETRY_SECONDS = 15.0
 _clock = time.monotonic  # replaced in tests
 

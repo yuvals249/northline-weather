@@ -43,7 +43,7 @@ VARIABLES: tuple[Variable, ...] = (
     Variable("NORTHLINE_CACHE_DIR", "download cache for refresh", "<cache-dir>"),
     Variable("NORTHLINE_LLM_MODEL", "xAI model; overrides [llm].model in settings.toml", "<model>"),
     Variable("NORTHLINE_LLM_BASE_URL", "provider API address; overrides [llm].base_url", "<base-url>"),
-    Variable("NORTHLINE_LLM_TIMEOUT_SECONDS", "seconds to wait for one model request, at most 40 s per request and 60 s per question (D57); overrides [llm].timeout_seconds", "<seconds>"),
+    Variable("NORTHLINE_LLM_TIMEOUT_SECONDS", "seconds to wait for one model request, at most 30 s per request and 60 s per question (D57); overrides [llm].timeout_seconds", "<seconds>"),
     Variable("NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY", "questions each user may ask per day; overrides [limits].max_questions_per_user_per_day", "<questions-per-day>"),
 )
 NAMES = frozenset(v.name for v in VARIABLES)

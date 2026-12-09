@@ -1,4 +1,5 @@
-"""D57: a time budget per question. Every request gets at most 40 s and what is left of 60 s; the
+"""D57: a time budget per question. Every request gets at most 30 s (40 s before the amendment of
+2026-12-09) and what is left of 60 s; the
 one timeout retry (D45) runs only if at least 15 s remain; a spent budget ends the loop and the
 template answers from the results so far. Time is simulated: the provider "takes" seconds on a
 fake clock, so these tests do not wait.
@@ -54,38 +55,47 @@ def run(config, snapshot, provider):
     return ask(config, provider, Conversation("c", "u", snapshot), "Which hubs are worst in winter?")
 
 
-def test_d57_a_hang_is_cut_at_40_s_and_the_retry_gets_the_rest(config, snapshot, clock):
+def test_d57_a_hang_is_cut_at_30_s_and_the_retry_gets_the_rest(config, snapshot, clock):
     p = TimedProvider(clock, [(300, RANK), (2, RANK), (1, TEXT)])
     out = run(config, snapshot, p)
-    assert [r["timeout"] for r in p.requests] == [40, 20, 18]  # 60 - 40, then 60 - 42
+    assert [r["timeout"] for r in p.requests] == [30, 30, 28]  # the cap, then 60 - 32
     assert out.provider_retries == ["timeout: APITimeoutError"] and out.provider_error is None
-    assert out.answer.narrative_source == "model" and clock.now - 1000 == 43
+    assert out.answer.narrative_source == "model" and clock.now - 1000 == 33
+
+
+def test_d57_amended_a_35_s_request_is_now_cut_and_retried(config, snapshot, clock):
+    """Under the 40 s cap a 35 s request ran to the end; a live hang held one answer 48.6 s (40 s
+    cut, then the retry). At 30 s the request is cut sooner, and the retry still fits the budget."""
+    p = TimedProvider(clock, [(35, RANK), (2, RANK), (1, TEXT)])
+    out = run(config, snapshot, p)
+    assert [r["timeout"] for r in p.requests] == [30, 30, 28]
+    assert out.provider_retries == ["timeout: APITimeoutError"] and out.answer.narrative_source == "model"
 
 
 def test_d57_a_slow_answer_inside_the_cap_is_kept(config, snapshot, clock):
-    p = TimedProvider(clock, [(30, RANK), (25, TEXT)])  # the slowest recorded answer was 29.6 s
+    p = TimedProvider(clock, [(29, RANK), (25, TEXT)])  # the slowest clean answer but one took 29.6 s in all
     out = run(config, snapshot, p)
-    assert [r["timeout"] for r in p.requests] == [40, 30]
+    assert [r["timeout"] for r in p.requests] == [30, 30]
     assert out.answer.narrative_source == "model" and out.provider_retries == []
 
 
 def test_d57_two_hangs_end_within_the_budget_with_the_no_result_message(config, snapshot, clock):
     p = TimedProvider(clock, [(300, RANK), (300, RANK)])
     out = run(config, snapshot, p)
-    assert clock.now - 1000 == 60  # 40 + 20, not 240 as with two SDK retries before D57
+    assert clock.now - 1000 == 60  # 30 + 30, not 240 as with two SDK retries before D57
     assert out.provider_error == "timeout: APITimeoutError" and out.answer.narrative == template.NO_RESULT_ANSWER
 
 
 def test_d57_no_retry_when_less_than_15_s_remain_and_the_results_so_far_answer(config, snapshot, clock):
-    p = TimedProvider(clock, [(35, RANK), (300, TEXT), (1, TEXT)])
+    p = TimedProvider(clock, [(25, RANK), (300, TEXT), (1, TEXT)])
     out = run(config, snapshot, p)
-    assert [r["timeout"] for r in p.requests] == [40, 25]  # the second times out at 60 s: no retry
+    assert [r["timeout"] for r in p.requests] == [30, 30]  # the second times out at 55 s: 5 s left, no retry
     assert out.provider_retries == [] and out.provider_error == "timeout: APITimeoutError"
     assert out.answer.narrative_source == "template" and out.answer.results[0].kind == "ranking"
 
 
 def test_d57_a_spent_budget_stops_before_another_request(config, snapshot, clock):
-    p = TimedProvider(clock, [(35, RANK), (24.5, RANK), (1, TEXT)])  # 59.5 s used after two tool turns
+    p = TimedProvider(clock, [(29.5, RANK), (30, RANK), (1, TEXT)])  # 59.5 s used after two tool turns
     out = run(config, snapshot, p)
     assert len(p.requests) == 2 and "question time budget of 60 s spent (D57)" in out.provider_error
     assert out.answer.narrative_source == "template" and out.answer.results
@@ -133,11 +143,11 @@ def test_d57_a_server_error_is_retried_within_the_budget(config, snapshot, clock
     p = FailingProvider(clock, [(2, RANK), (3, ProviderError("error", "HTTP 503", retryable=True)), (1, TEXT)])
     out = run(config, snapshot, p)
     assert out.provider_retries == ["error: HTTP 503"] and out.provider_error is None
-    assert [r["timeout"] for r in p.requests] == [40, 40, 40] and out.answer.narrative_source == "model"
+    assert [r["timeout"] for r in p.requests] == [30, 30, 30] and out.answer.narrative_source == "model"
 
 
 def test_d57_no_retry_of_a_server_error_when_less_than_15_s_remain(config, snapshot, clock):
-    p = FailingProvider(clock, [(35, RANK), (12, ProviderError("error", "HTTP 503", retryable=True)), (1, TEXT)])
+    p = FailingProvider(clock, [(29, RANK), (18, ProviderError("error", "HTTP 503", retryable=True)), (1, TEXT)])
     out = run(config, snapshot, p)  # 47 s used, 13 s left
     assert out.provider_retries == [] and out.provider_error == "error: HTTP 503"
     assert len(p.requests) == 2 and out.answer.narrative_source == "template" and out.answer.results

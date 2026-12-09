@@ -62,13 +62,13 @@ def test_every_variable_in_env_example_has_a_comment_above_it():
 
 def test_env_example_comments_match_the_code_and_name_the_d57_limits():
     """Each comment in .env.example is its variable's help text from env.py; the timeout one also
-    names the D57 limits, since a value above 40 s cannot lengthen a request."""
+    names the D57 limits, since a value above 30 s cannot lengthen a request."""
     lines = EXAMPLE.read_text().splitlines()
     helps = {v.name: v.help for v in VARIABLES}
     for i, name, _, _ in example_assignments():
         assert lines[i - 1] == f"# {helps[name]}", name
     timeout = helps["NORTHLINE_LLM_TIMEOUT_SECONDS"]
-    assert "40 s per request" in timeout and "60 s per question" in timeout and "D57" in timeout
+    assert "30 s per request" in timeout and "60 s per question" in timeout and "D57" in timeout
 
 def test_env_example_holds_only_comments_assignments_and_blank_lines():
     for line in EXAMPLE.read_text().splitlines():
