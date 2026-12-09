@@ -70,7 +70,7 @@ months; in a ranking or explanation it gives the office and the count as N of M 
   script) or exactly one filler word (hmm, huh, ok, okay, more, what, and, so) gets a fixed
   clarifying reply before the model is called. No tool runs, the model is not sent the
   question, and the conversation's previous main query stays for the next follow-up. Its
-  `narrative_reason` is `vague_question`, and its `follow_ups` are the previous answer's, or
+  `narrative_reason` is `vague_question` and its `narrative_basis` `nothing`, and its `follow_ups` are the previous answer's, or
   the empty page's examples (D59).
 - If every tool call of an answer was rejected, the narrative is a fixed text naming the first
   error and its valid values, never the model's text (D38).
@@ -78,7 +78,9 @@ months; in a ranking or explanation it gives the office and the count as N of M 
   checked by the number guard.
 - Unknown hub, region, measure or window, or a `year` with a window that takes none, returns an
   error result (`is_error: true`, `error`, `valid`) listing valid values; the model is told not
-  to guess, and nothing is added to the answer's `results`.
+  to guess, and nothing is added to the answer's `results`. A call naming places that are not
+  hubs also carries `unknown_hubs` (those names); if every rejected call has it, the answer is
+  the not-a-hub sentence (D44), chosen from that field, never from the message (D59).
 - The conversation's pinned snapshot is passed to every tool call by the server, not chosen by
   the model.
 - Every call and its input is written to the audit record.

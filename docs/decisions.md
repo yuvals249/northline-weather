@@ -133,14 +133,16 @@ changing it is a configuration change only. The six that matter most are in the
 
 ## Guardrails
 
-- **[D59](../specs/001-hub-weather-risk/spec.md#d59). Every answer states where its text came from
-  (`narrative_reason`), and one server rule decides its Ask next (`follow_ups`)**: the page shows
-  one badge per reason and the list as buttons, and computes neither; a suggestion is offered
-  only if it changes the answer, and a vague question reuses the previous answer's or the empty
-  page's examples. Why: the page guessed, so a fixed answer without results said "built from the
-  results", and "Without heat?" could sit under a ranking without heat. Amended: the reason comes from
-  what the template built (results, a lookup's message, nothing), never from comparing text, and
-  a lookup's own message gets its own reason, `lookup_message`.
+- **[D59](../specs/001-hub-weather-risk/spec.md#d59). Every answer states why it is this text
+  (`narrative_reason`) and what the text was built from (`narrative_basis`), and one server rule
+  decides its Ask next (`follow_ups`)**: only the twelve possible pairs are accepted; the badge is
+  one sentence for each field, and the list is shown as buttons, so the page infers neither; a
+  suggestion is offered only if it changes the answer, and a vague question reuses the previous
+  answer's or the empty page's examples. Why: the page guessed, so a fixed answer without
+  results said "built from the results", and "Without heat?" could sit under a ranking without
+  heat. Amended twice: the fields come from state (what the template built, an error's
+  `unknown_hubs`, the engine's `years_from`), never from matching text, and one combined reason
+  was split in two because it could not say both facts truly.
 - **[D21](../specs/001-hub-weather-risk/spec.md#d21) and [D25](../specs/001-hub-weather-risk/spec.md#d25). The number guard.** A number in the model's text must match a tool output or
   the query after rounding. Numbers from the question do not count, and dates are whole tokens.
   Why: a planted "99" in a question got through when the question was a source.

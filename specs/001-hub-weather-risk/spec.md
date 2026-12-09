@@ -1544,16 +1544,23 @@ is a configuration change only.
   the three live sets (61) or the recorded results (56 distinct) is caught, so the recorded
   results stand and no live rerun was needed. Made 2026-12-09 (Yuval).
 - <a id="d59"></a>**D59. Every answer states where its text came from, and one rule decides its
-  Ask next.** Decision: the API's `Answer` carries a required `narrative_reason`, set by the path
-  in `loop.ask()` that wrote the text: `model` (the model's text passed every check),
-  `guard_replaced` (it failed a check and fixed rules wrote the text from the results),
-  `built_from_results` (the model gave no text after its lookups: a provider error, a spent
-  budget or empty text), `lookup_message` (added by the amendment below), `vague_question` (D58), `no_tool` (nothing was looked up, even after the
-  re-ask), `tool_rejected` (every lookup was rejected, D38), `assistant_unavailable` (no model
-  answer and no results) and `refused` (D36, D41, D44). It is in the audit line too, and
-  `narrative_source` stays as it was. The page maps each reason to one badge (`BADGES` in
-  `app.js`) and never infers it; only `model`, `guard_replaced` and `built_from_results` say the
-  text came from results. The answer also carries `follow_ups`, the page's "Ask next" buttons,
+  Ask next.** Decision (as amended twice below): the API's `Answer` carries two required fields,
+  set by the path in `loop.ask()` that wrote the text. `narrative_reason`, why it is this text:
+  `model` (the model's text passed every check), `guard_replaced` (the model answered, but its
+  text failed a check), `provider_failed` (a provider error, a missing key included, a spent
+  budget or empty text), `vague_question` (D58), `no_tool` (nothing was looked up, even after the
+  re-ask), `tool_rejected` (every lookup was rejected, D38) and `refused` (D36, D41, D44).
+  `narrative_basis`, what the text was built from: `model`, `results` (fixed rules, from the
+  results), `lookup_message` (a lookup's own message with no results, such as no earlier
+  snapshot to compare with) and `nothing` (fixed wording with no data behind it). Only twelve
+  pairs can happen (`loop.ALLOWED_PAIRS`): `model` with `model`; `guard_replaced` and
+  `provider_failed` with `results`, `lookup_message` or `nothing`; `refused` with `results` or
+  `nothing`; `vague_question`, `no_tool` and `tool_rejected` with `nothing`. `Answer` rejects any
+  other pair, and `narrative_source` must be `model` exactly when the basis is. Both fields are
+  in the audit line, and `narrative_source` stays as it was. The page's badge is one sentence for
+  the reason plus one for the basis (`REASON_TEXT` and `BASIS_TEXT` in `app.js`), so every pair
+  reads true without listing pairs; the page infers nothing, and only the `model` and `results`
+  bases mention results. The answer also carries `follow_ups`, the page's "Ask next" buttons,
   decided on the server by one rule (`assistant/followups.py`): from the answer's first ranking,
   "Why is X first?" when a hub is ranked, "Without heat?" only on an all-hazards ranking that
   weights heat and another measure, "Only last winter?" on a history winter ranking, "Midwest
@@ -1572,7 +1579,8 @@ is a configuration change only.
   and the previous answer after a reload) and fix the badge case by case. Neither changes a
   recorded live result: the live evaluation reads `narrative_source`, which is unchanged. Made
   2026-12-09 (Yuval).
-  - **Amended 2026-12-09 (Yuval): no reason or wording is chosen by matching text.** The loop
+  - **Amended 2026-12-09 (Yuval): no reason or wording is chosen by matching text.** (Its reasons
+    were replaced by the second amendment.) The loop
     chose between `assistant_unavailable` and `built_from_results` by comparing the narrative
     with `template.NO_RESULT_ANSWER`, so a lookup's own message (no earlier snapshot to compare
     with) was badged "built from what the lookups returned", and replaced model text with
@@ -1584,6 +1592,25 @@ is a configuration change only.
     same kind of guess on the page, the coverage wording ("HURDAT2 covers" or "Storm Events
     loaded for") chosen by finding "HURDAT2" in the dataset's name, now reads the engine's
     `coverage.years_from` (`storm_events` | `hurdat2`).
+  - **Amended again 2026-12-09 (Yuval): why and from what are two fields; no behaviour is chosen
+    from a display string.** One combined reason mixed two facts, why the model's text was not
+    used and what the shown text was built from, so replaced model text with nothing to show got
+    `assistant_unavailable` ("the assistant could not answer", untrue: the model answered and its
+    text failed a check), and replaced text with a lookup's message got `lookup_message`, losing
+    that it was replaced. The reason and the basis are now separate (above): `built_from_results`,
+    `lookup_message` and `assistant_unavailable` are gone as reasons, `provider_failed` is new,
+    and `results`, `lookup_message` and `nothing` are bases. Alternative rejected: one reason per
+    combination (such as `guard_replaced_nothing`), which multiplies values and patches one case
+    at a time. A sweep of `src` for behaviour chosen from a display string fixed three more: the
+    template's coverage wording (from the dataset's name, now `coverage.years_from`, like the
+    page); the not-a-hub wording for rejected calls (D44, chosen by matching the tool error's
+    message and reading hub names out of its quotes, now the error's `unknown_hubs`, carried by
+    `UnknownHub.hubs` from the engine); and the page printing a notice only if the narrative did
+    not contain it (D54: every notice is now in the narrative by construction, so the page prints
+    none and searches no text). Left as they are, because each is a defined contract rather than
+    a display string: the guard check results (`passed` or `failed: ...`, data-model.md), the
+    ranking flag codes (`office_months_without_records:N`), and the keys of `changed`. The page's
+    `plainRefs` rewrites a measure's source text for display (D55) and decides nothing from it.
 
 
 ### Our assumptions (not asked)

@@ -266,8 +266,11 @@ not ranked), `unchanged_hubs`, `rankings_compared`, `window` (`history`), `note`
 ### Answer (API `/v1/ask`)
 
 `conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `narrative_reason` (required,
-D59: `model` | `guard_replaced` | `built_from_results` | `lookup_message` | `vague_question` | `no_tool` | `tool_rejected` |
-`assistant_unavailable` | `refused`; the page shows one badge per reason), `results` (list of
+D59, why this text: `model` | `guard_replaced` | `provider_failed` | `vague_question` | `no_tool` |
+`tool_rejected` | `refused`), `narrative_basis` (required, D59, what the text was built from: `model` |
+`results` | `lookup_message` | `nothing`; only the pairs in `loop.ALLOWED_PAIRS` are accepted, and
+`narrative_source` is `model` exactly when the basis is; the page's badge is one sentence for each),
+`results` (list of
 `{kind, data}` with one of the above as `data`, the main result first, D30), `query` (the main
 call's validated tool input, D30), `changed` (fields of the main query that differ from the
 previous answer's), `rank_changes` (follow-up rankings: `hub_id`, `hub_name`, `before`, `after`,
@@ -287,7 +290,7 @@ question, else `passed` or `failed: ...`; `scope_check`: null for template text,
 ### AuditRecord (JSON Lines)
 
 `time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `narrative_source`,
-`narrative_reason` (D59), `tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
+`narrative_reason` and `narrative_basis` (D59), `tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
 evidence, D36), `guard`, `refused`,
 `provider_error` (if any), `provider_retries` (the errors retried: a timeout, a lost connection,
 HTTP 429 or a 5xx, at most one per question; D45, D57), `provider`, `model`, `usage` (tokens),

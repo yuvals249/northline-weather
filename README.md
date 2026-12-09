@@ -78,7 +78,8 @@ uv run --env-file .env northline serve        # API and demo page on http://127.
 - **Using the page (D55):** each question gets one card: the answer, then its table, then the
   parameters, sources and method. Example questions on the empty page and follow-up chips under
   a ranking (from the answer's `follow_ups`, D59) fill the box without sending. Each answer has
-  one badge saying where its text came from (`narrative_reason`, D59). One question runs at a
+  one badge saying why it is this text and what it was built from (`narrative_reason` and
+  `narrative_basis`, D59). One question runs at a
   time; after 15 s the card says
   "Taking longer than usual...", and the page stops waiting after 75 s, since the server gives
   the model at most 60 s per question (D57). On a phone (under 640 px) the tables become one card
@@ -120,7 +121,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 727 tests and runs in about 13 seconds. A fixture blocks every network
+The offline suite has 732 tests and runs in about 13 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
