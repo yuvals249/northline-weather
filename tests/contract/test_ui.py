@@ -627,8 +627,7 @@ def test_d55_page_disables_ask_while_a_question_runs(api_client):
     shows "Working on it..." in the question's card, and respects reduced motion."""
     html = api_client.get("/").text
     assert "Northline.createAskLock(" in html and "lock.run(function () { return session.ask(q, conversationId); })" in html
-    assert "askButton.disabled = busy;" in html and "newButtons.forEach(function (b) { b.disabled = busy; });" in html
-    assert 'document.getElementById("new"), document.getElementById("new-top")' in html  # both New conversation buttons
+    assert "askButton.disabled = busy;" in html and "newButton.disabled = busy;" in html
     assert "if (lock.busy()) return;" in html
     assert 'class="pending" role="status">Working on it...' in html and 'entry.querySelector(".pending").remove();' in html
     assert "prefers-reduced-motion" in html and 'aria-live="polite"' in html
@@ -775,8 +774,7 @@ def test_fix_round_question_box_is_pinned_at_every_width_from_the_first_view(api
     assert "\n  .empty { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center;" in style
     phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
     assert ".ask { flex-wrap: nowrap;" in phone
-    assert "body.started .top button.new-top { display: inline-flex; }" in phone
-    assert 'document.body.classList.toggle("started", started);' in html
+
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -1155,3 +1153,18 @@ def test_fix_round_2_explanation_stacks_into_cards_on_phones(make_ask_client, ap
     phone = style.split("/* fix round 2: under 640 px the explanation stacks", 1)[1].split("\n  }\n", 1)[0]
     assert "section.explanation .explain-table tbody tr { display: block;" in phone
     assert "section.explanation .explain-table tbody td[data-label]::before { content: attr(data-label);" in phone
+
+
+
+def test_fix_round_2_one_new_conversation_control_on_phones(api_client):
+    """Live check at 390 px: during a conversation the header showed a "New conversation" text
+    button while the box showed the "+", two controls for one action. The header one existed only
+    for phones (hidden from 640 px up), so it is gone: the box's button is the only one, a "+"
+    on a phone and "New conversation" on wider screens."""
+    html = api_client.get("/").text
+    assert html.count("New conversation</button>") == 1
+    assert 'id="new-top"' not in html and "new-top" not in html and "body.started" not in html
+    header = html.split("<header", 1)[1].split("</header>", 1)[0]
+    assert "New conversation" not in header
+    assert '<button type="button" id="new" aria-label="New conversation" title="New conversation">New conversation</button>' in html
+    assert 'var newButton = document.getElementById("new");' in html and "newButton.disabled = busy;" in html

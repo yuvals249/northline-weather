@@ -37,7 +37,6 @@
   h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
   h1 .product { font-weight: 400; color: #c3cedd; }
   .top .intro { color: #c3cedd; font-size: 13px; margin: 2px 0 0; }
-  .top button.new-top { display: none; height: 32px; padding: 0 8px; border-color: transparent; color: #c3cedd; font-size: 13px; }
   .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #signin-status { color: #e2e8f0; font-size: 13px; font-weight: 500; }
   #signin-message { flex-basis: 100%; color: #fca5a5; font-size: 13px; }
@@ -317,9 +316,7 @@
     .brand { flex: 1 1 100%; }
     .signin { flex: 1 1 auto; }
     .signin input { flex: 1 1 auto; width: auto; }
-    /* a compact box on phones: the field and Ask on one row; New conversation moves to the
-       sign-in row of the header as a small text button, once there is a conversation */
-    body.started .top button.new-top { display: inline-flex; }
+    /* a compact box on phones: the field, Ask and New conversation (as "+") on one row */
     .ask { flex-wrap: nowrap; padding: 8px; }
     /* 16 px: iOS Safari zooms into a smaller field on focus */
     .ask input { flex: 1 1 auto; min-width: 0; font-size: 16px; padding: 0 10px; }
@@ -358,7 +355,6 @@
       <button type="button" id="change-token">Change token</button>
       <span id="signin-message" class="error" role="alert"></span>
     </form>
-    <button type="button" id="new-top" class="new-top">New conversation</button>
   </div>
 </header>
 <main class="wrap">
@@ -385,12 +381,12 @@
   var question = document.getElementById("question");
   var tokenInput = document.getElementById("token");
   var askButton = document.getElementById("ask-button");
-  // New conversation: next to Ask, and on phones in the header row (one handler for both)
-  var newButtons = [document.getElementById("new"), document.getElementById("new-top")];
+  // New conversation: one control, in the box at every width (on a phone it shows as "+")
+  var newButton = document.getElementById("new");
   // One question at a time (D55): Ask and New conversation are disabled until it is answered
   var lock = Northline.createAskLock(function (busy) {
     askButton.disabled = busy;
-    newButtons.forEach(function (b) { b.disabled = busy; });
+    newButton.disabled = busy;
   });
   var phone = window.matchMedia("(max-width: 640px)");  // the same breakpoint as the phone CSS
   phone.addEventListener("change", function () { showEmpty(); });
@@ -402,7 +398,6 @@
   function showEmpty() {
     var started = log.children.length > 0;
     empty.hidden = started;
-    document.body.classList.toggle("started", started);
     var P = Northline.PLACEHOLDERS;
     question.placeholder = started ? (phone.matches ? P.followUpPhone : P.followUp) : (phone.matches ? P.emptyPhone : P.empty);
   }
@@ -481,13 +476,11 @@
     showBar();
   });
 
-  newButtons.forEach(function (b) {
-    b.addEventListener("click", function () {
-      conversationId = null;
-      log.innerHTML = "";
-      showEmpty();
-      question.focus();
-    });
+  newButton.addEventListener("click", function () {
+    conversationId = null;
+    log.innerHTML = "";
+    showEmpty();
+    question.focus();
   });
 
   document.getElementById("ask").addEventListener("submit", function (ev) {
