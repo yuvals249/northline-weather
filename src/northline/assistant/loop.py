@@ -236,9 +236,45 @@ def _evidence_calls(cfg: Config, reason: str, hubs: list[str], hazards: list[str
     return []
 
 
+def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, current_snapshot_id: str | None) -> Outcome:
+    """D58: the fixed clarifying reply, without a model request. The conversation's history and
+    main query stay as they were (D34), so the next follow-up starts from the previous answer."""
+    snap = conv.snapshot
+    newer = current_snapshot_id if current_snapshot_id and current_snapshot_id != snap.snapshot_id else None
+    notices = (
+        [
+            f"This conversation stays on snapshot {snap.snapshot_id} (data as of {snap.data_as_of}) so its answers "
+            f"stay comparable; a newer snapshot {newer} exists. Start a new conversation to use it."
+        ]
+        if newer
+        else []
+    )
+    answer = Answer(
+        conversation_id=conv.id,
+        narrative="\n".join([template.VAGUE_ANSWER, *notices]),
+        narrative_source="template",
+        results=[],
+        query=None,
+        changed=[],
+        notices=notices,
+        newer_snapshot_id=newer,
+        refused=False,
+        refusal_reason=None,
+        guard=GuardInfo(numbers_checked=0, passed=True, replaced=False, failed_numbers=[]),
+        provider=provider.name,
+        model=provider.model,
+        snapshot_id=snap.snapshot_id,
+        data_as_of=snap.data_as_of,
+        config_version=cfg.version,
+    )
+    return Outcome(answer, [], None, Usage(), 0)
+
+
 def ask(
     cfg: Config, provider: LLMProvider, conv: Conversation, question: str, current_snapshot_id: str | None = None
 ) -> Outcome:
+    if guard_mod.is_vague(question):
+        return _vague_outcome(cfg, provider, conv, current_snapshot_id)  # D58: the model is not called
     instructions = build_instructions(cfg, conv.last_query)
     tools = tool_schemas(cfg)
     max_requests = cfg.settings.llm.max_requests_per_question

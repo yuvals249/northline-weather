@@ -66,6 +66,26 @@ def check_question(cfg: Config, question: str) -> str:
     return text
 
 
+# D58: a question with nothing to look up gets a fixed clarifying reply and never reaches the
+# model, which (forced to call a tool by the re-ask) would otherwise rerun the previous query.
+# Two cases only, so anything else still goes to the model:
+# - content-free: no letter or digit in any script ("?", "...", an emoji). str.isalnum() is
+#   Unicode-aware, so a question in Hebrew, Arabic, Chinese or any other script is never caught;
+# - exactly one of these filler words, ignoring case and the punctuation around it ("Hmm?",
+#   "more", "ok."); any number of m's counts as "hmm". Kept short on purpose: add a word only
+#   when a real question can never be just that word.
+FILLER_WORDS = ("hmm", "huh", "ok", "okay", "more", "what", "and", "so")
+
+
+def is_vague(question: str) -> bool:
+    text = (question or "").strip()
+    if not any(ch.isalnum() for ch in text):
+        return True
+    word = re.sub(r"^\W+|\W+$", "", text).casefold()
+    word = re.sub(r"^hm+$", "hmm", word)
+    return word in FILLER_WORDS
+
+
 class DailyLimiter:
     """Questions per user per UTC day, in memory (reset when the server restarts)."""
 
