@@ -806,13 +806,21 @@
     return out;
   }
 
+  // Fix round, item 5: what the page is, said once, permanently, under the question box (FR-010:
+  // the reader knows which text is computed and which is written by the model). It is not repeated
+  // in the welcome: on the empty page the two copies were on screen together.
+  var DISCLOSURE = "Answers come from stored NOAA data with a fixed ranking method. The table and figures are " +
+    "computed by the system; the text above them is written by a language model and checked against them.";
+  // Fix round, item 6: the box says what to ask on an empty page, and invites a follow-up after
+  var PLACEHOLDERS = { empty: "Ask about a hub, a region or a hazard...", followUp: "Ask a follow-up or a new question..." };
+
   function renderExamples() {
     return '<h2 class="empty-title">Ask about weather risk at Northline\'s freight hubs</h2>' +
       '<p class="empty-sub">Try one of these, or write your own. A click puts the question in the box; nothing is sent until you press Ask.</p>' +
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

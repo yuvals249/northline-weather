@@ -625,7 +625,8 @@ def test_d55_page_disables_ask_while_a_question_runs(api_client):
     shows "Working on it..." in the question's card, and respects reduced motion."""
     html = api_client.get("/").text
     assert "Northline.createAskLock(" in html and "lock.run(function () { return session.ask(q, conversationId); })" in html
-    assert "askButton.disabled = busy;" in html and "newButton.disabled = busy;" in html
+    assert "askButton.disabled = busy;" in html and "newButtons.forEach(function (b) { b.disabled = busy; });" in html
+    assert 'document.getElementById("new"), document.getElementById("new-top")' in html  # both New conversation buttons
     assert "if (lock.busy()) return;" in html
     assert 'class="pending" role="status">Working on it...' in html and 'entry.querySelector(".pending").remove();' in html
     assert "prefers-reduced-motion" in html and 'aria-live="polite"' in html
@@ -757,14 +758,41 @@ def test_d55_summary_strip_comes_from_the_main_ranking(make_ask_client):
     assert "summary" not in render(client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json())
 
 
-def test_d55_question_box_is_pinned_on_wide_screens_only(api_client):
-    """The question box sits under the conversation; from 900 px it stays at the bottom of the
-    viewport, with scroll padding so a focused element is never hidden behind it."""
+def test_fix_round_question_box_is_pinned_at_every_width_from_the_first_view(api_client):
+    """Item 1, reversing the wide-screens-only pin: the page is one full-height column, the
+    welcome fills the space above the box, so the box is at the bottom from the first view and
+    does not jump when the first answer arrives; on phones it is compact (field and Ask on one
+    row, New conversation in the header row). Scroll padding keeps focus clear of the box."""
     html = api_client.get("/").text
-    assert html.index('id="log"') < html.index('<div class="composer">') < html.index('id="ask"')
-    wide = html.split("@media (min-width: 900px) {", 1)[1].split("\n  }", 1)[0]
-    assert ".composer { position: sticky; bottom: 0;" in wide and "scroll-padding-bottom:" in wide
-    assert "position: sticky" not in html.split("@media (min-width: 900px) {", 1)[0]  # static below 900 px
+    assert html.index('id="log"') < html.index('<div class="composer">') < html.index('id="ask"') < html.index('id="disclosure"')
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    base = style.split("@media", 1)[0]
+    assert ".composer { position: sticky; bottom: 0;" in base and "scroll-padding-bottom:" in base
+    assert "min-height: 100dvh; display: flex; flex-direction: column;" in base
+    assert "main.wrap { flex: 1 0 auto; display: flex; flex-direction: column;" in base
+    assert "\n  .empty { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center;" in style
+    phone = style.split("@media (max-width: 640px) {", 1)[1].split("\n  }", 1)[0]
+    assert ".ask { flex-wrap: nowrap;" in phone and ".ask #new { display: none; }" in phone
+    assert "body.started .top button.new-top { display: inline-flex; }" in phone
+    assert 'document.body.classList.toggle("started", started);' in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_tagline_disclosure_and_placeholders(api_client):
+    """Items 5 and 6: the header has a one-line tagline; the disclosure sentence (FR-010) is a
+    permanent line under the box (once: a second copy in the welcome was on screen with it);
+    the placeholder invites a first question, then a follow-up."""
+    html = api_client.get("/").text
+    disclosure, placeholders, welcome = node_eval("[ui.DISCLOSURE, ui.PLACEHOLDERS, ui.renderExamples()]")
+    assert disclosure.startswith("Answers come from stored NOAA data with a fixed ranking method.")
+    assert "checked against them." in disclosure
+    assert '<p class="meta intro">Weather risk at Northline\'s freight hubs, from stored NOAA data</p>' in html
+    assert "Answers come from stored NOAA data" not in html.split("<header", 1)[1].split("</header>", 1)[0]
+    assert 'document.getElementById("disclosure").textContent = Northline.DISCLOSURE;' in html
+    assert disclosure not in welcome
+    assert placeholders == {"empty": "Ask about a hub, a region or a hazard...", "followUp": "Ask a follow-up or a new question..."}
+    assert f'placeholder="{placeholders["empty"]}"' in html
+    assert "question.placeholder = started ? Northline.PLACEHOLDERS.followUp : Northline.PLACEHOLDERS.empty;" in html
 
 
 ABORT_JS = r"""

@@ -21,18 +21,22 @@
     --ease: cubic-bezier(0.25, 1, 0.5, 1);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+  /* fix round, item 1: the page is one full-height column, so the question box sits at the
+     bottom from the first view and never jumps when the first answer arrives */
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
   [hidden] { display: none !important; }
 
   /* header: identity and the sign-in bar (D52) */
-  .top { background: var(--navy); color: #fff; }
+  .top { flex: none; background: var(--navy); color: #fff; }
   .top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding-top: 20px; padding-bottom: 20px; }
   .brand { display: flex; align-items: flex-start; gap: 12px; }
   .mark { flex: none; margin-top: 2px; }
   h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
   h1 .product { font-weight: 400; color: #c3cedd; }
-  .top .intro { color: #c3cedd; font-size: 13px; margin: 4px 0 0; max-width: 64ch; }
+  .top .intro { color: #c3cedd; font-size: 13px; margin: 2px 0 0; }
+  .top button.new-top { display: none; height: 32px; padding: 0 8px; border-color: transparent; color: #c3cedd; font-size: 13px; }
   .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #signin-status { color: #e2e8f0; font-size: 13px; font-weight: 500; }
   #signin-message { flex-basis: 100%; color: #fca5a5; font-size: 13px; }
@@ -63,18 +67,18 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   input:focus-visible { outline-offset: 0; border-color: var(--accent); }
 
-  /* question box: under the conversation; on a wide screen it stays at the bottom of the
-     viewport while the conversation scrolls above it (D55) */
-  main.wrap { padding-top: 8px; padding-bottom: 32px; }
-  .composer { margin-top: 24px; }
-  @media (min-width: 900px) {
-    .composer { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; padding: 12px 0 16px; background: var(--bg); }
-    /* keyboard focus and in-page scrolling keep clear of the pinned box */
-    html { scroll-padding-bottom: 112px; }
-  }
+  /* question box: pinned to the bottom of the viewport at every width while the conversation
+     scrolls above it (D55, fix round item 1); the disclosure line sits under it (item 5) */
+  main.wrap { flex: 1 0 auto; display: flex; flex-direction: column; padding-top: 8px; }
+  #log { flex: 1 0 auto; }
+  #empty:not([hidden]) ~ #log { flex-grow: 0; }
+  .composer { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; padding: 12px 0 12px; background: var(--bg); }
+  /* keyboard focus and in-page scrolling keep clear of the pinned box */
+  html { scroll-padding-bottom: 140px; }
   .ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .ask input { flex: 1 1 280px; height: 40px; font-size: 15px; }
   .ask button { height: 40px; }
+  .disclosure { margin: 8px auto 0; max-width: 92ch; color: var(--muted); font-size: 12px; text-align: center; }
 
   /* one turn per question: the question as a bubble, the answer as a card */
   .turn { margin-top: 24px; }
@@ -204,7 +208,8 @@
   .csv { height: 32px; font-size: 13px; }
 
   /* question chips: examples on the empty page, follow-ups under a ranking (D55) */
-  .empty { margin-top: 24px; padding: 32px; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  /* the welcome fills the free space above the box, its content centred (item 1) */
+  .empty { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 32px 0; text-align: center; }
   .empty-title { margin: 0 0 4px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
   .empty-sub { margin: 0 auto 16px; max-width: 60ch; color: var(--muted); font-size: 13px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -219,9 +224,21 @@
     .wrap { padding: 0 16px; }
     .answer { padding: 20px 16px; }
     .question { max-width: 92%; }
-    .signin { width: 100%; }
+    .top .wrap { gap: 12px 16px; padding-top: 16px; padding-bottom: 16px; }
+    .brand { flex: 1 1 100%; }
+    .signin { flex: 1 1 auto; }
     .signin input { flex: 1 1 auto; width: auto; }
-    .ask button { flex: 1 1 auto; justify-content: center; }
+    /* a compact box on phones: the field and Ask on one row; New conversation moves to the
+       sign-in row of the header as a small text button, once there is a conversation */
+    body.started .top button.new-top { display: inline-flex; }
+    .ask { flex-wrap: nowrap; padding: 8px; }
+    /* 16 px: iOS Safari zooms into a smaller field on focus */
+    .ask input { flex: 1 1 auto; min-width: 0; font-size: 16px; padding: 0 10px; }
+    .ask input::placeholder { font-size: 13px; }  /* the full placeholder fits a 390 px phone */
+    .ask #new { display: none; }
+    .composer { padding: 8px 0; }
+    .disclosure { margin-top: 6px; font-size: 11px; line-height: 1.4; }
+    html { scroll-padding-bottom: 150px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before { transition: none !important; animation: none !important; }
@@ -239,8 +256,7 @@
       </svg>
       <div>
         <h1>Northline <span class="product">hub weather risk</span></h1>
-        <p class="meta intro">Answers come from stored NOAA data with a fixed ranking method. The table and figures are
-        computed by the system; the text above them is written by a language model and checked against them.</p>
+        <p class="meta intro">Weather risk at Northline's freight hubs, from stored NOAA data</p>
       </div>
     </div>
     <form id="signin" class="signin" autocomplete="off">
@@ -251,6 +267,7 @@
       <button type="button" id="change-token">Change token</button>
       <span id="signin-message" class="error" role="alert"></span>
     </form>
+    <button type="button" id="new-top" class="new-top">New conversation</button>
   </div>
 </header>
 <main class="wrap">
@@ -258,10 +275,11 @@
   <div id="log" aria-live="polite"></div>
   <div class="composer">
     <form id="ask" class="ask">
-      <input id="question" type="text" maxlength="500" placeholder="Which Midwest hubs get hit worst in winter?" aria-label="Question" autocomplete="off">
+      <input id="question" type="text" maxlength="500" placeholder="Ask about a hub, a region or a hazard..." aria-label="Question" autocomplete="off">
       <button type="submit" id="ask-button" class="primary">Ask</button>
       <button type="button" id="new">New conversation</button>
     </form>
+    <p id="disclosure" class="disclosure"></p>
   </div>
 </main>
 <script src="/app.js"></script>
@@ -276,17 +294,22 @@
   var question = document.getElementById("question");
   var tokenInput = document.getElementById("token");
   var askButton = document.getElementById("ask-button");
-  var newButton = document.getElementById("new");
+  // New conversation: next to Ask, and on phones in the header row (one handler for both)
+  var newButtons = [document.getElementById("new"), document.getElementById("new-top")];
   // One question at a time (D55): Ask and New conversation are disabled until it is answered
   var lock = Northline.createAskLock(function (busy) {
     askButton.disabled = busy;
-    newButton.disabled = busy;
+    newButtons.forEach(function (b) { b.disabled = busy; });
   });
   var empty = document.getElementById("empty");
   empty.innerHTML = Northline.renderExamples();
-  // the examples show only while the conversation is empty
+  document.getElementById("disclosure").textContent = Northline.DISCLOSURE;
+  // the examples show only while the conversation is empty; the placeholder follows (item 6)
   function showEmpty() {
-    empty.hidden = log.children.length > 0;
+    var started = log.children.length > 0;
+    empty.hidden = started;
+    document.body.classList.toggle("started", started);
+    question.placeholder = started ? Northline.PLACEHOLDERS.followUp : Northline.PLACEHOLDERS.empty;
   }
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -342,10 +365,13 @@
     showBar();
   });
 
-  newButton.addEventListener("click", function () {
-    conversationId = null;
-    log.innerHTML = "";
-    showEmpty();
+  newButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      conversationId = null;
+      log.innerHTML = "";
+      showEmpty();
+      question.focus();
+    });
   });
 
   document.getElementById("ask").addEventListener("submit", function (ev) {
