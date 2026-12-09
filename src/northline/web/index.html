@@ -206,6 +206,31 @@
   .rank-table th { white-space: normal; }
   .rank-table th:nth-child(n+4):not(:last-child) { min-width: 3.5rem; }
   .rank-table .cov { display: block; margin-top: 2px; }
+  /* fix round 2: under 640 px the ranking stacks, one card per hub: rank and hub (with its station
+     line) on top, then the score and each measure as a labelled row, then the notes; nothing
+     scrolls sideways and the score is never cut off. Wider screens keep the table. */
+  @media (max-width: 640px) {
+    .rank-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .rank-table, .rank-table tbody { display: block; width: auto; }
+    section.ranking .rank-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px;
+      padding: 12px; border-bottom: 1px solid var(--border); }
+    section.ranking .rank-table tbody tr:last-child { border-bottom: 0; }
+    section.ranking .rank-table tbody td { display: block; width: auto; min-width: 0; padding: 0; border: 0; background: none;
+      white-space: normal; text-align: left; box-shadow: none; }
+    section.ranking .rank-table tbody td.score-cell, section.ranking .rank-table tbody td.fig, section.ranking .rank-table tbody td.notes { grid-column: 1 / -1; }
+    section.ranking .rank-table tbody td.score-cell, section.ranking .rank-table tbody td.fig {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border); }
+    section.ranking .rank-table tbody td.score-cell { margin-top: 10px; align-items: center; }
+    section.ranking .rank-table tbody td[data-label]::before { content: attr(data-label); margin-right: auto; color: var(--muted); font-size: 12px; }
+    section.ranking .rank-table tbody td.score-cell .bar { order: 2; margin: 0; }
+    section.ranking .rank-table tbody td.fig .val { white-space: nowrap; }
+    section.ranking .rank-table tbody td.fig .cov { display: inline; margin: 0 0 0 4px; }
+    section.ranking .rank-table tbody td.notes { padding-top: 6px; border-top: 1px solid var(--border); color: var(--fg-2); }
+    section.ranking .rank-table tbody td.notes:empty { display: none; }
+    section.ranking .rank-table tbody td .where { max-width: none; }
+    section.ranking .rank-table tbody tr.moved { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+    section.ranking .rank-table tbody .was { display: inline; margin: 0 0 0 4px; }
+  }
   tr.moved td { background: var(--accent-tint); }
   tr.moved td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
   .was { display: block; margin-top: 4px; font-weight: 400; white-space: nowrap; }

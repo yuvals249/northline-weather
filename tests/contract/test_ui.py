@@ -80,7 +80,7 @@ def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_cli
     assert '<span class="status">insufficient data</span>' in section
     assert 'data-hub="echo"' not in html.split('<div class="not-ranked">', 1)[0]  # not given a rank
     # D19: alpha's ice is shown as "not applicable", never as 0
-    alpha_row = re.search(r'<tr data-hub="alpha">(.*?)</tr>', html).group(1)
+    alpha_row = re.search(r'<tr data-hub="alpha"[^>]*>(.*?)</tr>', html).group(1)
     assert '<span class="status">not applicable</span>' in alpha_row
     ice = next(f for f in next(r for r in data["rows"] if r["hub_id"] == "alpha")["figures"] if f["measure_id"] == "ice_storms")
     assert ice["value"] is None and ice["status"] == "not_applicable"
@@ -89,7 +89,7 @@ def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_cli
     assert 'data-csv="/v1/rankings/winter.csv"' in html
     # D22: column headers are readable names, with the full config label on hover
     labels = {m["id"]: m["label"] for m in data["parameters_used"]["measures"]}
-    headers = re.findall(r'<th title="([^"]*)">([^<]*)</th>', html)
+    headers = re.findall(r'<th role="columnheader" title="([^"]*)">([^<]*)</th>', html)
     assert headers == [(labels[m], m.replace("_", " ").capitalize()) for m in data["query"]["measures"]]
     assert "<th>cold_days</th>" not in html
 
@@ -269,7 +269,7 @@ def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
     assert '<p class="meta changed">Changed from the previous answer: excluded hazards</p>' in html
     assert second["rank_changes"]
     for c in second["rank_changes"]:
-        assert f'<tr data-hub="{c["hub_id"]}" class="moved">' in html
+        assert f'<tr data-hub="{c["hub_id"]}" class="moved" role="row">' in html
         before = "not ranked" if c["before"] is None else c["before"]
         assert f'<span class="was">(was {before})</span>' in html
     third = client.post("/v1/ask", json={"question": "winter, without heat", "conversation_id": first["conversation_id"]}, headers=T1).json()
@@ -1106,3 +1106,27 @@ def test_fix_round_2_two_windows_sit_on_separate_lines_in_the_strip(api_client):
     assert ".tile .win { display: block; }" in style
     phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
     assert ".tile .win" not in phone and "span.win" not in phone  # still a block on a phone
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_2_ranking_stacks_into_cards_on_phones(api_client):
+    """Independent check at 390 px: each Hub cell was crowded (rows about 250 px), the score was cut
+    off at the right edge and the figures needed sideways scrolling. Under 640 px the same table
+    stacks into one card per hub, nothing folded: rank and hub with its station line, then the
+    score and each measure as a labelled row, then the notes. Wider screens keep the table."""
+    data = api_client.get("/v1/rankings/all", headers=T1).json()
+    html = render_ranking(data)
+    assert '<table class="rank-table" role="table">' in html
+    for row in data["rows"]:
+        tr = _row(html, row["hub_id"])
+        assert tr.startswith(' role="row"><td role="cell" class="rank-cell">') or ' role="row"><td role="cell" class="rank-cell">' in tr
+        assert '<td role="cell" class="hub-cell"><span class="hub">' in tr and '<td role="cell" class="score-cell" data-label="Score">' in tr
+        labels = re.findall(r'<td role="cell" class="fig" data-label="([^"]+)">', tr)
+        assert labels == [f["measure_id"].replace("_", " ").capitalize() for f in row["figures"]]
+        assert '<td role="cell" class="notes">' in tr
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    phone = style.split("/* fix round 2: under 640 px the ranking stacks", 1)[1].split("\n  }\n", 1)[0]
+    assert "section.ranking .rank-table tbody tr { display: grid;" in phone
+    assert "section.ranking .rank-table tbody td[data-label]::before { content: attr(data-label);" in phone
+    assert "section.ranking .rank-table tbody td.notes:empty { display: none; }" in phone
+    assert "details" not in phone  # nothing folded (option 3)

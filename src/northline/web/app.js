@@ -182,25 +182,28 @@
     html += '<div class="section-head"><h3>Ranking <span class="sub">' + esc(p.region.name) + "</span></h3>" +
       '<button type="button" class="csv" data-csv="' + esc(csvUrl(r.query)) + '">Download CSV</button></div>';
 
-    var table = '<table class="rank-table"><thead><tr><th>#</th><th>Hub</th><th>Score</th>';
+    // Fix round 2: under 640 px the same table stacks into one card per hub (CSS); data-label
+    // names each figure there, and the explicit roles keep the table semantics for screen readers.
+    var table = '<table class="rank-table" role="table"><thead role="rowgroup"><tr role="row">' +
+      '<th role="columnheader">#</th><th role="columnheader">Hub</th><th role="columnheader">Score</th>';
     measures.forEach(function (m) {
-      table += '<th title="' + esc(labels[m] || m) + '">' + esc(measureName(m)) + "</th>";
+      table += '<th role="columnheader" title="' + esc(labels[m] || m) + '">' + esc(measureName(m)) + "</th>";
     });
-    table += "<th>Notes</th></tr></thead><tbody>";
+    table += '<th role="columnheader">Notes</th></tr></thead><tbody role="rowgroup">';
     var moved = {};
     (changes || []).forEach(function (c) { moved[c.hub_id] = c; });
     r.rows.forEach(function (row) {
       var mv = moved[row.hub_id];
-      table += '<tr data-hub="' + esc(row.hub_id) + '"' + (mv ? ' class="moved"' : "") + '><td><span class="rank' +
+      table += '<tr data-hub="' + esc(row.hub_id) + '"' + (mv ? ' class="moved"' : "") + ' role="row"><td role="cell" class="rank-cell"><span class="rank' +
         (row.rank === 1 ? " first" : "") + '">' + row.rank + "</span>" +
         (mv ? ' <span class="was">(was ' + (mv.before === null ? "not ranked" : mv.before) + ")</span>" : "") +
-        '</td><td><span class="hub">' + esc(row.hub_name) + "</span>" +
-        locationHtml(row.location) + "</td><td>" + scoreCell(row.score) + "</td>";
+        '</td><td role="cell" class="hub-cell"><span class="hub">' + esc(row.hub_name) + "</span>" +
+        locationHtml(row.location) + '</td><td role="cell" class="score-cell" data-label="Score">' + scoreCell(row.score) + "</td>";
       row.figures.forEach(function (f) {
-        table += "<td>" + figureCell(f) + "</td>";
+        table += '<td role="cell" class="fig" data-label="' + esc(measureName(f.measure_id)) + '">' + figureCell(f) + "</td>";
       });
       var notes = row.tied_with.length ? "tied with " + row.tied_with.join(", ") : "";
-      table += "<td>" + esc(notes) + gapsNotes(row.figures) + "</td></tr>";
+      table += '<td role="cell" class="notes">' + esc(notes) + gapsNotes(row.figures) + "</td></tr>";
     });
     table += "</tbody></table>";
     html += tableWrap("Ranking table", table);
