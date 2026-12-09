@@ -4,6 +4,37 @@ Northline Freight's analysts ask plain-English questions about weather risk at t
 12 hubs ("Which Midwest hubs get hit worst in winter?", "ok, and without heat?") and get an
 answer that is the same every time, with every number traced to public NOAA data.
 
+```mermaid
+flowchart LR
+    analysts["Analysts<br/>analyst page"] -->|HTTPS + token| api
+    portal["Planning portal<br/>later"] -.->|same API| api
+
+    subgraph service["FastAPI service"]
+        api["API<br/>sign-in, limits, audit log"]
+        assistant["Assistant<br/>tool loop and checks"]
+        engine["Engine<br/>rankings, figures, damage"]
+    end
+
+    api -->|structured endpoints| engine
+    api -->|POST /v1/ask| assistant
+    assistant <-->|question, tool calls| llm["xAI grok-4.7"]
+    assistant -->|read-only tools| engine
+    config["config/*.toml"] --> engine
+    engine -->|read-only| snapshot[("Snapshot<br/>SQLite")]
+    noaa["NOAA GHCN-Daily,<br/>Storm Events, HURDAT2"] --> refresh["Refresh<br/>only network code"]
+    refresh -->|publishes a new snapshot| snapshot
+```
+
+The architecture in detail: [design document, section 4](docs/design.md#4-architecture).
+
+![A winter ranking answer with its summary, checked text and table](docs/images/ranking-answer.png)
+
+*A winter ranking answer with its summary, checked text and table.*
+
+![Not-ranked hubs, parameters, sources and method under every answer](docs/images/ranking-sources.png)
+
+*Not-ranked hubs, parameters, sources and method under every answer.*
+
 - **Deterministic engine:** every count, score and ranking is computed by Python code from a
   stored data snapshot.
 - **The language model's role:** xAI Grok picks read-only lookups and writes a few sentences
