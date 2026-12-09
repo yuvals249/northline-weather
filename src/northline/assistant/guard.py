@@ -289,16 +289,24 @@ def claimed_changes(narrative: str, hazards: list[str], regions: dict[str, str])
     return out
 
 
+# D56: the tools whose input has exclude_hazards and region; a follow-up claim is checked against these
+RANKING_TOOLS = ("rank_hubs", "explain_ranking")
+
+
 def followup_check(narrative: str, query: dict[str, Any] | None, hazards: list[str], regions: dict[str, str]) -> str:
     """'passed', or 'failed: ...' naming the first change the narrative claims that the tool
     input does not contain (contracts/tools.md: such a narrative is replaced by the template).
-    D56: a claim is checked only against a query that has that parameter (rankings and
-    explanations); a lookup, comparison or damage answer cannot exclude a hazard or pick a region."""
+    D56: decided by the tool, not by which keys the input has. A ranking or an explanation
+    (RANKING_TOOLS) is always checked, a missing exclude_hazards meaning none and a missing
+    region meaning all hubs; only a tool that cannot take those parameters (lookup, comparison,
+    damage, changes) skips the check, since its answer cannot exclude a hazard or pick a region."""
     q = query or {}
+    if q.get("tool") is not None and q["tool"] not in RANKING_TOOLS:
+        return "passed"
     for kind, value, phrase in claimed_changes(narrative, hazards, regions):
-        if kind == "exclude" and "exclude_hazards" in q and value not in (q.get("exclude_hazards") or []):
+        if kind == "exclude" and value not in (q.get("exclude_hazards") or []):
             return f"failed: says '{phrase}' but the tool input does not exclude {value}"
-        if kind == "region" and "region" in q and q.get("region") != value:
+        if kind == "region" and q.get("region") != value:
             return f"failed: says '{phrase}' but the tool input's region is {q.get('region') or 'all hubs'}"
     return "passed"
 

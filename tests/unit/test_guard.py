@@ -214,9 +214,9 @@ def test_d56_weather_spans_without_a_hazard_are_not_change_claims(text):
     assert guard.claimed_changes(text, ["snow", "heat", "hurricane"], {"midwest": "Midwest"}) == []
 
 
-def test_d56_claims_are_checked_only_against_queries_that_have_the_parameter():
-    """A lookup has no exclude_hazards or region, so it cannot contradict such a claim; a ranking
-    or explanation still fails when it says 'without snow' and does not exclude snow."""
+def test_d56_claims_are_checked_by_tool():
+    """A lookup cannot exclude a hazard or pick a region, so it is not checked; a ranking or
+    explanation still fails when it says 'without snow' and does not exclude snow."""
     hazards, regions = ["snow", "heat"], {"midwest": "Midwest"}
     lookup = {"tool": "get_hub_figures", "hub_id": "denver", "measures": ["snow_days"], "window": "calendar_year", "year": None}
     assert guard.followup_check("Without snow, only the Midwest counts.", lookup, hazards, regions) == "passed"
@@ -227,3 +227,24 @@ def test_d56_claims_are_checked_only_against_queries_that_have_the_parameter():
     assert guard.followup_check("Only the Midwest is shown.", ranking, hazards, regions).startswith("failed: says 'only the midwest'")
     explain = {"tool": "explain_ranking", "hub_id": "chicago", "group": "all", "exclude_hazards": ["heat"], "region": None}
     assert guard.followup_check("Without heat, Chicago stays first.", explain, hazards, regions) == "passed"
+
+
+@pytest.mark.parametrize(
+    "query, text, phrase",
+    [
+        ({"tool": "rank_hubs", "group": "winter"}, "Without snow, Kansas City is first.", "without snow"),
+        ({"tool": "rank_hubs", "group": "winter"}, "Midwest hubs only: Minneapolis leads.", "midwest hubs only"),
+        ({"tool": "explain_ranking", "hub_id": "chicago", "group": "all"}, "Without heat, Chicago stays first.", "without heat"),
+        ({"tool": "explain_ranking", "hub_id": "chicago", "group": "all"}, "Limited to the Midwest, Chicago is first.", "limited to the midwest"),
+    ],
+)
+def test_d56_a_ranking_with_omitted_arguments_is_still_checked(query, text, phrase):
+    """Review of 2d3cd37: the model may omit optional arguments; a missing exclude_hazards means
+    none excluded and a missing region means all hubs, so the claim must still fail."""
+    result = guard.followup_check(text, query, ["snow", "heat"], {"midwest": "Midwest"})
+    assert result.startswith(f"failed: says '{phrase}'"), result
+
+
+@pytest.mark.parametrize("tool", ["get_hub_figures", "compare_hubs", "get_reported_damage", "get_changes"])
+def test_d56_tools_without_those_parameters_are_not_checked(tool):
+    assert guard.followup_check("Without snow, Midwest hubs only.", {"tool": tool}, ["snow"], {"midwest": "Midwest"}) == "passed"
