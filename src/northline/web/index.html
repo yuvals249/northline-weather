@@ -186,7 +186,13 @@
   var log = document.getElementById("log");
   var question = document.getElementById("question");
   var tokenInput = document.getElementById("token");
+  var askButton = document.getElementById("ask-button");
   var newButton = document.getElementById("new");
+  // One question at a time (D55): Ask and New conversation are disabled until it is answered
+  var lock = Northline.createAskLock(function (busy) {
+    askButton.disabled = busy;
+    newButton.disabled = busy;
+  });
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Draw the sign-in bar from the session state; "Signed in." only for an accepted token.
@@ -216,7 +222,7 @@
     });
   }
 
-  // One card per question (D55): the question, then the answer or error.
+  // One card per question (D55): the question, then "Working on it...", then the answer or error.
   function add(html) {
     var div = document.createElement("div");
     div.className = "turn";
@@ -247,15 +253,17 @@
 
   document.getElementById("ask").addEventListener("submit", function (ev) {
     ev.preventDefault();
+    if (lock.busy()) return;  // a second Enter while a question runs sends nothing
     var q = question.value.trim();
     if (!q) return;
     if (session.state() !== "signed-in") {  // nothing is sent; the question stays in the box
       showBar(Northline.MESSAGES.signin);
       return;
     }
-    var entry = add('<p class="question">' + Northline.esc(q) + "</p>");
+    var entry = add('<p class="question">' + Northline.esc(q) + '</p><p class="pending" role="status">Working on it...</p>');
     question.value = "";
-    session.ask(q, conversationId).then(function (r) {
+    lock.run(function () { return session.ask(q, conversationId); }).then(function (r) {
+      entry.querySelector(".pending").remove();
       if (r.kind === "ok") {
         conversationId = r.body.conversation_id;
         entry.insertAdjacentHTML("beforeend", Northline.renderAnswer(r.body));

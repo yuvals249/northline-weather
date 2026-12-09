@@ -580,3 +580,51 @@ def test_each_failure_gets_its_own_message_under_the_question_and_keeps_the_toke
     ]
     assert {s["place"] for s in run["steps"][1:]} == {"log"}
     assert all(s["stored"] == "token-one" and s["bar"] == SIGNED_IN for s in run["steps"])  # only a 401 clears it
+
+
+# ---------------------------------------------------------------- one question at a time (D55)
+
+LOCK_JS = r"""
+const ui = require(APP);
+(async () => {
+  const states = [];
+  const lock = ui.createAskLock((b) => states.push(b));
+  let release;
+  let starts = 0;
+  const first = lock.run(() => { starts += 1; return new Promise((r) => { release = r; }); });
+  await Promise.resolve();
+  const busyWhileRunning = lock.busy();
+  const second = lock.run(() => { starts += 1; return Promise.resolve("second"); });  // a double click
+  release({ kind: "unauthorized" });
+  const firstResult = await first;
+  const busyAfter = lock.busy();
+  const third = await lock.run(() => Promise.resolve({ kind: "ok" }));
+  let rejected = null;
+  try { await lock.run(() => Promise.reject(new Error("boom"))); } catch (e) { rejected = e.message; }
+  process.stdout.write(JSON.stringify({ states, starts, busyWhileRunning, second, firstResult, busyAfter, third, rejected, busyEnd: lock.busy() }));
+})();
+"""
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_ask_lock_sends_one_question_at_a_time():
+    """A second start while a question runs is ignored; any outcome (here a 401) releases the lock."""
+    script = LOCK_JS.replace("APP", json.dumps(str(APP_JS)))
+    out = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+    assert out["starts"] == 1 and out["second"] is None and out["busyWhileRunning"] is True
+    assert out["firstResult"] == {"kind": "unauthorized"} and out["busyAfter"] is False
+    assert out["third"] == {"kind": "ok"}
+    assert out["rejected"] == "boom" and out["busyEnd"] is False  # a failure releases it too
+    assert out["states"] == [True, False, True, False, True, False]
+
+
+def test_d55_page_disables_ask_while_a_question_runs(api_client):
+    """The page sends questions through the lock, disables Ask and New conversation while busy,
+    shows "Working on it..." in the question's card, and respects reduced motion."""
+    html = api_client.get("/").text
+    assert "Northline.createAskLock(" in html and "lock.run(function () { return session.ask(q, conversationId); })" in html
+    assert "askButton.disabled = busy;" in html and "newButton.disabled = busy;" in html
+    assert "if (lock.busy()) return;" in html
+    assert 'class="pending" role="status">Working on it...' in html and 'entry.querySelector(".pending").remove();' in html
+    assert "prefers-reduced-motion" in html and 'aria-live="polite"' in html
+    assert "http://" not in html and "https://" not in html  # nothing loaded from the internet

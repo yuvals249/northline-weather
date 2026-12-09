@@ -613,7 +613,32 @@
     };
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  // One question at a time (D55): while /v1/ask runs, `run` ignores another start, so a double
+  // click or a second Enter cannot send the question twice or race the conversation ID.
+  // `onChange(busy)` lets the page disable Ask and New conversation; any outcome releases it.
+  function createAskLock(onChange) {
+    var busy = false;
+    function set(b) {
+      busy = b;
+      if (onChange) onChange(b);
+    }
+    return {
+      busy: function () { return busy; },
+      run: function (start) {
+        if (busy) return null;
+        set(true);
+        return Promise.resolve().then(start).then(function (r) {
+          set(false);
+          return r;
+        }, function (e) {
+          set(false);
+          throw e;
+        });
+      },
+    };
+  }
+
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, createAskLock: createAskLock, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);
