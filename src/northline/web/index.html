@@ -191,6 +191,9 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   button.chip { height: auto; min-height: 32px; padding: 6px 12px; white-space: normal; text-align: left; font-size: 13px; color: var(--fg-2);
     border-radius: 16px; border-color: var(--border-strong); }
+  .followups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .followups-label { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .followups .chips { justify-content: flex-start; }
   button.chip:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-tint); }
 
   @media (max-width: 640px) {

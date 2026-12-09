@@ -699,3 +699,30 @@ def test_d55_trust_badge_says_what_the_guard_did(make_ask_client):
     assert replaced["narrative_source"] == "template"
     html = render(replaced)
     assert "This text was built from the results by fixed rules" in html and "trust" not in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_follow_up_chips_fit_the_ranking(make_ask_client):
+    """A ranking answer ends with follow-up chips that fit it; other answers get none."""
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    data = answer["results"][0]["data"]
+    top = data["rows"][0]["hub_name"]
+
+    def chips(query: dict, excluded: list[str] | None = None) -> list[str]:
+        d = dict(data, query=dict(data["query"], **query))
+        d["parameters_used"] = dict(data["parameters_used"], excluded_hazards=excluded or [])
+        html = render(dict(answer, results=[{"kind": "ranking", "data": d}]))
+        group = html.split('<div class="followups" role="group" aria-label="Suggested follow-ups">', 1)[1].split("</div></div>", 1)[0]
+        return re.findall(r'<button type="button" class="chip" data-fill="([^"]*)">', group)
+
+    assert chips({"hazard_group": "winter", "region": None, "window": "history"}) == [f"Why is {top} first?", "Only last winter?", "Midwest only?"]
+    assert chips({"hazard_group": "winter", "region": "midwest", "window": "last_winter"}) == [f"Why is {top} first?", "All hubs?"]
+    assert chips({"hazard_group": "all", "region": None}) == [f"Why is {top} first?", "Without heat?", "Midwest only?"]
+    assert chips({"hazard_group": "all", "region": "midwest"}, ["heat"]) == [f"Why is {top} first?", "All hubs?"]
+    assert chips({"hazard_group": "hurricane", "region": None}) == [f"Why is {top} first?", "Midwest only?"]
+
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("decline", {"reason": "investment", "offer_evidence": ["golf"]})])])
+    refusal = client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json()
+    assert "followups" not in render(refusal)

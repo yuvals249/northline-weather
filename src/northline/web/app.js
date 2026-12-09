@@ -470,6 +470,11 @@
       if (res.kind === "damage") html += renderDamage(res.data);
       if (res.kind === "changes") html += renderChanges(res.data);
     });
+    var next = followUps(a);
+    if (next.length) {
+      html += '<div class="followups" role="group" aria-label="Suggested follow-ups"><span class="followups-label">Ask next</span>' +
+        '<div class="chips">' + chipsHtml(next) + "</div></div>";
+    }
     html += "</article>";
     return html;
   }
@@ -674,13 +679,27 @@
     }).join("");
   }
 
+  // Follow-ups for a ranking answer, from its main ranking (D30): why rank 1 is first; without
+  // heat on an all-hazards ranking that still has heat; last winter on a history winter ranking;
+  // and the other region view. Chips only fill the box (D55).
+  function followUps(a) {
+    var res = (a.results || []).filter(function (x) { return x.kind === "ranking"; })[0];
+    if (!res) return [];
+    var r = res.data, q = r.query, out = [];
+    if (r.rows.length) out.push("Why is " + r.rows[0].hub_name + " first?");
+    if (q.hazard_group === "all" && r.parameters_used.excluded_hazards.indexOf("heat") === -1) out.push("Without heat?");
+    if (q.hazard_group === "winter" && (!q.window || q.window === "history")) out.push("Only last winter?");
+    out.push(q.region ? "All hubs?" : "Midwest only?");
+    return out;
+  }
+
   function renderExamples() {
     return '<h2 class="empty-title">Ask about weather risk at Northline\'s freight hubs</h2>' +
       '<p class="empty-sub">Try one of these, or write your own. A click puts the question in the box; nothing is sent until you press Ask.</p>' +
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);
