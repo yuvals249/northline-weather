@@ -1027,6 +1027,24 @@ def test_fix_round_2_a_new_question_scrolls_to_the_top_above_the_box(api_client)
     assert 'div.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });' in html
 
 
+def test_typing_in_the_question_field_never_scrolls_the_page(api_client):
+    """Browser finding on 3293ba5: with answers on the page and the view scrolled up, every key in
+    the question field (letters, Space, Backspace) scrolled the page down by 70 px at 1440 and 63
+    px at 390. The scroll padding that keeps focus clear of the pinned box covered the field
+    itself, so the browser scrolled to bring the caret above it, and the sticky box moved with the
+    page. While focus is in the box the padding is 0, at every width; focus in the answers keeps
+    it. Nothing listens to keys or input to scroll."""
+    html = api_client.get("/").text
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    rule = "html:has(.composer :focus) { scroll-padding-bottom: 0; }"
+    base = style.split("@media", 1)[0]
+    assert rule in base  # outside any media query, so at every width
+    assert "html { --box-h: 140px; scroll-padding-bottom: calc(var(--box-h) + 16px); }" in base
+    script = html.split("<script>", 1)[1] if "<script>" in html else html.split("</style>", 1)[1]
+    for listener in ('"keydown"', '"keyup"', '"keypress"', '"input"', '"beforeinput"'):
+        assert listener not in script and listener not in APP_JS.read_text(), listener
+
+
 
 def test_fix_round_2_scroll_hint_goes_once_the_table_is_scrolled_to_its_end(api_client):
     """Item 3: the hint stayed after the table was scrolled to its end; it now follows the fade."""

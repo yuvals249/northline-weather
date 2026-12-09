@@ -76,6 +76,10 @@
   /* keyboard focus and in-page scrolling keep clear of the pinned box: --box-h is the box's real
      height, disclosure line included, measured by the page (fix round 2, item 1) */
   html { --box-h: 140px; scroll-padding-bottom: calc(var(--box-h) + 16px); }
+  /* ...but not while focus is in the box itself: the field sits inside that padding, so the
+     browser scrolled the page on every key to bring the caret above it, and the sticky box moved
+     with the page, so each key scrolled again */
+  html:has(.composer :focus) { scroll-padding-bottom: 0; }
   .ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .ask input { flex: 1 1 280px; height: 40px; font-size: 15px; }
   .ask button { height: 40px; }
