@@ -706,30 +706,23 @@ def test_d55_trust_badge_says_what_the_guard_did(make_ask_client):
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
-def test_d55_follow_up_chips_fit_the_ranking(make_ask_client):
-    """A ranking answer ends with follow-up chips that fit it; other answers get none."""
+def test_d55_d59_ask_next_shows_the_answers_follow_ups_and_nothing_else(make_ask_client):
+    """The page shows the API's follow_ups as chips, in order, and computes none itself (D59); the
+    rule is tested on the server (tests/eval/test_follow_ups.py)."""
     turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
     client, _, _ = make_ask_client(turns)
     answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
-    data = answer["results"][0]["data"]
-    top = data["rows"][0]["hub_name"]
 
-    def chips(query: dict, excluded: list[str] | None = None) -> list[str]:
-        d = dict(data, query=dict(data["query"], **query))
-        d["parameters_used"] = dict(data["parameters_used"], excluded_hazards=excluded or [])
-        html = render(dict(answer, results=[{"kind": "ranking", "data": d}]))
+    def chips(a: dict) -> list[str]:
+        html = render(a)
+        if "followups" not in html:
+            return []
         group = html.split('<div class="followups" role="group" aria-label="Suggested follow-ups">', 1)[1].split("</div></div>", 1)[0]
         return re.findall(r'<button type="button" class="chip" data-fill="([^"]*)">', group)
 
-    assert chips({"hazard_group": "winter", "region": None, "window": "history"}) == [f"Why is {top} first?", "Only last winter?", "Midwest only?"]
-    assert chips({"hazard_group": "winter", "region": "midwest", "window": "last_winter"}) == [f"Why is {top} first?", "All hubs?"]
-    assert chips({"hazard_group": "all", "region": None}) == [f"Why is {top} first?", "Without heat?", "Midwest only?"]
-    assert chips({"hazard_group": "all", "region": "midwest"}, ["heat"]) == [f"Why is {top} first?", "All hubs?"]
-    assert chips({"hazard_group": "hurricane", "region": None}) == [f"Why is {top} first?", "Midwest only?"]
-
-    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("decline", {"reason": "investment", "offer_evidence": ["golf"]})])])
-    refusal = client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json()
-    assert "followups" not in render(refusal)
+    assert answer["follow_ups"] and chips(answer) == answer["follow_ups"]
+    assert chips(dict(answer, follow_ups=["Only this?"])) == ["Only this?"]  # not rebuilt from the ranking
+    assert chips(dict(answer, follow_ups=[])) == []
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -1188,22 +1181,54 @@ def test_fix_round_2_one_new_conversation_control_on_phones(api_client):
     assert 'var newButton = document.getElementById("new");' in html and "newButton.disabled = busy;" in html
 
 
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d59_the_page_has_one_badge_for_every_narrative_reason():
+    """Browser review of 0914dc8: the page guessed an answer's badge, so a fixed answer without
+    results said "built from the results". Now every reason the API can return has its own badge,
+    shown once, and a fixed answer never claims results it does not have."""
+    from northline.assistant.loop import NARRATIVE_REASONS
+
+    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(JSON.stringify(Object.keys(ui.BADGES)));"
+    keys = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+    assert sorted(keys) == sorted(NARRATIVE_REASONS)
+    base = {"conversation_id": "c", "narrative": "Text.", "narrative_source": "template", "results": [], "notices": [],
+            "changed": [], "follow_ups": [], "guard": {"numbers_checked": 0, "replaced": False}}
+    seen = set()
+    for reason in NARRATIVE_REASONS:
+        html = render(dict(base, narrative_reason=reason, narrative_source="model" if reason == "model" else "template",
+                           guard=dict(base["guard"], replaced=reason == "guard_replaced")))
+        badges = re.findall(r'<p class="meta source-note[^"]*">([^<]+)</p>', html)
+        assert len(badges) == 1 and badges[0].strip(), reason
+        seen.add(badges[0])
+        if reason not in ("model", "guard_replaced", "built_from_results"):
+            assert "from the results" not in badges[0] and "lookups returned" not in badges[0], reason
+    assert len(seen) == len(NARRATIVE_REASONS)  # no two reasons share a badge
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d59_the_empty_page_examples_are_the_servers():
+    from northline.assistant.followups import EXAMPLE_QUESTIONS
+
+    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(JSON.stringify(ui.EXAMPLES));"
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout
+    assert json.loads(out) == list(EXAMPLE_QUESTIONS)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_d58_reply_has_its_own_badge_and_ask_next_buttons(make_ask_client):
     """Browser review of 0def1f0: the D58 reply said "This text was built from the results by
     fixed rules", but it has no results and the model was not asked; and its examples were only
-    inline text. Now it says what it is, and its suggestions are the same "Ask next" buttons as
-    the follow-ups under a ranking (they fill the box; nothing is sent)."""
+    inline text. Now it says what it is, and its follow-ups are "Ask next" buttons (D59: as the
+    first question, the empty page's examples; they fill the box, nothing is sent)."""
+    from northline.assistant.followups import EXAMPLE_QUESTIONS
+
     client, provider, _ = make_ask_client([])
-    resp = client.post("/v1/ask", json={"question": "?"}, headers=T1)
-    vague = resp.json()  # the real D58 answer from the API; the model is not asked
-    assert vague["suggestions"] and not provider.requests
+    vague = client.post("/v1/ask", json={"question": "?"}, headers=T1).json()
+    assert vague["narrative_reason"] == "vague_question" and not provider.requests
     html = render(vague)
-    assert "built from the results" not in html
+    assert "from the results" not in html
     assert '<p class="meta source-note">A fixed reply: this question had nothing to look up, so the model was not asked.</p>' in html
     assert '<span class="followups-label">Ask next</span>' in html
-    for q in vague["suggestions"]:
+    for q in EXAMPLE_QUESTIONS:
         assert f'<button type="button" class="chip" data-fill="{q}">{q}</button>' in html
-    # any other template answer keeps its note, and has no suggestions
-    other = render({"conversation_id": "c", "narrative": "Fixed text.", "narrative_source": "template", "results": [],
-                    "notices": [], "changed": [], "guard": {"replaced": False}})
-    assert "This text was built from the results by fixed rules." in other and "Ask next" not in other
+    assert not any(q in vague["narrative"] for q in EXAMPLE_QUESTIONS)  # said once

@@ -60,14 +60,14 @@ def test_d58_a_vague_question_gets_the_fixed_reply_without_the_model(make_ask_cl
     requests_before = len(provider.requests)
     for q in ("?", "hmm"):
         a = ask(client, q, cid)
-        assert a["narrative"] == template.VAGUE_ANSWER and a["narrative_source"] == "template"
+        assert a["narrative"] == template.VAGUE_ANSWER_FOLLOWUP and a["narrative_source"] == "template"
+        assert a["narrative_reason"] == "vague_question"
         assert a["results"] == [] and a["query"] is None and a["changed"] == [] and not a["refused"]
-        assert a["suggestions"] == list(template.VAGUE_SUGGESTIONS)
+        assert "suggestions" not in a  # Ask next is the page's one rule (D59), not an API field
     assert len(provider.requests) == requests_before  # the model was not asked
     # the next real follow-up still starts from the ranking before "?" (D34)
     after = ask(client, "without heat?", cid)
     assert after["query"]["exclude_hazards"] == ["heat"] and after["changed"] == ["exclude_hazards"]
-    assert first["suggestions"] == [] and after["suggestions"] == []  # only the D58 reply has them
     # the vague questions are not in the history the model sees
     users = [m["content"] for m in provider.requests[-1]["history"] if m.get("role") == "user"]
     assert users == ["Which hubs carry the most weather risk overall?", "without heat?"]
@@ -76,12 +76,14 @@ def test_d58_a_vague_question_gets_the_fixed_reply_without_the_model(make_ask_cl
     assert len(vague) == 2 and all(x["usage"]["model_requests"] == 0 and x["tool_calls"] == [] for x in vague)
 
 
+def test_d58_the_reply_mentions_the_last_answer_only_when_there_is_one(make_ask_client):
+    client, _, _ = make_ask_client([])
+    a = ask(client, "?")  # the first question of a conversation
+    assert a["narrative"] == template.VAGUE_ANSWER_FIRST and "last answer" not in a["narrative"]
+    assert "last answer" in template.VAGUE_ANSWER_FOLLOWUP
+
+
 def test_d58_the_reply_has_no_numbers_and_plain_hyphens():
-    assert not any(ch.isdigit() for ch in template.VAGUE_ANSWER)
-    assert "–" not in template.VAGUE_ANSWER and "—" not in template.VAGUE_ANSWER
-
-
-def test_d58_the_examples_are_suggestions_said_once_not_also_in_the_text():
-    """The page shows the suggestions as "Ask next" buttons; the narrative does not repeat them (D54)."""
-    assert template.VAGUE_SUGGESTIONS == ("Which Midwest hubs get hit worst in winter?", "Without heat?", "Only last winter?")
-    assert not any(s.lower().rstrip("?") in template.VAGUE_ANSWER.lower() for s in template.VAGUE_SUGGESTIONS)
+    for text in (template.VAGUE_ANSWER_FIRST, template.VAGUE_ANSWER_FOLLOWUP):
+        assert not any(ch.isdigit() for ch in text)
+        assert "\u2013" not in text and "\u2014" not in text

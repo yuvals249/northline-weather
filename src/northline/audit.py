@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 FIELDS = (
-    "time_utc", "user_id", "conversation_id", "question", "narrative", "narrative_source", "tool_calls",
+    "time_utc", "user_id", "conversation_id", "question", "narrative", "narrative_source", "narrative_reason", "tool_calls",
     "guard", "refused", "refusal_reason", "provider_error", "provider_retries", "provider", "model", "usage", "snapshot_id",
     "config_version", "latency_ms",
 )

@@ -544,6 +544,36 @@
     return a.narrative + "\n\nData as of " + a.data_as_of + ", snapshot " + a.snapshot_id;
   }
 
+  // D59: the API states where each answer's text came from (narrative_reason); the page maps each
+  // reason to one badge and never guesses. "model" says what the number guard did (D21, D25): each
+  // number in the text is found in the results; it does not claim more than that.
+  var BADGES = {
+    model: "",  // built from the guard fields in sourceBadge
+    guard_replaced: "This text was built from the results by fixed rules",
+    built_from_results: "This text was built by fixed rules from what the lookups returned; the model gave no text of its own.",
+    vague_question: "A fixed reply: this question had nothing to look up, so the model was not asked.",
+    no_tool: "A fixed reply: the model did not look anything up, so there are no results to show.",
+    tool_rejected: "A fixed reply: every lookup the model asked for was rejected, so there are no results to show.",
+    assistant_unavailable: "A fixed reply: the assistant could not answer this time, so there are no results to show.",
+    refused: "A fixed reply: this question is outside what the assistant answers.",
+  };
+
+  function sourceBadge(a) {
+    var g = a.guard || {};
+    if (a.narrative_reason === "model") {
+      var n = g.numbers_checked;
+      return n ? n + " number" + (n === 1 ? "" : "s") + " in this text, each found in the results" : "Written by the model; no numbers to check";
+    }
+    if (a.narrative_reason === "guard_replaced") {
+      var why = " (the model's text named a number not found in the results)";
+      if (g.leak_check && g.leak_check.indexOf("failed") === 0) why = " (the model's text repeated its instructions)";
+      else if (g.scope_check && g.scope_check.indexOf("failed") === 0) why = " (the model's text read like an investment verdict or a forecast)";
+      else if (g.followup_check && g.followup_check.indexOf("failed") === 0) why = " (the model's text claimed a change the query does not contain)";
+      return BADGES.guard_replaced + why + ".";
+    }
+    return BADGES[a.narrative_reason] || "";
+  }
+
   function renderAnswer(a) {
     var html = '<article class="answer">';
     var main = (a.results || []).filter(function (x) { return x.kind === "ranking"; })[0];
@@ -551,34 +581,7 @@
     html += '<div class="narrative">' + a.narrative.split(/\n+/).map(function (p) {
       return "<p>" + esc(p) + "</p>";
     }).join("") + "</div>";
-    if (a.narrative_source === "template") {
-      var why = "";
-      if (a.guard && a.guard.replaced) {
-        if (a.guard.leak_check && a.guard.leak_check.indexOf("failed") === 0) {
-          why = " (the model's text repeated its instructions)";
-        } else if (a.guard.scope_check && a.guard.scope_check.indexOf("failed") === 0) {
-          why = " (the model's text read like an investment verdict or a forecast)";
-        } else if (a.guard.followup_check && a.guard.followup_check.indexOf("failed") === 0) {
-          why = " (the model's text claimed a change the query does not contain)";
-        } else {
-          why = " (the model's text named a number not found in the results)";
-        }
-      }
-      // D58: the fixed reply to a question with nothing to look up has no results, and the model
-      // was not asked; it is the only answer with suggestions
-      html += a.suggestions && a.suggestions.length
-        ? '<p class="meta source-note">A fixed reply: this question had nothing to look up, so the model was not asked.</p>'
-        : '<p class="meta source-note">This text was built from the results by fixed rules' + why + ".</p>";
-    }
-    // D55: what the number guard did, from the guard fields the API already returns. The guard
-    // checks that each number in the model's text is found in the results (D21, D25); it does
-    // not claim more than that.
-    if (a.narrative_source === "model" && a.guard) {
-      var n = a.guard.numbers_checked;
-      html += '<p class="meta source-note trust">' + (n
-        ? n + " number" + (n === 1 ? "" : "s") + " in this text, each found in the results"
-        : "Written by the model; no numbers to check") + "</p>";
-    }
+    html += '<p class="meta source-note' + (a.narrative_reason === "model" ? " trust" : "") + '">' + esc(sourceBadge(a)) + "</p>";
     // the page attaches copyText(a) to the button, so the text is not repeated in the markup
     html += '<button type="button" class="copy">Copy answer</button>';
     // D54: the server puts the newer-snapshot sentence in the narrative too, so a notice the
@@ -821,7 +824,8 @@
   // ---- Question chips (D55) ------------------------------------------------------------
   // A chip puts its question in the box and focuses it; nothing is sent until Ask is pressed.
   // The empty page offers Dana's questions verbatim from the fixed live eval set
-  // (evals/live/questions.toml, dana-1 to dana-5), never one from the held-out set.
+  // (evals/live/questions.toml, dana-1 to dana-5), never one from the held-out set. They equal
+  // followups.EXAMPLE_QUESTIONS, which a vague first question gets (D59; test_ui checks both).
   var EXAMPLES = [
     "Which Midwest hubs get hit worst in winter?",
     "Miami vs Houston for hurricanes and flooding",
@@ -836,20 +840,10 @@
     }).join("");
   }
 
-  // Follow-ups for a ranking answer, from its main ranking (D30): why rank 1 is first; without
-  // heat on an all-hazards ranking that still has heat; last winter on a history winter ranking;
-  // and the other region view. Chips only fill the box (D55).
-  // D58: the fixed reply to a vague question brings its own suggestions, shown the same way.
+  // D59: Ask next is decided on the server by one rule for every answer (assistant/followups.py);
+  // the page only shows it. Chips only fill the box (D55).
   function followUps(a) {
-    if (a.suggestions && a.suggestions.length) return a.suggestions.slice();
-    var res = (a.results || []).filter(function (x) { return x.kind === "ranking"; })[0];
-    if (!res) return [];
-    var r = res.data, q = r.query, out = [];
-    if (r.rows.length) out.push("Why is " + r.rows[0].hub_name + " first?");
-    if (q.hazard_group === "all" && r.parameters_used.excluded_hazards.indexOf("heat") === -1) out.push("Without heat?");
-    if (q.hazard_group === "winter" && (!q.window || q.window === "history")) out.push("Only last winter?");
-    out.push(q.region ? "All hubs?" : "Midwest only?");
-    return out;
+    return (a.follow_ups || []).slice();
   }
 
   // Fix round, item 5: what the page is, said once, permanently, under the question box (FR-010:
@@ -871,7 +865,7 @@
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, copyText: copyText, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, copyText: copyText, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, BADGES: BADGES, sourceBadge: sourceBadge, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

@@ -38,6 +38,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from northline.assistant import followups
 from northline.assistant import guard as guard_mod
 from northline.assistant import template
 from northline.assistant.prompt import build_instructions
@@ -48,6 +49,26 @@ from northline.engine.ranking import rank
 from northline.snapshot import Snapshot
 
 RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage", "changes")
+
+# D59: where an answer's text came from, stated on every answer so the page never guesses:
+#   model                  the model's text, which passed every check
+#   guard_replaced         the model's text failed a check (number, scope, leak, follow-up) and
+#                          fixed rules wrote the text instead
+#   built_from_results     fixed rules wrote the text from the results, because the model gave no
+#                          text after its lookups (a provider error, a spent budget, empty text)
+#   vague_question         the fixed reply to a question with nothing to look up; no model (D58)
+#   no_tool                the model looked nothing up, even after the re-ask
+#   tool_rejected          every lookup the model asked for was rejected (D38)
+#   assistant_unavailable  no model answer and no results (no key, a provider error first)
+#   refused                a fixed refusal, with any evidence or in-scope results (D36, D41, D44)
+NARRATIVE_REASONS = (
+    "model", "guard_replaced", "built_from_results", "vague_question", "no_tool", "tool_rejected",
+    "assistant_unavailable", "refused",
+)
+NarrativeReason = Literal[
+    "model", "guard_replaced", "built_from_results", "vague_question", "no_tool", "tool_rejected",
+    "assistant_unavailable", "refused",
+]
 
 # D57, from the recorded live latencies (evals/results, 751 clean answers): p95 13.7 s, p99 21 s;
 # only one took over 30 s in total (63.4 s), so no other clean answer can have had a request over
@@ -87,12 +108,13 @@ class Answer(BaseModel):
     conversation_id: str
     narrative: str
     narrative_source: Literal["model", "template"]
+    narrative_reason: NarrativeReason  # D59: required, so no path can leave it out
     results: list[ResultItem]  # the main result first (D30)
     query: dict[str, Any] | None  # the main query (D30)
     changed: list[str]  # parameters of the main query that differ from the previous answer's
     rank_changes: list[RankChange] = []  # a follow-up ranking: hubs whose position changed
     notices: list[str] = []  # the newer-snapshot sentence (FR-036)
-    suggestions: list[str] = []  # D58: example questions, only on the fixed reply to a vague question
+    follow_ups: list[str]  # D59: the page's "Ask next" buttons, by one rule (followups.py)
     newer_snapshot_id: str | None = None  # FR-036: the conversation stays on its snapshot
     refused: bool
     refusal_reason: str | None
@@ -113,6 +135,7 @@ class Conversation:
     history: list[dict[str, Any]] = field(default_factory=list)
     last_query: dict[str, Any] | None = None
     last_result: dict[str, Any] | None = None  # the main result of the previous answer
+    last_follow_ups: list[str] = field(default_factory=list)  # the previous answer's Ask next (D59)
 
 
 class UnknownConversation(KeyError):
@@ -252,13 +275,14 @@ def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, curre
     )
     answer = Answer(
         conversation_id=conv.id,
-        narrative="\n".join([template.VAGUE_ANSWER, *notices]),
+        narrative="\n".join([template.VAGUE_ANSWER_FOLLOWUP if conv.history else template.VAGUE_ANSWER_FIRST, *notices]),
         narrative_source="template",
+        narrative_reason="vague_question",
+        follow_ups=followups.for_vague(conv.last_follow_ups),
         results=[],
         query=None,
         changed=[],
         notices=notices,
-        suggestions=list(template.VAGUE_SUGGESTIONS),
         newer_snapshot_id=newer,
         refused=False,
         refusal_reason=None,
@@ -371,19 +395,20 @@ def ask(
         hub_names = [h.name for h in cfg.hubs]
         shown = template.clean_places(places, hub_names, [h.id for h in cfg.hubs])
         narrative = template.refused_answer_text(refusal_reason, results, evidence, hub_names, shown)
-        source = "template"
+        source, reason = "template", "refused"
     elif not tool_log and not provider_error:
         # no tool ran even after the re-ask: the model's own text is never the answer
-        narrative, source = template.NO_TOOL_ANSWER, "template"
+        narrative, source, reason = template.NO_TOOL_ANSWER, "template", "no_tool"
     elif tool_log and not any(t["validation"] == "ok" for t in tool_log):
         # D38: every call was rejected, so no data stands behind any text; say what failed
         errors = [v for v in model_views if v.get("is_error")]
         narrative = template.tool_error_text(errors, [h.name for h in cfg.hubs], [h.id for h in cfg.hubs])
-        source = "template"
+        source, reason = "template", "tool_rejected"
     elif provider_error or not text:
         infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
         narrative = template.answer_text(results) if results or not infos else infos[0]
         source = "template"
+        reason = "assistant_unavailable" if narrative == template.NO_RESULT_ANSWER else "built_from_results"
     else:
         candidate = guard_mod.normalise_dashes(text)
         allowed = guard_mod.allowed_numbers(model_views, [c["query"] for c in calls])  # not the question (D25)
@@ -400,12 +425,12 @@ def ask(
             and guard.scope_check == "passed"
             and guard.leak_check == "passed"
         ):
-            narrative, source = candidate, "model"
+            narrative, source, reason = candidate, "model", "model"
         else:
             guard.replaced = True
             infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
             narrative = template.answer_text(results) if results or not infos else infos[0]
-            source = "template"
+            source, reason = "template", "guard_replaced"
 
     snap = conv.snapshot
     newer = current_snapshot_id if current_snapshot_id and current_snapshot_id != snap.snapshot_id else None
@@ -424,10 +449,14 @@ def ask(
     if query is not None:
         conv.last_query = query
         conv.last_result = {"kind": main["kind"], "data": main["data"]}
+    follow_ups = followups.from_results(cfg, results)
+    conv.last_follow_ups = follow_ups
     answer = Answer(
         conversation_id=conv.id,
         narrative=narrative,
         narrative_source=source,  # type: ignore[arg-type]
+        narrative_reason=reason,  # type: ignore[arg-type]
+        follow_ups=follow_ups,
         results=[ResultItem(**r) for r in results],
         query=query,
         changed=changed,
