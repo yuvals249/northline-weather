@@ -40,7 +40,11 @@ months; in a ranking or explanation it gives the office and the count as N of M 
   query with the previous one and shows the changed parameters and the hubs whose position
   changed; the previous main query is given to the model as `previous_query`; a narrative that
   claims a change the main query does not contain ("without heat", "only the Midwest") fails the
-  follow-up check and is replaced by the template (D32).
+  follow-up check and is replaced by the template (D32). The check is decided by the tool (D56):
+  `rank_hubs` and `explain_ranking` answers are always checked, an omitted `exclude_hazards`
+  meaning none excluded and an omitted `region` meaning all hubs; lookup, comparison, damage and
+  change answers are never checked. "Day(s), week(s), month(s), winter(s), year(s) or season(s)
+  without X" describes weather and is not a claim.
 - If the provider errors, times out, declines or returns no usable text, the fixed template
   renders the tool results; no other model is called.
 - Refusals (D36): a `decline` ends the answer after its turn. An investment or forecast refusal
@@ -56,8 +60,12 @@ months; in a ranking or explanation it gives the office and the count as N of M 
 - Leak check (D43): a model narrative that names `previous_query` or repeats 12 consecutive words
   of the rules that no tool output contains is replaced by the template.
 - A place that is not a hub (D44): `decline` with `not_a_hub` gives a fixed sentence naming the
-  place and listing the hubs from config; nothing is looked up for it. A provider timeout is
-  retried once per question (D45).
+  place and listing the hubs from config; nothing is looked up for it.
+- Retries and time budget (D45, D57): a timeout, a lost connection, HTTP 429 or a 5xx is retried
+  once per question with the same request, and only if at least 15 s of the question's 60 s
+  budget remain; a policy refusal (D41) or any other 4xx is never retried. Each request gets at
+  most 40 s (never more than `[llm].timeout_seconds`) and what is left of the budget; a spent
+  budget ends in the template, or the no-result message if no tool ran.
 - If every tool call of an answer was rejected, the narrative is a fixed text naming the first
   error and its valid values, never the model's text (D38).
 - Tool results are the only source of figures. The UI renders them as tables; the narrative is

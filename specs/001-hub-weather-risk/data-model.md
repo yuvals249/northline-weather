@@ -286,8 +286,10 @@ question, else `passed` or `failed: ...`; `scope_check`: null for template text,
 `time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `narrative_source`,
 `tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
 evidence, D36), `guard`, `refused`,
-`provider_error` (if any), `provider_retries` (timeouts retried, D45), `provider`, `model`, `usage` (tokens), `snapshot_id`,
-`config_version`, `latency_ms`. No other personal data.
+`provider_error` (if any), `provider_retries` (the errors retried: a timeout, a lost connection,
+HTTP 429 or a 5xx, at most one per question; D45, D57), `provider`, `model`, `usage` (tokens),
+`snapshot_id`, `config_version`, `latency_ms`. Optional: `model_text`, the model's text, written
+only when the guard replaced it (D56); a used text equals `narrative`. No other personal data.
 
 ## 4. Validation rules from requirements
 
