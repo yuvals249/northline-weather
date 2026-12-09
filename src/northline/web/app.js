@@ -117,8 +117,19 @@
 
   // A table in a labelled region that scrolls sideways on a narrow screen; tabindex lets the
   // keyboard scroll it (presentation only, D55).
+  // A table scrolls sideways in its own box. Fix round, item 8: when it is wider than the box,
+  // the right edge fades and a hint under it says so (the Denver Source column was cut off on a
+  // phone with nothing to show it was there); the page sets the state with tableState.
   function tableWrap(label, table) {
-    return '<div class="table-wrap" role="region" aria-label="' + esc(label) + '" tabindex="0">' + table + "</div>";
+    return '<div class="table-box"><div class="table-frame"><div class="table-wrap" role="region" aria-label="' + esc(label) +
+      '" tabindex="0">' + table + '</div></div><p class="scroll-hint" aria-hidden="true">Scroll sideways for all columns</p></div>';
+  }
+
+  // Whether a table box overflows and whether it is scrolled to its right end (1 px of slack for
+  // fractional widths).
+  function tableState(scrollWidth, clientWidth, scrollLeft) {
+    var overflows = scrollWidth > clientWidth + 1;
+    return { overflows: overflows, atEnd: !overflows || scrollLeft + clientWidth >= scrollWidth - 1 };
   }
 
   function csvUrl(q) {
@@ -820,7 +831,7 @@
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

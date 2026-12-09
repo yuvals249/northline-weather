@@ -771,7 +771,7 @@ def test_fix_round_question_box_is_pinned_at_every_width_from_the_first_view(api
     assert "min-height: 100dvh; display: flex; flex-direction: column;" in base
     assert "main.wrap { flex: 1 0 auto; display: flex; flex-direction: column;" in base
     assert "\n  .empty { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center;" in style
-    phone = style.split("@media (max-width: 640px) {", 1)[1].split("\n  }", 1)[0]
+    phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
     assert ".ask { flex-wrap: nowrap;" in phone and ".ask #new { display: none; }" in phone
     assert "body.started .top button.new-top { display: inline-flex; }" in phone
     assert 'document.body.classList.toggle("started", started);' in html
@@ -952,3 +952,30 @@ def test_fix_round_sources_lead_with_the_measures_rule(api_client):
     html = render_ranking(data)
     assert ("<li>Cold days (days with a low of 0 F or below): our choice, as Northline has no formal threshold; "
             'computed from NOAA GHCN-Daily TMIN. <span class="ref" title="Decision D3 in docs/decisions.md">D3</span></li>') in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_wide_tables_fade_and_say_they_scroll(api_client):
+    """Item 8: on a phone the Denver figures table cut its Source column off with nothing to show
+    it was there. A table wider than its box fades at the right edge until it is scrolled to the
+    end, and a hint says 'Scroll sideways for all columns'; a table that fits shows neither."""
+    states = node_eval("[ui.tableState(900, 358, 0), ui.tableState(900, 358, 542), ui.tableState(358, 358, 0), ui.tableState(358.5, 358, 0)]")
+    assert states == [
+        {"overflows": True, "atEnd": False}, {"overflows": True, "atEnd": True},
+        {"overflows": False, "atEnd": True}, {"overflows": False, "atEnd": True},
+    ]
+    html = render_ranking(api_client.get("/v1/rankings/winter", headers=T1).json())
+    assert '<div class="table-box"><div class="table-frame"><div class="table-wrap" role="region" aria-label="Ranking table" tabindex="0">' in html
+    assert '<p class="scroll-hint" aria-hidden="true">Scroll sideways for all columns</p></div>' in html
+    page = api_client.get("/").text
+    assert 'entry.querySelectorAll(".table-box").forEach(markTable);' in page and 'window.addEventListener("resize"' in page
+    assert ".table-box.overflows:not(.at-end) .table-frame::after { opacity: 1; }" in page
+    assert ".table-box.overflows .scroll-hint { display: block; }" in page
+
+
+def test_fix_round_summary_strip_is_a_list_on_phones(api_client):
+    """Item 8: at 390 px the strip's Window value broke over three lines; under 640 px the strip
+    is one label/value row per fact."""
+    page = api_client.get("/").text
+    phone = page.split("/* item 8: on a phone the strip", 1)[1].split("\n  }", 1)[0]
+    assert ".summary { grid-template-columns: minmax(0, 1fr); }" in phone and "justify-content: space-between" in phone
