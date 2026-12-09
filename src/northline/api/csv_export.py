@@ -27,6 +27,8 @@ COLUMNS = [
     # data coverage (D33)
     "not_applicable_reason", "backup_station", "backup_days_filled",
     "nws_office", "office_months_without_records", "office_months_in_window", "office_gap_months",
+    # D65: a known change in how the source reported this hub's records of this measure
+    "reporting_change_since", "reporting_change",
 ]
 STATUS_WORDS = {
     "ok": "ok",
@@ -47,6 +49,8 @@ def coverage_columns(f) -> dict:
         "office_months_without_records": len(g.months) if g else "",
         "office_months_in_window": g.months_in_window if g else "",
         "office_gap_months": "; ".join(f"{m} (usually {g.usual_records[m]:g})" for m in g.months) if g else "",
+        "reporting_change_since": f.reporting_change.start_year if f.reporting_change else "",
+        "reporting_change": f.reporting_change.note if f.reporting_change else "",
     }
 
 

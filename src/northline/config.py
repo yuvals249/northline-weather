@@ -2,13 +2,15 @@
 
 Every value Northline could change (hubs, regions, thresholds, weights, windows, completeness
 rule, damage settings, limits, LLM settings) lives in these two files, so changing them never
-needs a code change (Principle XI). The configuration version is a hash of both files and is
-shown with every answer.
+needs a code change (Principle XI). The configuration version is a hash of what affects the
+data and the scores (both files without the model and server settings, D60) and is shown with
+every answer.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import tomllib
 from pathlib import Path
 from typing import Literal
@@ -157,14 +159,30 @@ class Limits(_Frozen):
     max_questions_per_user_per_day: int = Field(gt=0)
 
 
+# D57: the most a user waits. Config may lower the limits, never raise them: a value above these
+# is rejected at load, not capped silently, so the value in config is the value used.
+MAX_REQUEST_SECONDS = 30
+MAX_QUESTION_SECONDS = 60
+
+
 class LLM(_Frozen):
     provider: str
     model: str
     reasoning_effort: str
     base_url: str
     api_key_env: str
-    timeout_seconds: float = Field(gt=0)
+    timeout_seconds: float = Field(gt=0, le=MAX_REQUEST_SECONDS)  # one model request
+    question_budget_seconds: float = Field(gt=0, le=MAX_QUESTION_SECONDS)  # all of one question's requests
     max_requests_per_question: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _request_fits_the_question(self) -> LLM:
+        if self.timeout_seconds > self.question_budget_seconds:
+            raise ValueError(
+                f"timeout_seconds ({self.timeout_seconds:g}) must not exceed question_budget_seconds "
+                f"({self.question_budget_seconds:g})"
+            )
+        return self
 
 
 class Sources(_Frozen):
@@ -172,6 +190,18 @@ class Sources(_Frozen):
     ghcn_stations_url: str
     storm_events_base_url: str
     hurdat2_base_url: str
+
+
+class ReportingChange(_Frozen):
+    """D65: a known change in how a hub's records of one measure were reported, from a check of
+    the data (docs/design.md section 10). Shown with every figure of that hub and measure whose
+    window reaches `start_year`; it changes no count and no score."""
+
+    hub: str
+    measure: str
+    start_year: int
+    note: str = Field(min_length=1)
+    source: str = Field(min_length=1)
 
 
 class SettingsFile(_Frozen):
@@ -183,6 +213,7 @@ class SettingsFile(_Frozen):
     limits: Limits
     llm: LLM
     sources: Sources
+    reporting_changes: tuple[ReportingChange, ...] = ()
 
 
 # ------------------------------------------------------------------ Config
@@ -281,12 +312,41 @@ class Config(_Frozen):
                 raise ValueError(f"damage.station_days.{mid} is empty")
             if by_id[mid].kind != "station":
                 raise ValueError(f"damage.station_days.{mid} must name a station measure")
+        seen_changes = set()
+        for rc in self.settings.reporting_changes:
+            if rc.hub not in hub_ids:
+                raise ValueError(f"reporting_changes names unknown hub {rc.hub!r}")
+            if rc.measure not in by_id:
+                raise ValueError(f"reporting_changes names unknown measure {rc.measure!r}")
+            if (rc.hub, rc.measure) in seen_changes:
+                raise ValueError(f"reporting_changes has two entries for {rc.hub} {rc.measure}")
+            seen_changes.add((rc.hub, rc.measure))
         return self
+
+    def reporting_change(self, hub_id: str, measure_id: str) -> "ReportingChange | None":
+        return next(
+            (rc for rc in self.settings.reporting_changes if rc.hub == hub_id and rc.measure == measure_id), None
+        )
+
+
+# D60: model and server settings; they change neither the data nor what an answer shows, so they
+# are not in config.version and changing one never forces a snapshot rebuild. Every other table
+# is, including notes shown with figures (damage.notes, reporting_changes, D65): two answers with
+# the same version never differ by a note.
+RUNTIME_TABLES = ("llm", "limits")
+
+
+def version_of(settings: dict, hubs: dict) -> str:
+    """D60: the version of parsed settings and hubs content, without RUNTIME_TABLES."""
+    kept = {k: v for k, v in settings.items() if k not in RUNTIME_TABLES}
+    canonical = json.dumps({"settings": kept, "hubs": hubs}, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
 
 
 def config_version(settings_bytes: bytes, hubs_bytes: bytes) -> str:
-    """First 12 hex characters of SHA-256 over both files' bytes (settings, then hubs)."""
-    return hashlib.sha256(settings_bytes + hubs_bytes).hexdigest()[:12]
+    """First 12 hex characters of SHA-256 over the parsed content of both files, without
+    RUNTIME_TABLES, as canonical JSON (D60): comments and layout do not change it."""
+    return version_of(tomllib.loads(settings_bytes.decode("utf-8")), tomllib.loads(hubs_bytes.decode("utf-8")))
 
 
 def load_config(config_dir: str | Path = "config") -> Config:

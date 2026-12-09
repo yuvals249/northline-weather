@@ -2,10 +2,14 @@
 
 The tools the LLM may call. All are read-only wrappers over the same engine functions as the
 structured API endpoints in [api.md](api.md). Each tool is defined with a JSON schema that sets
-`additionalProperties: false`, with enums for hubs, regions, hazards, measures and windows. xAI
+`additionalProperties: false`, with enums for the values the model chooses (measures, windows,
+decline reasons). Hubs, regions and hazards the user names have no enum (D61): the descriptions
+list the valid IDs, and the server maps the same value written differently, maps a Storm Events
+type only where the data counts it in a hazard (with a notice), and rejects anything else. xAI
 documents no strict-schema mode, so every input is validated with our own Pydantic models before
-running (types, enums, `year` within the configured history); an invalid input returns an error
-result listing valid values. There are no tools that write data, fetch URLs or run code.
+running (types, enums, `year`: a year before the history is an error, a year or season not
+complete in the data is answered from the history window with one note, D63); an invalid input
+returns an error result listing valid values. There are no tools that write data, fetch URLs or run code.
 
 The Output column names the structured result the server records in the answer's `results`
 (the same object the mapped endpoint returns). The model itself receives a compact view of it,
@@ -32,15 +36,23 @@ months; in a ranking or explanation it gives the office and the count as N of M 
 
 ## Rules enforced by code, not by the prompt
 
-- The first request of a turn uses `tool_choice: "auto"`; a turn that produced no tool call is
-  re-asked once with `tool_choice: "required"`, where `decline` is a valid choice, so refusals are
-  recorded by code (`refused`, `refusal_reason`) rather than inferred from the wording.
+- Every request uses `tool_choice: "auto"`, and refusals are recorded by code (`refused`,
+  `refusal_reason`, from `decline`) rather than inferred from the wording. A question the model
+  calls no tool for is not re-asked (D58 amended): the answer is the fixed scope reply
+  (`template.SCOPE_REPLY_FIRST` or `_FOLLOWUP`: what the assistant answers, so it also serves as
+  a refusal), with `narrative_reason` `no_tool`, `narrative_basis` `nothing`, the previous
+  answer's follow-ups or the examples, and the conversation as it was. The model's text is never
+  shown.
 - The answer's main query is its first result-producing call (D30; an all-hazards explanation
   wins over a winter explanation of the same hub). For a follow-up, code compares the new main
   query with the previous one and shows the changed parameters and the hubs whose position
   changed; the previous main query is given to the model as `previous_query`; a narrative that
   claims a change the main query does not contain ("without heat", "only the Midwest") fails the
-  follow-up check and is replaced by the template (D32).
+  follow-up check and is replaced by the template (D32). The check is decided by the tool (D56):
+  `rank_hubs` and `explain_ranking` answers are always checked, an omitted `exclude_hazards`
+  meaning none excluded and an omitted `region` meaning all hubs; lookup, comparison, damage and
+  change answers are never checked. "Day(s), week(s), month(s), winter(s), year(s) or season(s)
+  without X" describes weather and is not a claim.
 - If the provider errors, times out, declines or returns no usable text, the fixed template
   renders the tool results; no other model is called.
 - Refusals (D36): a `decline` ends the answer after its turn. An investment or forecast refusal
@@ -56,15 +68,28 @@ months; in a ranking or explanation it gives the office and the count as N of M 
 - Leak check (D43): a model narrative that names `previous_query` or repeats 12 consecutive words
   of the rules that no tool output contains is replaced by the template.
 - A place that is not a hub (D44): `decline` with `not_a_hub` gives a fixed sentence naming the
-  place and listing the hubs from config; nothing is looked up for it. A provider timeout is
-  retried once per question (D45).
+  place and listing the hubs from config; nothing is looked up for it.
+- Retries and time budget (D45, D57): a timeout, a lost connection, HTTP 429 or a 5xx is retried
+  once per question with the same request, and only if at least 15 s of the question's budget
+  remain; a policy refusal (D41) or any other 4xx is never retried. Each request gets
+  `[llm].timeout_seconds` (30 s) and what is left of `[llm].question_budget_seconds` (60 s);
+  config rejects higher values (D57 amended). A spent budget ends in the template, or the
+  no-result message if no tool ran.
+- A question with nothing to look up (D58): content-free text (no letter or digit in any
+  script) gets the same fixed scope reply before the model is called (the filler-word list was
+  dropped by the amendment). No tool runs, the model is not sent the
+  question, and the conversation's previous main query stays for the next follow-up. Its
+  `narrative_reason` is `vague_question` and its `narrative_basis` `nothing`, and its `follow_ups` are the previous answer's, or
+  the empty page's examples (D59).
 - If every tool call of an answer was rejected, the narrative is a fixed text naming the first
   error and its valid values, never the model's text (D38).
 - Tool results are the only source of figures. The UI renders them as tables; the narrative is
   checked by the number guard.
 - Unknown hub, region, measure or window, or a `year` with a window that takes none, returns an
   error result (`is_error: true`, `error`, `valid`) listing valid values; the model is told not
-  to guess, and nothing is added to the answer's `results`.
+  to guess, and nothing is added to the answer's `results`. A call naming places that are not
+  hubs also carries `unknown_hubs` (those names); if every rejected call has it, the answer is
+  the not-a-hub sentence (D44), chosen from that field, never from the message (D59).
 - The conversation's pinned snapshot is passed to every tool call by the server, not chosen by
   the model.
 - Every call and its input is written to the audit record.

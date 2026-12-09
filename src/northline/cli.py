@@ -191,7 +191,8 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         file=sys.stderr,
     )
     print(
-        f"northline serve: model {llm.model} at {llm.base_url}, timeout {llm.timeout_seconds:g} s; "
+        f"northline serve: model {llm.model} at {llm.base_url}, timeout {llm.timeout_seconds:g} s per request and "
+        f"{llm.question_budget_seconds:g} s per question (D57); "
         f"{cfg.settings.limits.max_questions_per_user_per_day} questions per user per day; "
         f"{len(set(env.tokens.values()))} user(s) can sign in",
         file=sys.stderr,
@@ -312,7 +313,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     for name in env.unknown:
         print(f"warning: unknown variable {name} ignored (see .env.example for the variables in use)", file=sys.stderr)
-    return args.func(resolve(args, env))
+    try:
+        return args.func(resolve(args, env))
+    except EnvError as exc:  # an override the config rejects (D57 amended), named, never its value
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

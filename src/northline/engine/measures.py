@@ -73,6 +73,7 @@ class Coverage(BaseModel):
     missing_days: int | None = None  # station measures: days with no valid value, never read as 0
     years_loaded: int | None = None
     years_expected: int | None = None
+    years_from: Literal["storm_events", "hurdat2"] | None = None  # event measures: which dataset's years (D59)
     office_gaps: OfficeGaps | None = None  # Storm Events figures (D31)
     note: str | None = None
 
@@ -165,6 +166,15 @@ class Figure(BaseModel):
     snapshot_id: str
     data_as_of: str
     config_version: str
+    # D65: a known change in how this hub's records of this measure were reported, when the
+    # figure's window reaches its start year; the value, status and every count are unchanged
+    reporting_change: ReportingChangeNote | None = None
+
+
+class ReportingChangeNote(BaseModel):
+    start_year: int
+    note: str
+    source: str
 
 
 # ------------------------------------------------------------------ snapshot reads (cached)
@@ -441,6 +451,7 @@ def event_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure, pe
             seasons_total=len(periods),
             years_loaded=years_loaded,
             years_expected=len(years_expected),
+            years_from="storm_events",
             office_gaps=gaps,
             note=" ".join(n for n in (EVENT_COVERAGE_NOTE, office_gap_note(gaps)) if n),
         ),
@@ -486,6 +497,7 @@ def hurricane_figure(cfg: Config, snapshot: Snapshot, hub: Hub, measure: Measure
             seasons_total=len(periods),
             years_loaded=years_loaded,
             years_expected=len(years_expected),
+            years_from="hurdat2",
             note=HURRICANE_COVERAGE_NOTE,
         ),
         source=Source(
@@ -527,10 +539,15 @@ def figure(cfg: Config, snapshot: Snapshot, hub_id: str, measure_id: str, window
     if measure.hazard in hub.hazards_not_applicable:
         return not_applicable_figure(cfg, snapshot, hub, measure, periods)
     if measure.kind == "station":
-        return station_figure(cfg, snapshot, hub, measure, periods)
-    if measure.kind == "events":
-        return event_figure(cfg, snapshot, hub, measure, periods)
-    return hurricane_figure(cfg, snapshot, hub, measure, periods)
+        fig = station_figure(cfg, snapshot, hub, measure, periods)
+    elif measure.kind == "events":
+        fig = event_figure(cfg, snapshot, hub, measure, periods)
+    else:
+        fig = hurricane_figure(cfg, snapshot, hub, measure, periods)
+    rc = cfg.reporting_change(hub_id, measure_id)
+    if rc is not None and periods[-1].end.year >= rc.start_year:
+        fig = fig.model_copy(update={"reporting_change": ReportingChangeNote(start_year=rc.start_year, note=rc.note, source=rc.source)})
+    return fig
 
 
 def figures_by_hub(cfg: Config, snapshot: Snapshot, measure_ids: list[str], window: str = "history", year: int | None = None) -> dict[str, dict[str, Figure]]:
@@ -548,7 +565,12 @@ AVAILABLE_KINDS: tuple[str, ...] = ("station", "events", "hurricane")
 
 
 class UnknownHub(KeyError):
-    pass
+    """`hubs`: the names that are not hubs (D59 amended: callers read this, never the message);
+    empty when the error is about something else, such as two hubs that must differ."""
+
+    def __init__(self, message: str, hubs: list[str] | tuple[str, ...] = ()):
+        super().__init__(message)
+        self.hubs = list(hubs)
 
 
 class UnknownMeasure(KeyError):
@@ -599,7 +621,7 @@ def lookup(
     """Figures for one hub over one window; with no measures, every available measure."""
     hub_ids = [h.id for h in cfg.hubs]
     if hub_id not in hub_ids:
-        raise UnknownHub(f"unknown hub {hub_id!r}; valid: {', '.join(hub_ids)}")
+        raise UnknownHub(f"unknown hub {hub_id!r}; valid: {', '.join(hub_ids)}", [hub_id])
     valid = available_measures(cfg)
     measure_ids = list(dict.fromkeys(measure_ids)) or valid
     unknown = [m for m in measure_ids if m not in valid]

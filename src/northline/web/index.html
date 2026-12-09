@@ -4,61 +4,415 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Northline hub weather risk</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
-  body { font: 15px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 1100px; padding: 1.5rem; color: #1d2430; }
-  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
-  form { display: flex; gap: .5rem; margin: 1rem 0; }
-  input[type=text] { flex: 1; padding: .55rem .7rem; font: inherit; border: 1px solid #b8c0cc; border-radius: 6px; }
-  button { padding: .5rem .9rem; font: inherit; border: 1px solid #8a94a6; border-radius: 6px; background: #f4f6f9; cursor: pointer; }
-  .answer { border-top: 1px solid #dde2ea; padding-top: 1rem; margin-top: 1rem; }
-  .question { font-weight: 600; margin-top: 1.25rem; }
-  .meta, .where, .note, .asof, .method { color: #5a6475; font-size: .85rem; }
-  .note { color: #8a5a00; }
-  table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .9rem; }
-  th, td { border-bottom: 1px solid #e3e7ee; padding: .35rem .5rem; text-align: left; vertical-align: top; }
-  .status { font-style: italic; }
-  .params ul, .sources ul, .not-ranked ul { margin: .25rem 0; padding-left: 1.2rem; }
-  h3 { font-size: .95rem; margin: .75rem 0 .25rem; }
-  .error { color: #a40000; }
-  .evidence { color: #5a6475; font-size: .8rem; }
-  .damage { border: 1px solid #d9c9a3; background: #fffaf0; border-radius: 6px; padding: .5rem .9rem; margin-top: 1rem; }
-  .damage .label { font-weight: 600; color: #6b4e00; }
-  tr.moved td { background: #fff6d6; }
-  .was { color: #5a6475; font-size: .8rem; }
-  .signin { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .75rem 0 0; }
-  .signin input { padding: .4rem .6rem; font: inherit; border: 1px solid #b8c0cc; border-radius: 6px; min-width: 16rem; }
+  /* D55: presentation only. A deep navy header for identity, cool slate neutrals, one blue accent
+     for actions and focus, amber only for caveats, red only for errors; borders, no shadows;
+     system fonts only (nothing loaded from the internet), numbers in tabular figures. */
+  :root {
+    --bg: #f4f6f9; --surface: #ffffff; --subtle: #f8fafc; --panel: #f6f8fb;
+    --border: #e2e7ee; --border-strong: #cbd3de;
+    --fg: #0f172a; --fg-2: #334155; --muted: #556074; --faint: #94a0b2;
+    --accent: #1d4ed8; --accent-hover: #1e40af; --accent-tint: #edf2fd; --accent-line: #d4def8;
+    --navy: #0f1e36; --navy-line: rgba(255, 255, 255, .16);
+    --amber: #b7791f; --amber-text: #7a4f00; --amber-tint: #fff8e6; --amber-border: #f0dfb4;
+    --red: #b42318; --red-tint: #fef3f2; --red-border: #f6cfca;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --ease: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  * { box-sizing: border-box; }
+  /* fix round, item 1: the page is one full-height column, so the question box sits at the
+     bottom from the first view and never jumps when the first answer arrives */
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
   [hidden] { display: none !important; }
+
+  /* header: identity and the sign-in bar (D52) */
+  .top { flex: none; background: var(--navy); color: #fff; }
+  .top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding-top: 20px; padding-bottom: 20px; }
+  .brand { display: flex; align-items: flex-start; gap: 12px; }
+  .mark { flex: none; margin-top: 2px; }
+  h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  h1 .product { font-weight: 400; color: #c3cedd; }
+  .top .intro { color: #c3cedd; font-size: 13px; margin: 2px 0 0; }
+  .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #signin-status { color: #e2e8f0; font-size: 13px; font-weight: 500; }
+  #signin-message { flex-basis: 100%; color: #fca5a5; font-size: 13px; }
+  #signin-message:empty { display: none; }
+  .top button { color: #fff; background: transparent; border-color: var(--navy-line); }
+  .top button:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .32); }
+  .top button.primary { background: #2563eb; border-color: #2563eb; }
+  .top button.primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+  .top :focus-visible { outline-color: #93c5fd; }
+
+  /* controls */
+  input[type=text], input[type=password] {
+    font: inherit; color: var(--fg); background: var(--surface); height: 36px; padding: 0 12px;
+    border: 1px solid var(--border-strong); border-radius: 6px; transition: border-color 150ms var(--ease);
+  }
+  input::placeholder { color: var(--faint); }
+  .signin input { width: 16rem; border-color: transparent; }
+  button {
+    font: inherit; font-weight: 500; height: 36px; padding: 0 12px; display: inline-flex; align-items: center; white-space: nowrap;
+    color: var(--fg-2); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; cursor: pointer;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+  }
+  button:hover { background: var(--subtle); border-color: var(--faint); }
+  button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+  button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button:disabled, button:disabled:hover { opacity: .5; cursor: not-allowed; background: var(--surface); border-color: var(--border-strong); }
+  button.primary:disabled, button.primary:disabled:hover { background: var(--accent); border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input:focus-visible { outline-offset: 0; border-color: var(--accent); }
+
+  /* question box: pinned to the bottom of the viewport at every width while the conversation
+     scrolls above it (D55, fix round item 1); the disclosure line sits under it (item 5) */
+  main.wrap { flex: 1 0 auto; display: flex; flex-direction: column; padding-top: 8px; }
+  #log { flex: 1 0 auto; }
+  #empty:not([hidden]) ~ #log { flex-grow: 0; }
+  .composer { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; padding: 12px 0 12px; background: var(--bg); }
+  /* keyboard focus and in-page scrolling keep clear of the pinned box: --box-h is the box's real
+     height, disclosure line included, measured by the page (fix round 2, item 1) */
+  html { --box-h: 140px; scroll-padding-bottom: calc(var(--box-h) + 16px); }
+  /* ...but not while focus is in the box itself: the field sits inside that padding, so the
+     browser scrolled the page on every key to bring the caret above it, and the sticky box moved
+     with the page, so each key scrolled again */
+  html:has(.composer :focus) { scroll-padding-bottom: 0; }
+  .ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .ask input { flex: 1 1 280px; height: 40px; font-size: 15px; }
+  .ask button { height: 40px; }
+  .disclosure { margin: 8px auto 0; max-width: 92ch; color: var(--muted); font-size: 12px; text-align: center; }
+
+  /* one turn per question: the question as a bubble, the answer as a card */
+  .turn { margin-top: 24px; scroll-margin-top: 16px; }
+  /* the newest turn can always scroll to the top of the viewport, so its question sits near the
+     top and the answer fills the space above the box, as in a chat (fix round 2, item 1) */
+  .turn:last-child { min-height: calc(100vh - var(--box-h) - 40px); min-height: calc(100dvh - var(--box-h) - 40px); }
+  .question { display: block; width: fit-content; max-width: min(80%, 72ch); margin: 0 0 12px auto; padding: 8px 16px;
+    background: var(--accent-tint); border: 1px solid var(--accent-line); border-radius: 8px; color: var(--fg); font-weight: 500; }
+  .pending { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 24px; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .pending::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin 800ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .answer { padding: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  /* summary strip: four facts from the main ranking */
+  .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0 0 24px; background: var(--border);
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .tile { padding: 12px 16px; background: var(--subtle); }
+  .tile dt { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .tile dd { margin: 4px 0 0; font-size: 16px; font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .tile-sub { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .tile .win { display: block; }  /* one line per window, also when .tile-sub is inline on a phone */
+  .tile .win + .win { margin-top: 4px; }
+  @media (max-width: 760px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* item 8: on a phone the strip is a label/value list, one fact per row, so no value breaks */
+  @media (max-width: 640px) {
+    .summary { grid-template-columns: minmax(0, 1fr); }
+    .tile { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 8px 12px; }
+    .tile dt { flex: none; }
+    .tile dd { margin: 0; font-size: 14px; text-align: right; }
+    .tile-sub { display: inline; margin-left: 6px; }
+  }
+  .narrative { font-size: 17px; line-height: 1.65; color: var(--fg); max-width: 76ch; }
+  .narrative p { margin: 0 0 12px; }
+  .narrative p:last-child { margin-bottom: 0; }
+  .turn > .error { margin: 0; padding: 12px 16px; color: var(--red); background: var(--red-tint); border: 1px solid var(--red-border); border-radius: 8px; }
+
+  /* small text tiers */
+  .meta, .where, .asof, .method, .evidence, .was, .footnote, .alternatives { color: var(--muted); font-size: 12px; }
+  .note { color: var(--amber-text); font-size: 12px; }
+  .status { font-style: italic; color: var(--muted); }
+  .where { margin-top: 2px; }
+
+  /* answer notes: what the text is, what changed, notices, evidence */
+  .answer > p.meta, .answer > p.note { margin: 12px 0 0; padding: 8px 12px; border-radius: 6px; font-size: 13px; max-width: 76ch; }
+  .answer > p.source-note { display: inline-block; padding: 4px 10px; color: var(--fg-2); background: var(--subtle); border: 1px solid var(--border); }
+  .answer > p.trust { display: inline-flex; align-items: center; gap: 6px; }
+  .answer > p.trust::before { content: "\2713"; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; }
+  .answer > p.changed, .answer > p.rank-changes { color: var(--fg-2); background: var(--accent-tint); border: 1px solid var(--accent-line); }
+  .answer > p.evidence-note { color: var(--fg-2); background: var(--subtle); border: 1px solid var(--border); }
+  .answer > p.notice { background: var(--amber-tint); border: 1px solid var(--amber-border); }
+
+  /* result sections */
+  .answer section { margin-top: 32px; }
+  .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 8px; }
+  .section-head h3 { margin: 0; }
+  h3 .sub { color: var(--muted); font-weight: 400; margin-left: 4px; }
+  h4 { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
+  .answer section > p { margin: 4px 0 8px; color: var(--fg-2); }
+  .answer section ul { margin: 4px 0 8px; padding-left: 16px; }
+  .answer section li { margin: 2px 0; }
+
+  /* tables: numbers in tabular figures, right-aligned */
+  .table-box { margin: 8px 0; }
+  .compare-table th.measure { color: var(--fg); background: none; font-size: 13px; font-weight: 500; text-align: left; white-space: nowrap; }
+  /* fix round 2, item 2: under 640 px the comparison stacks, one block per measure and one
+     labelled block per hub, so no hub column is one word wide or cut off */
+  @media (max-width: 640px) {
+    .compare-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .compare-table, .compare-table tbody, .compare-table tr, .compare-table th.measure, .compare-table td { display: block; width: auto; }
+    .compare-table tr { padding: 12px; border-bottom: 1px solid var(--border); }
+    .compare-table tbody tr:last-child { border-bottom: 0; }
+    .compare-table th.measure, .compare-table td { padding: 0; border: 0; white-space: normal; text-align: left; }
+    .compare-table th.measure { font-size: 15px; font-weight: 600; }
+    .compare-table td.window, .compare-table td.highest { margin-top: 4px; color: var(--fg-2); }
+    .compare-table td.window::before, .compare-table td.highest::before { content: attr(data-label) ": "; color: var(--muted); }
+    .compare-table td.hub-cell { margin-top: 8px; padding: 8px 12px; background: var(--subtle); border: 1px solid var(--border); border-radius: 6px; }
+    .compare-table td.hub-cell::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted);
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+    .compare-table tbody tr:hover td, .compare-table tbody tr:hover th { background: none; }
+    .compare-table tbody tr:hover td.hub-cell { background: var(--subtle); }
+  }
+  .table-frame { position: relative; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  /* item 8: a table wider than its box fades at the right edge until scrolled to the end, with a
+     hint under it; both only when it really overflows (set by the page from tableState) */
+  .table-box .table-frame::after { content: ""; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 40px; pointer-events: none;
+    border-radius: 0 7px 7px 0; background: linear-gradient(to right, rgba(255, 255, 255, 0), var(--surface)); opacity: 0;
+    transition: opacity 150ms var(--ease); }
+  .table-box.overflows:not(.at-end) .table-frame::after { opacity: 1; }
+  .scroll-hint { display: none; margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+  .table-box.overflows:not(.at-end) .scroll-hint { display: block; }  /* gone once scrolled to the end, like the fade */
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { background: var(--subtle); color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; text-align: left; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  tbody tr { transition: background-color 150ms var(--ease); }
+  tbody tr:hover td, tbody tr:hover th { background: var(--subtle); }
+  .hub { font-weight: 600; font-size: 14px; }
+  td .where { max-width: 34ch; }
+  .rank-table td:first-child { white-space: nowrap; width: 1%; }
+  .rank-table td:nth-child(n+3):not(:last-child), .explain-table td:not(:first-child),
+  .changes-table td:nth-child(3), .changes-table td:nth-child(4), .damage-table td:nth-child(5), .damage-table td:nth-child(6) {
+    text-align: right; white-space: nowrap;
+  }
+  .rank-table th:nth-child(n+3):not(:last-child), .explain-table th:not(:first-child),
+  .changes-table th:nth-child(3), .changes-table th:nth-child(4), .damage-table th:nth-child(5), .damage-table th:nth-child(6) { text-align: right; }
+  .figures-table td:nth-child(2), .damage-table td:first-child { white-space: nowrap; }
+  /* a phone scrolls the figures sideways in readable rows instead of six-line cells (item 8) */
+  .figures-table td:nth-child(3) { min-width: 11rem; }
+  .figures-table td:nth-child(4) { min-width: 12rem; }
+  .figures-table td:nth-child(5) { min-width: 14rem; }
+  .rank-table td:nth-child(2) { min-width: 12rem; }  /* on a narrow screen the table scrolls instead of squeezing the hub */
+  .rank-table td:last-child { min-width: 13rem; color: var(--fg-2); }
+  .rank-table th, .rank-table td { padding: 10px 8px; }
+  .rank-table th:first-child, .rank-table td:first-child { padding-left: 12px; }
+  .rank-table th:last-child, .rank-table td:last-child { padding-right: 12px; }
+  .rank-table td:nth-child(n+4):not(:last-child) { white-space: normal; }
+  .rank-table .val { white-space: nowrap; }
+  /* in the ranking the coverage goes under the value and headers may wrap, so all seven
+     all-hazards measures and the notes fit a desktop width */
+  .rank-table th { white-space: normal; }
+  .rank-table th:nth-child(n+4):not(:last-child) { min-width: 3.5rem; }
+  .rank-table .cov { display: block; margin-top: 2px; }
+  /* fix round 2: under 640 px the explanation stacks too, one card per measure: the measure on top,
+     then the weight and each hub's figure, scaled value and contribution (and the difference) as
+     labelled rows. Wider screens keep the table. */
+  @media (max-width: 640px) {
+    .explain-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .explain-table, .explain-table tbody { display: block; width: auto; }
+    section.explanation .explain-table tbody tr { display: block; padding: 12px; border-bottom: 1px solid var(--border); }
+    section.explanation .explain-table tbody tr:last-child { border-bottom: 0; }
+    section.explanation .explain-table tbody td { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+      padding: 6px 0 0; margin-top: 6px; border: 0; border-top: 1px solid var(--border); background: none; white-space: normal; text-align: right; }
+    section.explanation .explain-table tbody td.measure { display: block; margin: 0; padding: 0; border: 0; font-size: 15px; font-weight: 600; text-align: left; }
+    section.explanation .explain-table tbody td[data-label]::before { content: attr(data-label); margin-right: auto; color: var(--muted); font-size: 12px; text-align: left; }
+    section.explanation .explain-table tbody td .val { white-space: nowrap; }
+  }
+  /* fix round 2: under 640 px the ranking stacks, one card per hub: rank and hub (with its station
+     line) on top, then the score and each measure as a labelled row, then the notes; nothing
+     scrolls sideways and the score is never cut off. Wider screens keep the table. */
+  @media (max-width: 640px) {
+    .rank-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .rank-table, .rank-table tbody { display: block; width: auto; }
+    section.ranking .rank-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px;
+      padding: 12px; border-bottom: 1px solid var(--border); }
+    section.ranking .rank-table tbody tr:last-child { border-bottom: 0; }
+    section.ranking .rank-table tbody td { display: block; width: auto; min-width: 0; padding: 0; border: 0; background: none;
+      white-space: normal; text-align: left; box-shadow: none; }
+    section.ranking .rank-table tbody td.score-cell, section.ranking .rank-table tbody td.fig, section.ranking .rank-table tbody td.notes { grid-column: 1 / -1; }
+    section.ranking .rank-table tbody td.score-cell, section.ranking .rank-table tbody td.fig {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border); }
+    section.ranking .rank-table tbody td.score-cell { margin-top: 10px; align-items: center; }
+    section.ranking .rank-table tbody td[data-label]::before { content: attr(data-label); margin-right: auto; color: var(--muted); font-size: 12px; }
+    section.ranking .rank-table tbody td.score-cell .bar { order: 2; margin: 0; }
+    section.ranking .rank-table tbody td.fig .val { white-space: nowrap; }
+    section.ranking .rank-table tbody td.fig .cov { display: inline; margin: 0 0 0 4px; }
+    section.ranking .rank-table tbody td.notes { padding-top: 6px; border-top: 1px solid var(--border); color: var(--fg-2); }
+    section.ranking .rank-table tbody td.notes:empty { display: none; }
+    section.ranking .rank-table tbody td .where { max-width: none; }
+    section.ranking .rank-table tbody tr.moved { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+    section.ranking .rank-table tbody .was { display: inline; margin: 0 0 0 4px; }
+  }
+  tr.moved td { background: var(--accent-tint); }
+  tr.moved td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .was { display: block; margin-top: 4px; font-weight: 400; white-space: nowrap; }
+  /* rank chips: the same neutral chip for every rank (rank 1 is the most risk, not a prize);
+     rank 1 filled */
+  .rank { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px;
+    border: 1px solid var(--border-strong); border-radius: 6px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
+  .rank.first { color: #fff; background: var(--fg); border-color: var(--fg); }
+  /* score with a bar: width is the score itself (0 to 1) */
+  .score { font-weight: 600; color: var(--fg); }
+  .bar { width: 72px; height: 4px; margin: 6px 0 0 auto; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  /* a value reads first; its coverage (n/m) is smaller */
+  .val { font-weight: 500; color: var(--fg); }
+  .cov { color: var(--muted); font-size: 11px; }
+  /* caveats: grey text with a small amber marker instead of amber paragraphs (same text) */
+  td .note, .not-ranked .note { position: relative; padding-left: 12px; color: var(--muted); }
+  td .note::before, .not-ranked .note::before { content: ""; position: absolute; left: 0; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+  td .note.office-gaps:first-child { margin-top: 0; }
+  td .note + .note { margin-top: 4px; }
+  .footnote { margin: 4px 0 0; }
+  /* fix round, item 10: a decision number as a small grey reference after the plain sentence */
+  .ref { display: inline-block; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px;
+    color: var(--muted); font-size: .6875rem; line-height: 1.5; font-variant-numeric: tabular-nums;
+    vertical-align: 1px; cursor: help; }
+  details.evidence summary { cursor: pointer; }
+  details.evidence { font-family: var(--mono); }
+  details.evidence summary { font-family: var(--sans); }
+
+  /* not ranked */
+  .not-ranked { margin-top: 16px; padding: 12px 16px; border: 1px dashed var(--border-strong); border-radius: 8px; }
+  .not-ranked p { color: var(--muted); font-size: 13px; }
+
+  /* the work behind the answer: parameters, sources, data as of and method in a lighter panel */
+  .secondary { margin-top: 24px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--fg-2); }
+  .details { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 32px; }
+  .details h3 { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .details ul { margin: 0; }
+  .provenance { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .provenance p { margin: 4px 0; max-width: 110ch; }
+
+  /* reported damage stays in its own panel (D15) */
+  .answer section.damage { padding: 16px; background: #fffdf7; border: 1px solid var(--amber-border); border-radius: 8px; }
+  .damage .label { font-weight: 600; color: var(--amber-text); }
+  .damage-block { margin-top: 16px; }
+
+  .csv { height: 32px; font-size: 13px; }
+  /* copy: a small quiet button next to the note on what the text is */
+  .answer > .copy { height: 28px; margin: 12px 0 0 8px; padding: 0 10px; font-size: 12px; color: var(--muted); vertical-align: top; }
+  .answer > .copy:hover { color: var(--fg-2); }
+
+  /* question chips: examples on the empty page, follow-ups under a ranking (D55) */
+  /* the welcome fills the free space above the box, its content centred (item 1) */
+  .empty { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 32px 0; text-align: center; }
+  .empty-title { margin: 0 0 4px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  .empty-sub { margin: 0 auto 16px; max-width: 60ch; color: var(--muted); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  button.chip { height: auto; min-height: 32px; padding: 6px 12px; white-space: normal; text-align: left; font-size: 13px; color: var(--fg-2);
+    border-radius: 16px; border-color: var(--border-strong); }
+  .followups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .followups-label { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .followups .chips { justify-content: flex-start; }
+  button.chip:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-tint); }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    .answer { padding: 20px 16px; }
+    .question { max-width: 92%; }
+    .top .wrap { gap: 12px 16px; padding-top: 16px; padding-bottom: 16px; }
+    .brand { flex: 1 1 100%; }
+    .signin { flex: 1 1 auto; }
+    .signin input { flex: 1 1 auto; width: auto; }
+    /* a compact box on phones: the field, Ask and New conversation (as "+") on one row */
+    .ask { flex-wrap: nowrap; padding: 8px; }
+    /* 16 px: iOS Safari zooms into a smaller field on focus */
+    .ask input { flex: 1 1 auto; min-width: 0; font-size: 16px; padding: 0 10px; }
+    .ask input::placeholder { font-size: 13px; }  /* the full placeholder fits a 390 px phone */
+    /* fix round 2, item 4: New conversation stays in the box as a small "+" icon button, so it is
+       reachable however far the conversation scrolls; its name stays "New conversation" */
+    .ask #new { flex: none; width: 40px; padding: 0; justify-content: center; font-size: 0; }
+    .ask #new::before { content: "+"; font-size: 22px; font-weight: 400; line-height: 1; }
+    .composer { padding: 8px 0; }
+    .disclosure { margin-top: 6px; font-size: 11px; line-height: 1.4; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { transition: none !important; animation: none !important; }
+  }
 </style>
 </head>
 <body>
-<h1>Northline hub weather risk</h1>
-<p class="meta">Answers come from stored NOAA data with a fixed ranking method. The table and figures are
-computed by the system; the text above them is written by a language model and checked against them.</p>
-<form id="signin" class="signin" autocomplete="off">
-  <span id="signin-status" class="meta"></span>
-  <input id="token" type="password" placeholder="Sign-in token" aria-label="Sign-in token" autocomplete="off">
-  <button type="submit" id="signin-button">Sign in</button>
-  <button type="button" id="retry">Retry</button>
-  <button type="button" id="change-token">Change token</button>
-  <span id="signin-message" class="error" role="alert"></span>
-</form>
-<form id="ask">
-  <input id="question" type="text" maxlength="500" placeholder="Which Midwest hubs get hit worst in winter?" autocomplete="off">
-  <button type="submit">Ask</button>
-  <button type="button" id="new">New conversation</button>
-</form>
-<div id="log"></div>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg class="mark" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+        <rect width="28" height="28" rx="6" fill="#2563eb"/>
+        <path d="M14 5.5 20 17l-6-3.2L8 17z" fill="#fff"/>
+        <path d="M8 21.5h12" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Northline <span class="product">hub weather risk</span></h1>
+        <p class="meta intro">Weather risk at Northline's freight hubs, from stored NOAA data</p>
+      </div>
+    </div>
+    <form id="signin" class="signin" autocomplete="off">
+      <span id="signin-status" class="meta"></span>
+      <input id="token" type="password" placeholder="Sign-in token" aria-label="Sign-in token" autocomplete="off">
+      <button type="submit" id="signin-button" class="primary">Sign in</button>
+      <button type="button" id="retry">Retry</button>
+      <button type="button" id="change-token">Change token</button>
+      <span id="signin-message" class="error" role="alert"></span>
+    </form>
+  </div>
+</header>
+<main class="wrap">
+  <section id="empty" class="empty" aria-label="Example questions"></section>
+  <div id="log" aria-live="polite"></div>
+  <div class="composer">
+    <form id="ask" class="ask">
+      <input id="question" type="text" maxlength="500" placeholder="Ask about a hub, a region or a hazard..." aria-label="Question" autocomplete="off">
+      <button type="submit" id="ask-button" class="primary">Ask</button>
+      <button type="button" id="new" aria-label="New conversation" title="New conversation">New conversation</button>
+    </form>
+    <p id="disclosure" class="disclosure"></p>
+  </div>
+</main>
 <script src="/app.js"></script>
 <script>
 (function () {
   "use strict";
   // Page wiring only; sign-in, requests and where each message goes are in app.js (D52).
-  var session = Northline.createSession({ fetch: window.fetch.bind(window), storage: window.sessionStorage });
+  var session = Northline.createSession({ fetch: window.fetch.bind(window), storage: window.sessionStorage });  // D57: aborts an ask after 75 s
   var conversationId = null;
   var checking = false;
   var log = document.getElementById("log");
   var question = document.getElementById("question");
   var tokenInput = document.getElementById("token");
+  var askButton = document.getElementById("ask-button");
+  // New conversation: one control, in the box at every width (on a phone it shows as "+")
+  var newButton = document.getElementById("new");
+  // One question at a time (D55): Ask and New conversation are disabled until it is answered
+  var lock = Northline.createAskLock(function (busy) {
+    askButton.disabled = busy;
+    newButton.disabled = busy;
+  });
+  var phone = window.matchMedia("(max-width: 640px)");  // the same breakpoint as the phone CSS
+  phone.addEventListener("change", function () { showEmpty(); });
+  var empty = document.getElementById("empty");
+  empty.innerHTML = Northline.renderExamples();
+  document.getElementById("disclosure").textContent = Northline.DISCLOSURE;
+  showEmpty();  // the placeholder for this width from the first view (item 4)
+  // the examples show only while the conversation is empty; the placeholder follows (item 6)
+  function showEmpty() {
+    var started = log.children.length > 0;
+    empty.hidden = started;
+    var P = Northline.PLACEHOLDERS;
+    question.placeholder = started ? (phone.matches ? P.followUpPhone : P.followUp) : (phone.matches ? P.emptyPhone : P.empty);
+  }
+  // Item 1: the box's real height, for the scroll padding and the newest turn's height
+  var composer = document.querySelector(".composer");
+  function measureBox() {
+    document.documentElement.style.setProperty("--box-h", Math.ceil(composer.getBoundingClientRect().height) + "px");
+  }
+  measureBox();
+  if (window.ResizeObserver) new ResizeObserver(measureBox).observe(composer);
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Draw the sign-in bar from the session state; "Signed in." only for an accepted token.
   function showBar(message) {
@@ -87,11 +441,28 @@ computed by the system; the text above them is written by a language model and c
     });
   }
 
+  // Item 8: fade and hint on a table only while it overflows its box and is not scrolled to the end.
+  function markTable(box) {
+    var w = box.querySelector(".table-wrap");
+    var s = Northline.tableState(w.scrollWidth, w.clientWidth, w.scrollLeft);
+    box.classList.toggle("overflows", s.overflows);
+    box.classList.toggle("at-end", s.atEnd);
+  }
+  log.addEventListener("scroll", function (ev) {
+    if (ev.target.classList && ev.target.classList.contains("table-wrap")) markTable(ev.target.closest(".table-box"));
+  }, true);
+  window.addEventListener("resize", function () {
+    log.querySelectorAll(".table-box").forEach(markTable);
+  });
+
+  // One card per question (D55): the question, then "Working on it...", then the answer or error.
   function add(html) {
     var div = document.createElement("div");
+    div.className = "turn";
     div.innerHTML = html;
     log.appendChild(div);
-    div.scrollIntoView({ behavior: "smooth", block: "start" });
+    showEmpty();
+    div.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     return div;
   }
 
@@ -109,32 +480,80 @@ computed by the system; the text above them is written by a language model and c
     showBar();
   });
 
-  document.getElementById("new").addEventListener("click", function () {
+  newButton.addEventListener("click", function () {
     conversationId = null;
     log.innerHTML = "";
+    showEmpty();
+    question.focus();
   });
 
   document.getElementById("ask").addEventListener("submit", function (ev) {
     ev.preventDefault();
+    if (lock.busy()) return;  // a second Enter while a question runs sends nothing
     var q = question.value.trim();
     if (!q) return;
     if (session.state() !== "signed-in") {  // nothing is sent; the question stays in the box
       showBar(Northline.MESSAGES.signin);
       return;
     }
-    var entry = add('<p class="question">' + Northline.esc(q) + "</p>");
+    var entry = add('<p class="question">' + Northline.esc(q) + '</p><p class="pending" role="status">Working on it...</p>');
     question.value = "";
-    session.ask(q, conversationId).then(function (r) {
+    // D57: after 15 s the pending line says it is taking longer
+    var slow = setTimeout(function () {
+      var p = entry.querySelector(".pending");
+      if (p) p.textContent = Northline.MESSAGES.slow;
+    }, Northline.SLOW_AFTER_MS);
+    lock.run(function () { return session.ask(q, conversationId); }).then(function (r) {
+      clearTimeout(slow);
+      entry.querySelector(".pending").remove();
       if (r.kind === "ok") {
         conversationId = r.body.conversation_id;
-        add(Northline.renderAnswer(r.body));
+        entry.insertAdjacentHTML("beforeend", Northline.renderAnswer(r.body));
+        entry.querySelectorAll(".table-box").forEach(markTable);
+        entry.querySelector("button.copy").copyText = Northline.copyText(r.body);
       } else if (Northline.messagePlace(r.kind) === "bar") {
         entry.remove();  // unanswered: the question goes back in the box, the message to the bar
+        showEmpty();
         question.value = q;
         showBar(r.message);
       } else {
-        add('<p class="error">' + Northline.esc(r.message) + "</p>");
+        entry.insertAdjacentHTML("beforeend", '<p class="error">' + Northline.esc(r.message) + "</p>");
       }
+    });
+  });
+
+  // A question chip fills the box and focuses it; it never sends (D55).
+  document.addEventListener("click", function (ev) {
+    var chip = ev.target.closest("button.chip");
+    if (!chip) return;
+    question.value = chip.getAttribute("data-fill");
+    question.focus();
+  });
+
+  // Copy answer: the text and its data-as-of line. The clipboard API needs a secure context
+  // (https or localhost), so a plain-http deployment copies through a hidden text area.
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = document.execCommand("copy");
+      area.remove();
+      if (ok) resolve(); else reject(new Error("copy failed"));
+    });
+  }
+  log.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("button.copy");
+    if (!btn) return;
+    copy(btn.copyText).then(function () { btn.textContent = "Copied"; }, function () {
+      btn.textContent = "Could not copy";
+    }).then(function () {
+      setTimeout(function () { btn.textContent = "Copy answer"; }, 2000);
     });
   });
 

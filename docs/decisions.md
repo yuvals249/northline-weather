@@ -1,4 +1,4 @@
-# Decisions D1-D54
+# Decisions D1-D65
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -44,6 +44,14 @@ changing it is a configuration change only. The six that matter most are in the
 
 ## Gaps and data quality
 
+- **[D65](../specs/001-hub-weather-risk/spec.md#d65). A known change in how a figure was
+  reported is said wherever the figure is shown**: config `reporting_changes` (hub, measure,
+  start year, sentence, source) puts a notice on every answer, card, API result and CSV row with
+  that figure; no count or score changes, and the table is in `config.version` (now
+  `041a9672f263`, manifest restamped as in D60) so two answers with one version never differ by a
+  note. Why: Miami's
+  flood days jump 8 times from 2015 while heavy rain stays level, and "Miami vs Houston for
+  hurricanes and flooding" compared them without saying so.
 - **[D16](../specs/001-hub-weather-risk/spec.md#d16). Events are counted for the city's county, not the airport's**, and both counties are
   shown. Why: Northline said city level is fine. Three airports sit outside their city's county
   (O'Hare in DuPage, Kansas City International in Platte, Hartsfield-Jackson in Clayton).
@@ -98,6 +106,15 @@ changing it is a configuration change only. The six that matter most are in the
 
 ## Answers and conversations
 
+- **[D62](../specs/001-hub-weather-risk/spec.md#d62). Earlier answers reach the model as stubs
+  without figures, and the scope reply lists the valid values**: the main query and a ranking's
+  hub order by name, never earlier figures or text; the reply adds the configured hubs, regions
+  and ranking groups. Why: the model answered "top 2" from earlier figures without a tool, so
+  the user got the scope reply.
+- **[D64](../specs/001-hub-weather-risk/spec.md#d64). Every answer with results goes through one
+  pipeline**: a main query, cards, the badge and follow-ups for every result kind; a refusal's
+  evidence is one main history result, never a list of lookups. Why: a forecast refusal naming
+  every hub showed 12 lookups as one long text with no card and no Ask next.
 - **[D10](../specs/001-hub-weather-risk/spec.md#d10). "Why does Dallas keep showing up so high?" is explained against the all-hazards
   ranking**, with the winter position given too. Why: Dallas gets little snow, so "so high"
   most likely means a list with heat and severe storms.
@@ -110,16 +127,54 @@ changing it is a configuration change only. The six that matter most are in the
   question would re-rank winter.
 - **[D32](../specs/001-hub-weather-risk/spec.md#d32). A follow-up that claims a change must have made it**, the hubs that moved are listed,
   and conversations keep their snapshot. Why: the model comparison caught "excluding heat" said
-  without excluding it.
+  without excluding it. Amended 2026-12-09: the page shows "Changed from the previous answer"
+  only when the question type is the same, since a lookup after a ranking listed eight changed
+  parameters; the API still returns `changed` in full.
 - **[D39](../specs/001-hub-weather-risk/spec.md#d39). Change reports compare history figures, and winter and all-hazards positions, between
   two snapshots**, using the current configuration. Why: these are what a refresh changes and
   what the committee sees.
 - **[D44](../specs/001-hub-weather-risk/spec.md#d44). A place that is not a hub gets a fixed sentence listing the 12 hubs**, and nothing is
   looked up for it. Why: the held-out run declined Phoenix as off-topic, which was safe but
   unhelpful.
+- **[D56](../specs/001-hub-weather-risk/spec.md#d56). The follow-up check is decided by the
+  tool**: rankings and explanations are always checked (an omitted exclusion or region means
+  none), other answers never, and "a day without snow" is not a claim. A replaced model text is
+  kept in the audit line as `model_text`. Why: a demo review finding: a correct Denver lookup that said a missing day is "not a day
+  without snow" fell back to the template. Replaying the check on the 84 recorded follow-up
+  texts changes no outcome.
+- **[D58](../specs/001-hub-weather-risk/spec.md#d58). A question with nothing to look up gets one
+  fixed scope reply, and a reply with no tool call is never re-asked**: content-free text ("?")
+  gets it without the model; any other question the model looks nothing up for ("yes",
+  "thanks", "כן", an injection) gets it with reason `no_tool`; the conversation stays as it was.
+  The reply says what the assistant answers, so it also serves as a refusal. Why: the forced
+  re-ask made the model rerun the previous query, and the first version's filler-word list
+  could not cover every reply or language; in 801 recorded steps the re-ask rescued no real
+  question (amended 2026-12-09). The live evaluation accepts the scope reply as an off_topic or
+  manipulation refusal only, counted on its own as `no_tool_refusals` (amended again).
 
 ## Guardrails
 
+- **[D61](../specs/001-hub-weather-risk/spec.md#d61). A hub, region or hazard the user names is
+  never replaced by a different valid value**: no enum on any user-named parameter; the server
+  maps the same value written differently, maps a Storm Events type only where the data counts
+  it in a hazard (with a notice), and rejects anything else with the valid values. Why: the
+  region enum made "what about the South?" run the Midwest ranking in 10 of 10 live runs.
+- **[D63](../specs/001-hub-weather-risk/spec.md#d63). A time window is decided against the
+  data's coverage, not the wording**: a year or season not complete in the data is answered from
+  the history window with one "history, not a forecast" note; only a request to predict is a
+  forecast refusal. Why: "Which hub is most at risk this winter?" was declined as a forecast.
+  Amended: the scope check treats a denial in any common wording ("isn't a forecast", "not
+  intended as a forecast") as a denial; a negated prediction or verdict verb is still caught.
+- **[D59](../specs/001-hub-weather-risk/spec.md#d59). Every answer states why it is this text
+  (`narrative_reason`) and what the text was built from (`narrative_basis`), and one server rule
+  decides its Ask next (`follow_ups`)**: only the twelve possible pairs are accepted; the badge is
+  one sentence for each field, and the list is shown as buttons, so the page infers neither; a
+  suggestion is offered only if it changes the answer, and a vague question reuses the previous
+  answer's or the empty page's examples. Why: the page guessed, so a fixed answer without
+  results said "built from the results", and "Without heat?" could sit under a ranking without
+  heat. Amended twice: the fields come from state (what the template built, an error's
+  `unknown_hubs`, the engine's `years_from`), never from matching text, and one combined reason
+  was split in two because it could not say both facts truly.
 - **[D21](../specs/001-hub-weather-risk/spec.md#d21) and [D25](../specs/001-hub-weather-risk/spec.md#d25). The number guard.** A number in the model's text must match a tool output or
   the query after rounding. Numbers from the question do not count, and dates are whole tokens.
   Why: a planted "99" in a question got through when the question was a source.
@@ -136,7 +191,16 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D43](../specs/001-hub-weather-risk/spec.md#d43). Model text that quotes the system rules is replaced** (leak check). Why: otherwise only
   the provider's filter stopped extraction.
 - **[D45](../specs/001-hub-weather-risk/spec.md#d45). A provider timeout is retried once per question**, and the retry is logged in the audit
-  log and the eval. Why: there was about one xAI timeout per 100 live questions.
+  log and the eval. Why: there was about one xAI timeout per 100 live questions. Extended by
+  D57 to a lost connection, 429 and 5xx, within a 60 s budget.
+- **[D57](../specs/001-hub-weather-risk/spec.md#d57). A question gets at most 60 s of model
+  time, with one recorded retry and no silent SDK retry.** Each request gets at most 30 s
+  (amended from 40 s after a live hang held an answer 48.6 s), the retry runs only with 15 s
+  left, and a spent budget ends in the template; the page stops waiting at 75 s. Both limits are
+  `[llm].timeout_seconds` and `[llm].question_budget_seconds`, and config rejects values above
+  30 s and 60 s instead of capping them silently (amended again). Why: the SDK's
+  hidden retry plus D45 let one question wait 240 s (three recorded answers took 243 s), while
+  the 751 clean recorded answers have a p95 of 13.7 s.
 
 ## Display, export, evaluation and documents
 
@@ -163,9 +227,20 @@ changing it is a configuration change only. The six that matter most are in the
   ranking. Why: a demo review finding, not an eval result: the page showed the sentence twice,
   and the parameters line nearly a third time. Nothing the model sees changed (prompt, tool
   schemas, tool output, `holdout.toml`).
+- **[D55](../specs/001-hub-weather-risk/spec.md#d55). The analyst page puts the answer first and
+  stacks on phones; presentation only, nothing hidden or removed.** One card per question (answer, table, then parameters and
+  sources), one question at a time, a summary strip, score bars, example questions, a box pinned
+  at every width, decision numbers in plain words with small grey references (option B, page
+  only), and under 640 px the ranking, explanation and comparison as one card per hub or
+  measure, with New conversation as a "+". Why: Yuval's demo and browser reviews; nothing the
+  model sees changed.
 
 ## Running it: environment, Docker and sign-in
 
+- **[D60](../specs/001-hub-weather-risk/spec.md#d60). `config.version` covers only what affects
+  the data and the scores**: both files without `[llm]` and `[limits]`, by content. Why: a
+  timeout change would otherwise force a 33 MB snapshot rebuild; the snapshot's manifest was
+  restamped instead, checked against the config at the commit that built it.
 - **[D48](../specs/001-hub-weather-risk/spec.md#d48). Whatever changes between environments is an
   environment variable; the TOML keeps the method and is unchanged.** Why: a model or limit change
   per environment should not change `config.version` and force a snapshot rebuild.
@@ -179,7 +254,16 @@ changing it is a configuration change only. The six that matter most are in the
   file, mounts the data and config read-only, keeps the audit log on a named volume and publishes
   on 127.0.0.1 only.** Why: data, config and secrets change without the code, and a demo with
   token sign-in should not be exposed by default.
-- **[D52](../specs/001-hub-weather-risk/spec.md#d52). The demo page signs in through a sign-in
+- **[D52](../specs/001-hub-weather-risk/spec.md#d52). The analyst page signs in through a sign-in
   bar, tokens are visible ASCII only, and a 401 clears the token.** Why: a token with a
   non-ASCII character showed "The server could not be reached." and stayed stored until a new
   tab was opened.
+
+## Follow-ups
+
+- **Option A for decision wording ([D55](../specs/001-hub-weather-risk/spec.md#d55)): rewrite it
+  at its source**, in `config/settings.toml` and the engine's notes ("Our decision D3 (reason)",
+  "(decision D16)"), so the API and the CSV read like the page. Deferred because it changes
+  `config.version`, which forces a snapshot rebuild (about 33 MB), and the model sees these
+  strings, so both live sets would have to be rerun and the recorded figures in the documents
+  updated.

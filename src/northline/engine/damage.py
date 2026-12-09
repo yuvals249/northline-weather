@@ -340,7 +340,8 @@ def damage(
     valid_hubs = [h.id for h in cfg.hubs]
     hub_ids = list(dict.fromkeys(hub_ids))
     if not hub_ids or any(h not in valid_hubs for h in hub_ids):
-        raise UnknownHub(f"unknown or missing hubs {hub_ids}; valid: {', '.join(valid_hubs)}")
+        unknown = [h for h in hub_ids if h not in valid_hubs]
+        raise UnknownHub(f"unknown or missing hubs {hub_ids}; valid: {', '.join(valid_hubs)}", unknown)
     allowed = list(cfg.settings.damage.measures)
     measure_ids = list(dict.fromkeys(measure_ids)) or allowed
     bad = [m for m in measure_ids if m not in allowed]

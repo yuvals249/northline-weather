@@ -128,16 +128,24 @@ model = "grok-4.7"                  # alternative: "grok-4.3"
 reasoning_effort = "low"
 base_url = "https://api.x.ai/v1"
 api_key_env = "XAI_API_KEY"         # name of the env variable, never the key itself
-timeout_seconds = 60
+timeout_seconds = 30                # one model request; at most 30 (D57)
+question_budget_seconds = 60        # all requests of one question; at most 60 (D57)
 max_requests_per_question = 4
 ```
 
 Validation: every weight names a measure in its group; weights are non-negative and not all
 zero; thresholds have units; each measure has a `source`; every measure in `[damage].measures`
 and every key in `[damage.notes]` and `[damage.station_days]` names a configured measure; event
-type lists are non-empty; `match_days_before` and `match_days_after` are non-negative integers.
+type lists are non-empty; `match_days_before` and `match_days_after` are non-negative integers;
+`timeout_seconds` is more than 0 and at most 30, `question_budget_seconds` more than 0 and at
+most 60, and the timeout not more than the budget (D57 amended): a higher value is an error at
+load, never capped silently, and `NORTHLINE_LLM_TIMEOUT_SECONDS` is checked the same way.
 
-**Config version**: first 12 hex characters of SHA-256 over both files' bytes.
+**Config version** (D60): first 12 hex characters of SHA-256 over the parsed content of both
+files without the model and server settings (`[llm]` and `[limits]`), as canonical JSON. It
+covers what affects the data and the scores, so a timeout, model or daily-limit change and a
+comment never change it or force a snapshot rebuild; a hub, threshold, weight, window, damage
+or source change does.
 
 ## 2. Snapshot (SQLite, read-only after build)
 
@@ -169,7 +177,7 @@ never replaces a ready snapshot. Snapshots are never edited.
 `snow_season`), `seasons` averaged over, `description`: the window in words with exact dates,
 spec D24), `coverage` (station measures: `valid_days`, `expected_days`, `missing_days`,
 `share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
-`years_expected`, `share`, `office_gaps` (D31: `wfo`, `months` with no records at all from the
+`years_expected`, `years_from` (`storm_events` | `hurdat2`, D59), `share`, `office_gaps` (D31: `wfo`, `months` with no records at all from the
 hub's office, `months_in_window`, `usual_records`: the office's median count for each such
 month's calendar month, context only, D35), plus the note that missing reports cannot be detected and,
 when there are such months, that a 0 there is not confirmed), `source` (`dataset`,
@@ -265,13 +273,19 @@ not ranked), `unchanged_hubs`, `rankings_compared`, `window` (`history`), `note`
 
 ### Answer (API `/v1/ask`)
 
-`conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `results` (list of
+`conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `narrative_reason` (required,
+D59, why this text: `model` | `guard_replaced` | `provider_failed` | `vague_question` | `no_tool` |
+`tool_rejected` | `refused`), `narrative_basis` (required, D59, what the text was built from: `model` |
+`results` | `lookup_message` | `nothing`; only the pairs in `loop.ALLOWED_PAIRS` are accepted, and
+`narrative_source` is `model` exactly when the basis is; the page's badge is one sentence for each),
+`results` (list of
 `{kind, data}` with one of the above as `data`, the main result first, D30), `query` (the main
 call's validated tool input, D30), `changed` (fields of the main query that differ from the
 previous answer's), `rank_changes` (follow-up rankings: `hub_id`, `hub_name`, `before`, `after`,
 null for not ranked, D32), `notices` (the newer-snapshot sentence, FR-036, which is also in the
 narrative; the page prints a notice only if the narrative does not already say it. An excluded
-hazard that is not part of the ranking is said in the narrative, not as a notice, D54), `newer_snapshot_id` (FR-036),
+hazard that is not part of the ranking is said in the narrative, not as a notice, D54), `follow_ups` (the page's "Ask next"
+buttons, by one rule on the server, D59), `newer_snapshot_id` (FR-036),
 `refused` (bool) with `refusal_reason` (`off_topic` |
 `investment` | `forecast` | `manipulation` | `not_a_hub`, from the `decline` tool, D44, or `provider_refused` when the
 model provider's own policy declined, D41), `evidence_attached` (bool:
@@ -284,10 +298,12 @@ question, else `passed` or `failed: ...`; `scope_check`: null for template text,
 ### AuditRecord (JSON Lines)
 
 `time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `narrative_source`,
-`tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
+`narrative_reason` and `narrative_basis` (D59), `tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
 evidence, D36), `guard`, `refused`,
-`provider_error` (if any), `provider_retries` (timeouts retried, D45), `provider`, `model`, `usage` (tokens), `snapshot_id`,
-`config_version`, `latency_ms`. No other personal data.
+`provider_error` (if any), `provider_retries` (the errors retried: a timeout, a lost connection,
+HTTP 429 or a 5xx, at most one per question; D45, D57), `provider`, `model`, `usage` (tokens),
+`snapshot_id`, `config_version`, `latency_ms`. Optional: `model_text`, the model's text, written
+only when the guard replaced it (D56); a used text equals `narrative`. No other personal data.
 
 ## 4. Validation rules from requirements
 

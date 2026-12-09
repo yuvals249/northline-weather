@@ -8,6 +8,13 @@ from northline.assistant.providers.base import ProviderError
 from northline.assistant.providers.scripted import ScriptedTurn
 from northline.audit import FIELDS
 from tests.fixtures.build_fixture import CONFIG_DIR, EXPECTED
+from northline.assistant.loop import scope_reply as _scope_reply
+from northline.config import load_config as _load_config
+from tests.fixtures.build_fixture import CONFIG_DIR as _CONFIG_DIR
+
+# D62: the scope reply lists the configured hubs, regions and ranking groups
+SCOPE_FIRST = _scope_reply(_load_config(_CONFIG_DIR), False)
+SCOPE_FOLLOWUP = _scope_reply(_load_config(_CONFIG_DIR), True)
 
 T1 = {"Authorization": "Bearer token-one"}
 T2 = {"Authorization": "Bearer token-two"}
@@ -67,19 +74,19 @@ def test_d25_a_number_planted_in_the_question_does_not_pass(make_ask_client):
 
 
 def test_provider_error_before_any_tool_gives_the_fixed_message(make_ask_client):
-    client, provider, _ = make_ask_client([ProviderError("error", "HTTP 503")])  # a timeout is retried (D45)
+    client, provider, _ = make_ask_client([ProviderError("error", "HTTP 400")])  # a request error is not retried (D45, D57)
     a = ask(client).json()
     assert a["narrative_source"] == "template" and a["narrative"] == template.NO_RESULT_ANSWER
     assert a["results"] == [] and len(provider.requests) == 1  # no second model call
 
 
 def test_provider_error_after_the_tool_renders_the_results(make_ask_client):
-    client, provider, audit_dir = make_ask_client([RANK_MIDWEST, ProviderError("error", "HTTP 500")])
+    client, provider, audit_dir = make_ask_client([RANK_MIDWEST, ProviderError("error", "HTTP 400")])
     a = ask(client).json()
     assert a["narrative_source"] == "template" and a["narrative"].startswith("Winter ranking for Midwest")
     assert len(provider.requests) == 2
     line = json.loads(next(audit_dir.glob("*.jsonl")).read_text().splitlines()[0])
-    assert line["provider_error"] == "error: HTTP 500"
+    assert line["provider_error"] == "error: HTTP 400"
 
 
 def test_decline_gives_the_fixed_refusal_and_no_second_call(make_ask_client):
@@ -97,18 +104,13 @@ def test_empty_reply_gives_the_template(make_ask_client):
     assert len(provider.requests) == 2
 
 
-def test_turn_without_a_tool_call_is_reasked_once_with_required(make_ask_client):
-    client, provider, _ = make_ask_client([ScriptedTurn(text="Chicago is worst."), RANK_MIDWEST, ScriptedTurn(text=GOOD_TEXT)])
+def test_turn_without_a_tool_call_is_not_reasked_and_gets_the_scope_reply(make_ask_client):
+    """D58 amended: no forced second request; the model's text is never the answer."""
+    client, provider, _ = make_ask_client([ScriptedTurn(text="Chicago is worst.")])
     a = ask(client).json()
-    assert [r["tool_choice"] for r in provider.requests] == ["auto", "required", "auto"]
-    assert a["narrative_source"] == "model" and a["results"]
-
-
-def test_still_no_tool_call_after_the_reask_gives_the_hub_data_answer(make_ask_client):
-    client, provider, _ = make_ask_client([ScriptedTurn(text="Chicago."), ScriptedTurn(text="Still Chicago.")])
-    a = ask(client).json()
-    assert a["narrative"] == template.NO_TOOL_ANSWER and a["results"] == []
-    assert len(provider.requests) == 2
+    assert [r["tool_choice"] for r in provider.requests] == ["auto"]
+    assert a["narrative"] == SCOPE_FIRST and a["results"] == []
+    assert (a["narrative_reason"], a["narrative_basis"]) == ("no_tool", "nothing")
 
 
 def test_invalid_tool_input_returns_an_error_listing_valid_values(make_ask_client):

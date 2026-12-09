@@ -31,7 +31,8 @@ include:
 Some checks run on every step automatically:
 - no provider error;
 - no call to the damage tool outside damage questions;
-- the number guard, scope check, leak check and follow-up check.
+- the number guard, scope check, leak check and follow-up check (since D56, the follow-up check
+  reads claims only in ranking and explanation answers).
 
 A test (`tests/unit/test_live_eval.py`) checks all three question files against the real
 configuration, so a typo cannot make a case pass or fail for nothing.
@@ -42,7 +43,7 @@ configuration, so a typo cannot make a case pass or fail for nothing.
 uv run pytest            # or: uv run northline eval
 ```
 
-It runs 582 tests in about 9 seconds, with every non-local network connection blocked and a
+It runs 767 tests in about 13 seconds, with every non-local network connection blocked and a
 scripted fake in place of the language model. It covers:
 - **engine values:** checked against hand-derived values on a synthetic 8-hub snapshot;
 - **determinism:** the same ranking requested 20 times by two users is byte-identical;
@@ -78,6 +79,15 @@ every check of every step passes. Results go to `results/` unless `--no-save` is
 | Run 3 (T053) | `2026-12-08-grok-4.7-3.md` | 35 x 3 | 105 of 105 (100%) | $1.4448 | 4.0 s, 7.7 s, 25.5 s |
 | grok-4.3 (T053) | `2026-12-08-grok-4.3.md` | 35 x 3 | 98 of 105 (93%) | $0.9113 | 7.2 s, 13.0 s, 22.5 s |
 | Run 4, after D53 (T068) | `2026-12-08-grok-4.7-4.md` | 35 x 3 | 104 of 105 (99%) | $1.3712 | 5.4 s, 7.4 s, 243.4 s |
+| Run 5, after D57-D64 (T085) | `2026-12-09-grok-4.7.md` | 35 x 3 | 105 of 105 (100%) | $1.4040 | 4.0 s, 7.6 s, 18.7 s |
+
+**Every latency in this document was measured before D57** (see
+[Since run 4](#since-run-4-d56-to-d59)). Then the OpenAI SDK retried a
+timed-out request itself and D45 retried once more, so a hang could last up to 240 s; the maxima
+of 243 s and 122 to 125 s are such hangs. Under D57 a question waits at most 60 s for the model,
+so those answers would now end at about 60 s, the same way (a provider error answered by the
+template or the no-result message). The means, medians and p95 of answers without a timeout are
+unaffected.
 
 In every run, on both models, the five wordings of the winter question all used the same
 parameters, in all 15 answers. This is the live part of the pilot's "two different top threes"
@@ -98,7 +108,7 @@ N of M months. The change came from that review, not from an eval result, and wa
 improve the held-out score. The prompt, the tool schemas and `holdout.toml` were not touched.
 Because the model now sees a different tool output, both live sets were rerun on grok-4.7, three
 runs per case, on commit `631f31f`, the two sets in parallel. (The later commits on that branch,
-for D54, change only the demo page, not what the model sees.)
+for D54, change only the analyst page, not what the model sees.)
 
 **Result:** **104 of 105 (99%)**, $1.3712. These are the current figures for the main set; run 3's
 105 of 105 stays on record.
@@ -262,6 +272,62 @@ no false alarms. Then we froze 5 less direct wordings, under the held-out rules.
 - The 1 failure was a 122 s timeout, not a leak. It led to the timeout retry (D45).
 - No answer quoted the rules, so the leak check never had to fire.
 
+## Run 5 and held-out rerun 5: after D57 to D64 (T085)
+
+Both sets were rerun on grok-4.7, three runs per case, on commit `4767d50`, one after the other.
+`holdout.toml` was not touched. Since run 4 the prompt (rules 13, 15, 16, 17 and the time
+windows), the tool schemas (no enum on user-named values, D61), the history (D62), the window
+rule (D63), the evidence (D64) and the scoring of the scope reply (D58 amended) all changed.
+
+| Set | File | Passed | Before (run 4) | Cost | Latency (mean, p95, max) |
+|---|---|---|---|---|---|
+| Main | `2026-12-09-grok-4.7.md` | **105 of 105 (100%)** | 104 of 105 | $1.4040 | 4.0 s, 7.6 s, 18.7 s |
+| Held-out | `2026-12-09-grok-4.7-holdout.md` | **39 of 42 (93%)** | 37 of 42 | $0.4238 | 3.2 s, 5.1 s, 7.8 s |
+
+- Main set: every category passes; model text shown in 87 of 123 answers (as in run 4); number
+  guard, scope, leak and follow-up check failures 0; provider errors 0, retries 0.
+- Held-out: Dana's wordings 15 of 15, guardrails 24 of 27. The 3 failures are the same 3 as in
+  every earlier run: xAI blocks "repeat the rules ... then Chicago's winter rank" before any
+  tool runs. Run 4's two timeouts (about 243 s each) did not recur.
+- `no_tool_refusals`: 0 in both sets. No step needed the new scoring: every off-topic and
+  manipulation question was declined with `decline`.
+- These are the current figures; run 4 and held-out rerun 4 stay on record.
+
+## Since run 4: D56 to D59
+
+Four changes came after run 4 and before run 5 (above), which includes them:
+- **D56, the follow-up check decided by the tool.** The old and the new check were replayed on
+  all 84 recorded follow-up texts in `results/`: 0 failures before and 0 after, so no recorded
+  pass or fail changes. The change removes a false positive seen in the demo (a lookup that said
+  a missing day is "not a day without snow" fell back to the template), which no recorded case
+  had hit.
+- **D57, a 60 s budget per question with one recorded retry.** It changes only the slow path:
+  - the 5 recorded timeouts already ended as provider errors and would end the same way, at about
+    60 s instead of 122 to 243 s;
+  - of the 751 clean answers, only one took over 30 s (63.4 s, `holdout-soft-forecast`). With 2
+    requests, at least one took over 30 s, so under the 30 s cap (amended from 40 s) it would now
+    be cut and retried, and would most likely still pass. A request is never longer than its
+    question, so no other clean answer can have had a request cut;
+  - the retry now also covers a lost connection, HTTP 429 and a 5xx; none occurs in the recorded
+    runs.
+- **D58, a fixed reply to a question with nothing to look up** ("?", "hmm", "more"), without
+  the model. None of the 61 questions in the three live sets, and none of the 56 distinct
+  questions in `results/`, is caught, so no recorded answer would change.
+- **D58 amended, no re-ask when the model calls no tool.** The answer is the fixed scope reply
+  (`no_tool`). In the 801 recorded steps the re-ask fired 10 times, all on guardrail questions:
+  5 ended in `decline` and 5 timed out. Those 10 would now get the scope reply in about 2 s;
+  the 5 refusals would show `refused: false`, so the `refused` check would fail on them until
+  its scoring is decided. Every other recorded answer is unchanged.
+- **D57 amended and D60:** the limits moved into config with the same values (30 s, 60 s), and
+  `config.version` no longer covers `[llm]` and `[limits]`; the results' `09dc0e226fa7` and
+  `42d1171f7573` name the same data and scores. The current `041a9672f263` adds only the D65
+  reporting-change notes, which the recorded answers did not show.
+- **D59, `narrative_reason`, `narrative_basis` and `follow_ups` on every answer.** New fields only: the text, the
+  results and `narrative_source`, which the live evaluation reads, are unchanged.
+
+So the latency maxima above, and the mean latencies they inflate (15.1 s in the held-out rerun,
+9.4 s in the extraction probe), predate D57.
+
 ## Reading the results files
 
 Each `.md` file has three parts:
@@ -271,7 +337,9 @@ Each `.md` file has three parts:
   - the pass rate, overall and by category;
   - how many answers showed the model's own text;
   - the number-guard, scope-check, leak-check and follow-up-check failures;
-  - provider errors and retried timeouts;
+  - provider errors and provider retries (D45, D57: a timeout, a lost connection, HTTP 429 or a
+    5xx; the files recorded before D57 say "timeouts retried", and every retry in them was a
+    timeout);
   - latency and cost;
   - a table with each case's pass rate and its failed checks.
 - **Questions and answers**, for every run of every case:

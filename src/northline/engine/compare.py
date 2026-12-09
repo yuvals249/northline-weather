@@ -79,7 +79,7 @@ def compare(
     hub_ids = list(dict.fromkeys(hub_ids))
     unknown = [h for h in hub_ids if h not in valid_hubs]
     if unknown:
-        raise UnknownHub(f"unknown hubs {unknown}; valid: {', '.join(valid_hubs)}")
+        raise UnknownHub(f"unknown hubs {unknown}; valid: {', '.join(valid_hubs)}", unknown)
     if len(hub_ids) < 2:
         raise UnknownHub("name at least two different hubs to compare")
     hazards = list(dict.fromkeys(hazards)) or list(cfg.hazards)

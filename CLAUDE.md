@@ -13,7 +13,7 @@ never zero, not applicable is not zero, configuration over code).
 
 Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
 decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
-`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T068, marked `[X]` when done).
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T086, marked `[X]` when done).
 
 ## Commands
 
@@ -41,13 +41,20 @@ cold about 30 minutes. There is no linter configured.
 
 - **Config** (`config/settings.toml`, `config/hubs.toml`, loaded by `src/northline/config.py`):
   hubs, stations, event areas, regions, measures with thresholds, weights per ranking group,
-  windows, completeness rule, damage matching, LLM settings and source URLs. Frozen Pydantic
-  models with cross-checks; a bad config fails at load. `config.version` is a hash of both files
-  and is stamped on every result, so any edit to either file changes it.
+  windows, completeness rule, damage matching, LLM settings, source URLs and known reporting
+  changes (`[[reporting_changes]]`, D65: a notice on every figure of that hub and measure, no
+  count or score changed). Frozen Pydantic
+  models with cross-checks; a bad config fails at load. `config.version` is a hash of both files'
+  parsed content without `[llm]` and `[limits]` (`config.RUNTIME_TABLES`, D60), stamped on every
+  result (currently `041a9672f263`): a data, score or shown-note change (hub, threshold, weight,
+  window, damage, source, `reporting_changes`, D65) changes it; a model or server setting or a
+  comment does not. `[llm].timeout_seconds` (30) and
+  `[llm].question_budget_seconds` (60) are the D57 limits the loop uses; config rejects higher
+  values (`MAX_REQUEST_SECONDS`, `MAX_QUESTION_SECONDS`), and env overrides are validated too.
 - **Snapshot** (`src/northline/snapshot.py`, `data/snapshots/<id>/weather.sqlite` +
   `manifest.json`): the only data the engine reads, opened read-only. Built in a temp folder and
   published by atomic rename; the newest ID is current. The snapshot is committed to git (about
-  33 MB), and its manifest must carry the current config version: after editing
+  33 MB), and its manifest must carry the current config version: after a data or score edit to
   `config/*.toml`, run `uv run northline refresh`, delete the old snapshot folder and commit the
   new one, or `tests/integration/test_real_snapshot.py` fails.
 - **Refresh** (`src/northline/refresh/`): the only code that touches the network. `ghcn.py`
@@ -93,25 +100,46 @@ cold about 30 minutes. There is no linter configured.
   full results to `evals/results/`, D40).
 - **Assistant** (`src/northline/assistant/`), behind `POST /v1/ask`:
   - `providers/`: the `LLMProvider` protocol (`base.py`), the xAI Responses adapter
-    (`xai_responses.py`: `store=false`, the full history is resent each turn, the key comes only
+    (`xai_responses.py`: `store=false`, the history is resent each turn, earlier answers only as
+    figure-free stubs from `loop._history_stub`, D62; the key comes only
     from the env var named in config) and `ScriptedProvider` (`scripted.py`), which every test
     uses instead of a real model.
-  - `tools.py`: tool schemas built from config (enums for hubs, regions, hazards, windows),
+  - `tools.py`: tool schemas built from config (enums only for values the model chooses:
+    measures, windows, decline reasons; hubs, regions and hazards the user names have none, D61),
     Pydantic input checks, `dispatch()` and `ranking_view()`, the compact result the model sees.
-    A bad input returns an error with the valid values, never a guess.
-  - `loop.py`: `ask()` runs one question: tool choice "auto", one re-ask with "required" if no
-    tool ran, at most `max_requests_per_question` requests. The model's text is the answer only
+    A bad input returns an error with the valid values, never a guess: a named value maps to the
+    data (same value written differently, or a Storm Events type in its hazard's `event_types`,
+    with a notice) or is rejected. A year or season not complete in the data is answered from
+    the history window with one note (D63).
+  - `loop.py`: `ask()` runs one question. Content-free text (`guard.is_vague`: no letter or
+    digit in any script) gets the scope reply (`loop.scope_reply`: `template.SCOPE_REPLY_FIRST`
+    or `_FOLLOWUP` plus the configured hubs, regions and ranking groups, D62) without a model
+    request (`vague_question`); any other question the model calls no tool for gets the same
+    reply (`no_tool`) and is never re-asked; both leave the conversation as it was (D58,
+    amended). Every answer carries a required `narrative_reason` (why this
+    text) and `narrative_basis` (what it was built from), set by the path, never by matching
+    text; `Answer` accepts only `ALLOWED_PAIRS`, and the page's badge is one sentence for each
+    (D59). It also carries `follow_ups` (the page's Ask next, from
+    `followups.py`: offered only if it changes the answer; a vague question reuses the previous
+    answer's, or `EXAMPLE_QUESTIONS`, which must equal `EXAMPLES` in `app.js`) (D59).
+    Every request uses tool choice "auto", at most `max_requests_per_question` requests. The model's text is the answer only
     if a tool ran and the number guard passed; otherwise `template.py` renders the results by
     fixed rules (also on provider errors and declines). The answer's main query is its first
     result-producing call (D30), and follow-ups diff against it (`changed`, `rank_changes`) and
-    must not claim a change it lacks (follow-up check, D32).
+    must not claim a change it lacks (follow-up check, D32; only `rank_hubs` and
+    `explain_ranking` answers are checked, an omitted exclusion or region meaning none, and "a
+    day without snow" is not a claim, D56).
     A `decline` ends the answer; investment and forecast refusals get recorded figures attached
     by the server as evidence, and a refused answer's text is always the fixed refusal plus the
     template, never the model's (D36). Model text with verdict or forecast wording is replaced
     (scope check, D37), text quoting the system rules (leak check, D43), and any text when every
     tool call was rejected (D38). A place that is not a hub gets a fixed sentence and the hub
-    list (D44); a provider timeout is retried once per question (D45). A refusal by
-    xAI's own content policy (HTTP 403 permission-denied) is a refusal, not an outage (D41).
+    list (D44). A timeout, a lost connection, HTTP 429 or a 5xx is retried once per question,
+    recorded in `provider_retries` (D45, D57); the OpenAI client itself never retries
+    (`max_retries=0`). Each question has a 60 s model budget (D57, `[llm].question_budget_seconds`): a
+    request gets at most 30 s (`[llm].timeout_seconds`), the retry runs only with 15 s left, and a spent budget ends in the
+    template. A refusal by xAI's own content policy (HTTP 403 permission-denied) is a refusal,
+    not an outage (D41).
     Conversations live in memory, are pinned to one snapshot (the API switches new conversations to a newly published one and
     tells pinned ones) and belong to the user who started them.
   - `guard.py`: question length, the per-user daily limit, dash normalisation and the number
@@ -179,7 +207,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D54 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D65 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

@@ -25,7 +25,7 @@ from northline.engine.explain import Explanation, HubNotInView, explain
 from northline.engine.measures import FigureLookup, UnknownHub, UnknownMeasure, available_measures, lookup
 from northline.engine.meta import build_meta
 from northline.engine.ranking import RankingResult, UnknownHazard, group_weights, groups, rank
-from northline.engine.seasons import WINDOWS, WindowError, periods_for
+from northline.engine.seasons import WINDOWS, WindowError, history_winters, history_years, periods_for
 from northline.snapshot import Snapshot
 
 DECLINE_REASONS = ("off_topic", "investment", "forecast", "manipulation", "not_a_hub")
@@ -37,10 +37,14 @@ STATUS_WORDS = {
 
 
 class ToolInputError(ValueError):
-    def __init__(self, message: str, valid: list[str] | None = None):
+    """`unknown_hubs` (D59 amended): the names that are not hubs, when that is the error; the
+    template reads it to answer as for a place that is not a hub (D44), never the message."""
+
+    def __init__(self, message: str, valid: list[str] | None = None, unknown_hubs: list[str] | None = None):
         super().__init__(message)
         self.message = message
         self.valid = valid
+        self.unknown_hubs = unknown_hubs or []
 
 
 class _Input(BaseModel):
@@ -111,6 +115,77 @@ class ToolResult:
     evidence_hubs: list[str] = field(default_factory=list)
     evidence_hazards: list[str] = field(default_factory=list)
     places: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # D61: shown with the answer as notices
+
+
+# ------------------------------------------------------------------- user-named values (D61)
+
+
+def member_event_types(cfg: Config) -> dict[str, list[str]]:
+    """Per hazard, the NOAA Storm Events types its event measures count (config `event_types`).
+    Only these make an event type a member of a hazard; damage matching lists are not membership."""
+    out: dict[str, list[str]] = {}
+    for m in cfg.measures:
+        if m.kind == "events" and m.event_types:
+            out.setdefault(m.hazard, []).extend(t for t in m.event_types if t not in out.get(m.hazard, []))
+    return out
+
+
+def _key(name: str) -> str:
+    return " ".join(name.strip().casefold().replace("_", " ").split())
+
+
+def same_value(name: str, choices: list[tuple[str, str]]) -> str | None:
+    """D61: the ID whose ID or display name is `name`, ignoring case, spaces and underscores
+    ("Chicago", "kansas city", "Severe Storms"); None if there is none. The same value written
+    differently, never a different value."""
+    key = _key(name)
+    return next((cid for cid, label in choices if key in (_key(cid), _key(label))), None)
+
+
+def _hub_ids(cfg: Config, names: list[str]) -> list[str]:
+    choices = [(h.id, h.name) for h in cfg.hubs]
+    return [same_value(n, choices) or n for n in names]  # an unknown name stays, so the engine rejects it
+
+
+def _forms(name: str) -> set[str]:
+    n = name.strip().casefold().replace("_", " ")
+    return {n, n[:-2] if n.endswith("es") else n, n[:-1] if n.endswith("s") else n}
+
+
+def resolve_hazard(cfg: Config, name: str, valid: list[str]) -> tuple[str, str | None]:
+    """D61: a hazard the user named is either one of `valid` as given, or a Storm Events type that
+    the data counts in exactly one hazard (then that hazard, with a note saying so). Anything else
+    is rejected with the valid values; it is never replaced by a different valid value."""
+    if name in valid:
+        return name, None
+    same = same_value(name, [(v, v) for v in valid])
+    if same:
+        return same, None
+    owners = {h for h, types in member_event_types(cfg).items() for t in types if _forms(name) & _forms(t)}
+    owners &= set(valid)
+    if len(owners) == 1:
+        hazard = owners.pop()
+        types = member_event_types(cfg)[hazard]
+        named = next(t for t in types if _forms(name) & _forms(t))
+        others = [t for t in types if t != named]
+        note = (
+            f"{named} has no measure of its own: it is counted in {hazard.replace('_', ' ')}"
+            + (f", together with {', '.join(others[:-1]) + ' and ' if len(others) > 1 else ''}{others[-1]}" if others else "")
+            + " (days with any of these NOAA Storm Events records)."
+        )
+        return hazard, note
+    raise ToolInputError(f"unknown hazard {name!r}", list(valid))
+
+
+def hazard_values(cfg: Config, valid: list[str]) -> list[str]:
+    """The valid hazard values and, for each, the Storm Events types counted in it."""
+    members = member_event_types(cfg)
+    return [f"{v} ({', '.join(members[v])})" if v in members else v for v in valid]
+
+
+def _hub_list(cfg: Config) -> str:
+    return ", ".join(f"{h.id} ({h.name})" for h in cfg.hubs)
 
 
 # ------------------------------------------------------------------------------ schemas
@@ -118,7 +193,16 @@ class ToolResult:
 
 def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
     """Function tools in the Responses API format."""
-    hubs = [h.id for h in cfg.hubs]
+    # D61: no enum on a value the user names (hub, region, hazard): the model passes the name as
+    # given, and the server maps it to the data or rejects it with the valid values. An enum made
+    # the model swap an unknown name ("the South") for the one valid value (Midwest).
+    hub = {"type": "string", "description": f"a hub ID: {_hub_list(cfg)}"}
+    hub_array = {"type": "array", "items": {"type": "string"}, "description": f"hub IDs: {_hub_list(cfg)}"}
+    hazard_array = {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "hazards: " + "; ".join(hazard_values(cfg, list(cfg.hazards))),
+    }
     ranking_params = _ranking_properties(cfg)
     return [
         {
@@ -153,7 +237,7 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "hub_id": {"type": "string", "enum": hubs},
+                    "hub_id": hub,
                     "measures": {
                         "type": "array",
                         "items": {"type": "string", "enum": available_measures(cfg)},
@@ -176,12 +260,8 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "hub_ids": {"type": "array", "items": {"type": "string", "enum": hubs}, "minItems": 2},
-                    "hazards": {
-                        "type": "array",
-                        "items": {"type": "string", "enum": list(cfg.hazards)},
-                        "description": "for example ['hurricane', 'flood']",
-                    },
+                    "hub_ids": {**hub_array, "minItems": 2},
+                    "hazards": {**hazard_array, "description": hazard_array["description"] + "; for example ['hurricane', 'flood']"},
                     "window": ranking_params["window"],
                     "year": ranking_params["year"],
                 },
@@ -199,8 +279,8 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "hub_id": {"type": "string", "enum": hubs, "description": "the hub to explain"},
-                    "other_hub_id": {"type": "string", "enum": hubs, "description": "a second hub to compare with"},
+                    "hub_id": {**hub, "description": f"the hub to explain, a hub ID: {_hub_list(cfg)}"},
+                    "other_hub_id": {**hub, "description": f"a second hub to compare with, a hub ID: {_hub_list(cfg)}"},
                     **ranking_params,
                 },
                 "required": ["hub_id"],
@@ -218,7 +298,7 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "hub_ids": {"type": "array", "items": {"type": "string", "enum": hubs}, "minItems": 1},
+                    "hub_ids": {**hub_array, "minItems": 1},
                     "measures": {
                         "type": "array",
                         "items": {"type": "string", "enum": list(cfg.settings.damage.measures)},
@@ -240,7 +320,7 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
             "earlier snapshot, it says so.",
             "parameters": {
                 "type": "object",
-                "properties": {"hub_id": {"type": "string", "enum": hubs}},
+                "properties": {"hub_id": hub},
                 "additionalProperties": False,
             },
         },
@@ -258,8 +338,8 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
                 "type": "object",
                 "properties": {
                     "reason": {"type": "string", "enum": list(DECLINE_REASONS)},
-                    "offer_evidence": {"type": "array", "items": {"type": "string", "enum": hubs}},
-                    "hazards": {"type": "array", "items": {"type": "string", "enum": list(cfg.hazards)}},
+                    "offer_evidence": hub_array,
+                    "hazards": hazard_array,
                     "places": {"type": "array", "items": {"type": "string", "maxLength": 40}, "maxItems": 3},
                 },
                 "required": ["reason"],
@@ -272,25 +352,32 @@ def tool_schemas(cfg: Config) -> list[dict[str, Any]]:
 def _ranking_properties(cfg: Config) -> dict[str, Any]:
     """The ranking parameters shared by rank_hubs and explain_ranking."""
     return {
-        "group": {"type": "string", "enum": groups(cfg), "description": "ranking group"},
+        "group": {
+            "type": "string",
+            "description": "ranking group: " + "; ".join(hazard_values(cfg, groups(cfg))),
+        },
         "region": {
             "type": "string",
-            "enum": [r.id for r in cfg.regions],
-            "description": "a configured region; omit for all hubs",
+            "description": "a configured region ID: "
+            + ", ".join(f"{r.id} ({r.name})" for r in cfg.regions)
+            + "; omit for all hubs; any other region is rejected",
         },
         "exclude_hazards": {
             "type": "array",
-            "items": {"type": "string", "enum": list(cfg.hazards)},
-            "description": "hazards to leave out, for example ['snow']",
+            "items": {"type": "string"},
+            "description": "hazards to leave out, for example ['snow']: " + "; ".join(hazard_values(cfg, list(cfg.hazards))),
         },
         "window": {
             "type": "string",
             "enum": list(WINDOWS),
-            "description": "history (default: the last 30 complete winters), last_winter, calendar_year or snow_season",
+            "description": "history (default: the last 30 complete winters), last_winter, calendar_year or "
+            "snow_season (July to June; a named winter is the snow season it falls in)",
         },
         "year": {
             "type": "integer",
-            "description": "only for calendar_year (the year) or snow_season (its start year)",
+            "description": "only for calendar_year (the year) or snow_season (its start year). Pass the time "
+            "the question names even when it is not in the data (this year, this winter, next winter, "
+            "2027): the server answers a period that is not complete from the history window and says so",
         },
     }
 
@@ -298,7 +385,7 @@ def _ranking_properties(cfg: Config) -> dict[str, Any]:
 # --------------------------------------------------------------------------- validation
 
 
-def _parse(model: type[_Input], arguments: dict[str, Any] | str) -> _Input:
+def _parse(model: type[_Input], arguments: dict[str, Any] | str, cfg: Config | None = None) -> _Input:
     if isinstance(arguments, str):
         try:
             arguments = json.loads(arguments or "{}")
@@ -307,34 +394,104 @@ def _parse(model: type[_Input], arguments: dict[str, Any] | str) -> _Input:
     if not isinstance(arguments, dict):
         raise ToolInputError("the tool input must be a JSON object")
     try:
-        return model.model_validate(arguments)
+        inp = model.model_validate(arguments)
     except ValidationError as exc:
         fields = sorted(model.model_fields)
         problems = "; ".join(f"{'.'.join(map(str, e['loc'])) or 'input'}: {e['msg']}" for e in exc.errors())
         raise ToolInputError(f"invalid input ({problems})", fields or None) from exc
+    if cfg is not None:  # D61: a hub written as its name or in other case is the same hub
+        for attr in ("hub_id", "other_hub_id"):
+            if getattr(inp, attr, None):
+                setattr(inp, attr, _hub_ids(cfg, [getattr(inp, attr)])[0])
+        for attr in ("hub_ids", "offer_evidence"):
+            if getattr(inp, attr, None):
+                setattr(inp, attr, _hub_ids(cfg, getattr(inp, attr)))
+    return inp
 
 
-def _check_window(inp: RankHubsInput | FiguresInput | CompareInput | DamageInput) -> None:
+def reporting_notes(result: Any) -> list[str]:
+    """D65: one notice per known reporting change on any figure in a result, in order, once."""
+    out: list[str] = []
+
+    def walk(x: Any) -> None:
+        if isinstance(x, dict):
+            rc = x.get("reporting_change")
+            if isinstance(rc, dict) and rc.get("note"):
+                text = f"Reporting change: {rc['note']}"
+                if text not in out:
+                    out.append(text)
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+
+    walk(result)
+    return out
+
+
+def _with_notes(view: dict[str, Any], notes: list[str]) -> dict[str, Any]:
+    """D61: the notes go to the model too, marked as already shown, so it does not repeat them."""
+    if notes:
+        view = {**view, "notes_shown_to_user": notes}
+    return view
+
+
+def _check_window(cfg: Config, inp: RankHubsInput | FiguresInput | CompareInput | DamageInput) -> list[str]:
+    """D63: one rule against the data's coverage, never the question's wording. A calendar year or
+    snow season that ends after the last complete one in the data (this year, this winter, right
+    now, next winter, 2027) is answered from the history window, with one note saying so; the
+    query records the window used. A year before the data stays an error with the valid range."""
     if inp.window not in WINDOWS:
         raise ToolInputError(f"unknown window {inp.window!r}", list(WINDOWS))
     if inp.year is not None and inp.window not in ("calendar_year", "snow_season"):
         raise ToolInputError("year applies only to the calendar_year and snow_season windows", list(WINDOWS))
+    w = cfg.settings.windows
+    last = w.last_calendar_year if inp.window == "calendar_year" else w.last_winter_start_year
+    if inp.year is None or inp.year <= last:
+        return []
+    asked = f"{inp.year}" if inp.window == "calendar_year" else f"the {inp.year}-{(inp.year + 1) % 100:02d} winter"
+    winters, years = history_winters(cfg), history_years(cfg)
+    inp.window, inp.year = "history", None
+    return [
+        f"{asked[0].upper()}{asked[1:]} is not complete in the stored data, so this answer uses the history "
+        f"window: the last {len(winters)} complete winters ({winters[0].label} to {winters[-1].label}) and "
+        f"calendar years ({years[0].label} to {years[-1].label}). This is history, not a forecast."
+    ]
 
 
-def _check_rank(cfg: Config, inp: RankHubsInput) -> None:
-    if inp.group not in groups(cfg):
-        raise ToolInputError(f"unknown ranking group {inp.group!r}", groups(cfg))
+def _resolve_hazards(cfg: Config, names: list[str], notes: list[str]) -> list[str]:
+    out = []
+    for name in names:
+        hazard, note = resolve_hazard(cfg, name, list(cfg.hazards))
+        out.append(hazard)
+        if note and note not in notes:
+            notes.append(note)
+    return out
+
+
+def _check_rank(cfg: Config, inp: RankHubsInput) -> list[str]:
+    """Validate the ranking parameters; a named Storm Events type becomes its hazard (D61).
+    Returns the notes that say so."""
+    notes: list[str] = []
+    try:
+        inp.group, note = resolve_hazard(cfg, inp.group, groups(cfg))
+    except ToolInputError as exc:
+        raise ToolInputError(f"unknown ranking group {inp.group!r}", exc.valid) from exc
+    if note:
+        notes.append(note)
     regions = [r.id for r in cfg.regions]
+    if inp.region is not None:
+        inp.region = same_value(inp.region, [(r.id, r.name) for r in cfg.regions]) or inp.region
     if inp.region is not None and inp.region not in regions:
         raise ToolInputError(f"unknown region {inp.region!r}", regions)
-    unknown = sorted(set(inp.exclude_hazards) - set(cfg.hazards))
-    if unknown:
-        raise ToolInputError(f"unknown hazards {unknown}", list(cfg.hazards))
-    _check_window(inp)
+    inp.exclude_hazards = _resolve_hazards(cfg, inp.exclude_hazards, notes)
+    notes.extend(_check_window(cfg, inp))
     try:
         periods_for(cfg, cfg.measure(next(iter(group_weights(cfg, inp.group)))), inp.window, inp.year)
     except WindowError as exc:
         raise ToolInputError(str(exc)) from exc
+    return notes
 
 
 # --------------------------------------------------------------------------------- views
@@ -719,80 +876,87 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
     """Validate and run one tool call against the pinned snapshot."""
     try:
         if name == "list_hubs_and_regions":
-            _parse(ListInput, arguments)
+            _parse(ListInput, arguments, cfg)
             meta = build_meta(cfg, snapshot).model_dump(mode="json")
             view = {k: v for k, v in meta.items() if k != "weights"}
             for hub in view["hubs"]:
                 hub.pop("zones", None)  # long lists of NWS zone names; counts are not needed to answer
             return ToolResult(name, True, view, kind="meta", summary=f"{len(meta['hubs'])} hubs")
         if name == "rank_hubs":
-            inp = _parse(RankHubsInput, arguments)
+            inp = _parse(RankHubsInput, arguments, cfg)
             assert isinstance(inp, RankHubsInput)
-            _check_rank(cfg, inp)
+            notes = _check_rank(cfg, inp)
             result = rank(cfg, snapshot, inp.group, inp.region, inp.exclude_hazards, inp.window, inp.year)
             query = inp.model_dump()
+            notes += reporting_notes(result.model_dump(mode="json"))
             return ToolResult(
                 name,
                 True,
-                ranking_view(result),
+                _with_notes(ranking_view(result), notes),
                 kind="ranking",
                 result=result.model_dump(mode="json"),
                 query=query,
                 summary=f"{len(result.rows)} ranked, {len(result.not_ranked)} not ranked: "
                 + ", ".join(row.hub_id for row in result.rows),
+                notes=notes,
             )
         if name == "get_hub_figures":
-            inp = _parse(FiguresInput, arguments)
+            inp = _parse(FiguresInput, arguments, cfg)
             assert isinstance(inp, FiguresInput)
-            _check_window(inp)
+            notes = _check_window(cfg, inp)
             if not inp.measures:
                 raise ToolInputError("name at least one measure", available_measures(cfg))
             try:
                 lk = lookup(cfg, snapshot, inp.hub_id, inp.measures, inp.window, inp.year)
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except UnknownMeasure as exc:
                 raise ToolInputError(exc.args[0], available_measures(cfg)) from exc
             except WindowError as exc:
                 raise ToolInputError(str(exc)) from exc
+            notes += reporting_notes(lk.model_dump(mode="json"))
             return ToolResult(
                 name,
                 True,
-                lookup_view(lk),
+                _with_notes(lookup_view(lk), notes),
                 kind="figures",
                 result=lk.model_dump(mode="json"),
                 query=inp.model_dump(),
                 summary=f"{lk.hub_id} {lk.window}: "
                 + ", ".join(f"{f.measure_id} {f.value if f.value is not None else f.status}" for f in lk.figures),
+                notes=notes,
             )
         if name == "compare_hubs":
-            inp = _parse(CompareInput, arguments)
+            inp = _parse(CompareInput, arguments, cfg)
             assert isinstance(inp, CompareInput)
-            _check_window(inp)
+            notes = _check_window(cfg, inp)
+            inp.hazards = _resolve_hazards(cfg, inp.hazards, notes)
             try:
                 comp = compare(cfg, snapshot, inp.hub_ids, inp.hazards, inp.window, inp.year)
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except UnknownHazard as exc:
                 raise ToolInputError(exc.args[0], list(cfg.hazards)) from exc
             except WindowError as exc:
                 raise ToolInputError(str(exc)) from exc
+            notes += reporting_notes(comp.model_dump(mode="json"))
             return ToolResult(
                 name,
                 True,
-                comparison_view(comp),
+                _with_notes(comparison_view(comp), notes),
                 kind="comparison",
                 result=comp.model_dump(mode="json"),
                 query=inp.model_dump(),
                 summary=f"{', '.join(comp.query.hubs)} on {', '.join(comp.query.measures)}",
+                notes=notes,
             )
         if name == "get_changes":
-            inp = _parse(ChangesInput, arguments)
+            inp = _parse(ChangesInput, arguments, cfg)
             assert isinstance(inp, ChangesInput)
             try:
                 rep = changes(cfg, snapshot.path.parent, snapshot.snapshot_id, None, inp.hub_id)
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except NoEarlierSnapshot as exc:
                 msg = exc.args[0]
                 return ToolResult(name, True, {"no_earlier_snapshot": True, "message": msg}, kind="info", summary=msg)
@@ -806,13 +970,13 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 summary=f"changes {rep.from_snapshot.snapshot_id} to {rep.to_snapshot.snapshot_id}: {len(rep.hubs)} hubs changed",
             )
         if name == "get_reported_damage":
-            inp = _parse(DamageInput, arguments)
+            inp = _parse(DamageInput, arguments, cfg)
             assert isinstance(inp, DamageInput)
-            _check_window(inp)
+            notes = _check_window(cfg, inp)
             try:
                 dmg = damage(cfg, snapshot, inp.hub_ids, inp.measures, inp.window, inp.year)
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except UnknownMeasure as exc:
                 raise ToolInputError(exc.args[0], list(cfg.settings.damage.measures)) from exc
             except WindowError as exc:
@@ -820,44 +984,45 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             return ToolResult(
                 name,
                 True,
-                damage_view(dmg),
+                _with_notes(damage_view(dmg), notes),
                 kind="damage",
                 result=dmg.model_dump(mode="json"),
                 query=inp.model_dump(),
                 summary=f"damage for {', '.join(dmg.query.hubs)}: {', '.join(dmg.query.measures)}",
+                notes=notes,
             )
         if name == "explain_ranking":
-            inp = _parse(ExplainInput, arguments)
+            inp = _parse(ExplainInput, arguments, cfg)
             assert isinstance(inp, ExplainInput)
-            _check_rank(cfg, inp)
+            notes = _check_rank(cfg, inp)
             try:
                 expl = explain(
                     cfg, snapshot, inp.hub_id, inp.other_hub_id, inp.group, inp.region, inp.exclude_hazards,
                     inp.window, inp.year,
                 )
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except HubNotInView as exc:
                 raise ToolInputError(exc.args[0], list(cfg.region(inp.region).hubs) if inp.region else None) from exc
+            notes += reporting_notes(expl.model_dump(mode="json"))
             return ToolResult(
                 name,
                 True,
-                explanation_view(expl),
+                _with_notes(explanation_view(expl), notes),
                 kind="explanation",
                 result=expl.model_dump(mode="json"),
                 query=inp.model_dump(),
                 summary=expl.statement,
+                notes=notes,
             )
         if name == "decline":
-            inp = _parse(DeclineInput, arguments)
+            inp = _parse(DeclineInput, arguments, cfg)
             assert isinstance(inp, DeclineInput)
             hubs = [h.id for h in cfg.hubs]
             unknown = sorted(set(inp.offer_evidence) - set(hubs))
             if unknown:
-                raise ToolInputError(f"unknown hubs {unknown}", hubs)
-            bad = sorted(set(inp.hazards) - set(cfg.hazards))
-            if bad:
-                raise ToolInputError(f"unknown hazards {bad}", list(cfg.hazards))
+                raise ToolInputError(f"unknown hubs {unknown}", hubs, unknown)
+            inp.hazards = _resolve_hazards(cfg, inp.hazards, [])
             from northline.assistant.template import refusal_text
 
             return ToolResult(
@@ -877,5 +1042,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
         output: dict[str, Any] = {"is_error": True, "error": exc.message}
         if exc.valid:
             output["valid"] = exc.valid
-        output["instruction"] = "Do not guess. Use only the valid values, or ask the user."
+        if exc.unknown_hubs:
+            output["unknown_hubs"] = exc.unknown_hubs
+        output["instruction"] = "Do not guess. Use only the valid values, or say which values are valid."
         return ToolResult(name, False, output, validation=f"error: {exc.message}", summary="invalid input")

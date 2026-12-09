@@ -20,7 +20,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from northline.config import Config
+from pydantic import ValidationError
+
+from northline.config import LLM, MAX_QUESTION_SECONDS, MAX_REQUEST_SECONDS, Config, Limits
 
 
 @dataclass(frozen=True)
@@ -43,14 +45,21 @@ VARIABLES: tuple[Variable, ...] = (
     Variable("NORTHLINE_CACHE_DIR", "download cache for refresh", "<cache-dir>"),
     Variable("NORTHLINE_LLM_MODEL", "xAI model; overrides [llm].model in settings.toml", "<model>"),
     Variable("NORTHLINE_LLM_BASE_URL", "provider API address; overrides [llm].base_url", "<base-url>"),
-    Variable("NORTHLINE_LLM_TIMEOUT_SECONDS", "seconds to wait for one model request; overrides [llm].timeout_seconds", "<seconds>"),
+    Variable(
+        "NORTHLINE_LLM_TIMEOUT_SECONDS",
+        f"seconds one model request may take: at most {MAX_REQUEST_SECONDS} s per request, and never more than "
+        f"[llm].question_budget_seconds, the limit for all of a question's requests (at most {MAX_QUESTION_SECONDS} s per "
+        "question, set only in config) (D57); a higher value stops the command with a configuration error; "
+        "overrides [llm].timeout_seconds",
+        "<seconds>",
+    ),
     Variable("NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY", "questions each user may ask per day; overrides [limits].max_questions_per_user_per_day", "<questions-per-day>"),
 )
 NAMES = frozenset(v.name for v in VARIABLES)
 
 _PLACEHOLDER = re.compile(r"^<[^<>]*>$")
 _SNAPSHOT_ID = re.compile(r"^\d{8}T\d{6}Z$")
-_VISIBLE_ASCII = re.compile(r"^[\x21-\x7e]+$")  # the same rule as the demo page's sign-in bar (D52)
+_VISIBLE_ASCII = re.compile(r"^[\x21-\x7e]+$")  # the same rule as the analyst page's sign-in bar (D52)
 
 
 class EnvError(ValueError):
@@ -181,5 +190,22 @@ def apply_overrides(cfg: Config, env: RuntimeEnv) -> Config:
     if not llm and not limits:
         return cfg
     s = cfg.settings
-    settings = s.model_copy(update={"llm": s.llm.model_copy(update=llm), "limits": s.limits.model_copy(update=limits)})
+    # D57 amended: an override is checked like the TOML value (model_copy alone would skip the
+    # checks, so a 60 s timeout would be accepted and silently unused)
+    budget = s.llm.question_budget_seconds
+    if env.llm_timeout_seconds is not None and env.llm_timeout_seconds > min(MAX_REQUEST_SECONDS, budget):
+        raise EnvError(
+            f"NORTHLINE_LLM_TIMEOUT_SECONDS must be at most {min(MAX_REQUEST_SECONDS, budget):g} s "
+            f"(D57: {MAX_REQUEST_SECONDS} s per request, within [llm].question_budget_seconds of {budget:g} s)"
+        )
+    try:
+        new_llm = LLM.model_validate({**s.llm.model_dump(), **llm})
+        new_limits = Limits.model_validate({**s.limits.model_dump(), **limits})
+    except ValidationError as exc:
+        names = {"model": "NORTHLINE_LLM_MODEL", "base_url": "NORTHLINE_LLM_BASE_URL",
+                 "timeout_seconds": "NORTHLINE_LLM_TIMEOUT_SECONDS",
+                 "max_questions_per_user_per_day": "NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY"}
+        bad = sorted({names.get(str(e["loc"][0]), str(e["loc"][0])) for e in exc.errors() if e["loc"]})
+        raise EnvError(f"invalid override: {', '.join(bad) or 'environment'}") from None
+    settings = s.model_copy(update={"llm": new_llm, "limits": new_limits})
     return cfg.model_copy(update={"settings": settings})

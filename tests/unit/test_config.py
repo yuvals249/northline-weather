@@ -44,7 +44,10 @@ def test_version_is_stable_and_changes_with_content(config_copy: Path):
     v1 = load_config(config_copy).version
     assert v1 == load_config(config_copy).version
     assert len(v1) == 12
+    # D60: a weight is data and scores; a server limit is not (tests/unit/test_config_version.py)
     _replace(config_copy / "settings.toml", "max_question_chars = 500", "max_question_chars = 400")
+    assert load_config(config_copy).version == v1
+    _replace(config_copy / "settings.toml", "ice_storms = 1.0\n\n[weights.all]", "ice_storms = 2.0\n\n[weights.all]")
     assert load_config(config_copy).version != v1
 
 

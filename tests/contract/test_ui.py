@@ -1,4 +1,4 @@
-"""Demo UI (T031): the page is served, and its renderer shows what the results say.
+"""Analyst page (T031): the page is served, and its renderer shows what the results say.
 
 `src/northline/web/app.js` holds pure functions from API results to HTML; this test runs them
 in Node on a real `/v1/ask` answer and checks decisions D16, D18 and D19 in the output.
@@ -70,7 +70,9 @@ def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_cli
         assert loc["station_id"] in html and loc["station_county"] in html and loc["event_county"] in html
     alpha_loc = data["rows"][0]["location"] if data["rows"][0]["hub_id"] == "alpha" else None
     alpha_loc = alpha_loc or next(r["location"] for r in data["rows"] if r["hub_id"] == "alpha")
-    assert alpha_loc["note"] and alpha_loc["note"] in html
+    # the note's decision number is a small reference on the page (fix round, item 10)
+    assert alpha_loc["note"].endswith(" (decision D16).")
+    assert alpha_loc["note"].replace(" (decision D16).", ". ") + '<span class="ref" title="Decision D16 in docs/decisions.md">D16</span>' in html
     # D18: the not-ranked hub is listed below the table with its reason and its figures
     echo, hotel = data["not_ranked"]
     section = html.split('<div class="not-ranked">', 1)[1]
@@ -78,7 +80,7 @@ def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_cli
     assert '<span class="status">insufficient data</span>' in section
     assert 'data-hub="echo"' not in html.split('<div class="not-ranked">', 1)[0]  # not given a rank
     # D19: alpha's ice is shown as "not applicable", never as 0
-    alpha_row = re.search(r'<tr data-hub="alpha">(.*?)</tr>', html).group(1)
+    alpha_row = re.search(r'<tr data-hub="alpha"[^>]*>(.*?)</tr>', html).group(1)
     assert '<span class="status">not applicable</span>' in alpha_row
     ice = next(f for f in next(r for r in data["rows"] if r["hub_id"] == "alpha")["figures"] if f["measure_id"] == "ice_storms")
     assert ice["value"] is None and ice["status"] == "not_applicable"
@@ -87,7 +89,7 @@ def test_rendered_answer_shows_location_not_ranked_and_status_words(make_ask_cli
     assert 'data-csv="/v1/rankings/winter.csv"' in html
     # D22: column headers are readable names, with the full config label on hover
     labels = {m["id"]: m["label"] for m in data["parameters_used"]["measures"]}
-    headers = re.findall(r'<th title="([^"]*)">([^<]*)</th>', html)
+    headers = re.findall(r'<th role="columnheader" title="([^"]*)">([^<]*)</th>', html)
     assert headers == [(labels[m], m.replace("_", " ").capitalize()) for m in data["query"]["measures"]]
     assert "<th>cold_days</th>" not in html
 
@@ -101,7 +103,8 @@ def test_rendered_template_answer_and_escaping(make_ask_client):
     html = render(answer)
     assert answer["narrative_source"] == "template"  # 99 is not in any result
     assert "<script>" not in html
-    assert "built from the results by fixed rules" in html
+    assert ("The model's text was not used (it named a number not found in the results). "
+            "The text was written by fixed rules from the results.") in html
     assert 'data-csv="/v1/rankings/winter.csv?region=midwest&amp;exclude=snow"' in html
 
 
@@ -118,13 +121,15 @@ def test_rendered_explanation_side_by_side(make_ask_client, d19_config_dir):
     assert '<section class="explanation">' in html and data["statement"] in html
     assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == data["query"]["measures"]
     # D19: alpha's ice is "not applicable" in figure and scaled cells, contribution 0
-    ice = re.search(r'<tr data-measure="ice_storms">(.*?)</tr>', html).group(1)
-    assert ice.count('<span class="status">not applicable</span>') == 2 and "<td>0.0000</td>" in ice
+    ice = re.search(r'<tr data-measure="ice_storms"[^>]*>(.*?)</tr>', html).group(1)
+    assert ice.count('<span class="status">not applicable</span>') == 2 and 'data-label="Alpha contribution">0.0000</td>' in ice
     # D18: echo is not ranked: its reason, no scaled value or contribution
     echo = re.search(r'<li data-hub="echo">(.*?)</li>', html).group(1)
     assert "not ranked - insufficient snowfall data" in echo and "rank " not in echo.split("not ranked")[0]
-    snow = re.search(r'<tr data-measure="snow_days">(.*?)</tr>', html).group(1)
-    assert '<span class="status">insufficient data</span>' in snow and snow.count("<td>-</td>") == 3
+    snow = re.search(r'<tr data-measure="snow_days"[^>]*>(.*?)</tr>', html).group(1)
+    assert '<span class="status">insufficient data</span>' in snow
+    assert [c for c in ("Echo scaled", "Echo contribution", "Difference") if f'data-label="{c}">-</td>' in snow] == ["Echo scaled", "Echo contribution", "Difference"]
+    assert snow.count(">-</td>") == 3
     # D16 location for both hubs, sources and data as of
     for h in (data["hub_a"], data["hub_b"]):
         assert h["location"]["station_id"] in html and h["location"]["event_county"] in html
@@ -140,7 +145,7 @@ def test_rendered_lookup_shows_window_coverage_and_alternatives(make_ask_client)
     html = render(answer)
     assert '<section class="figures">' in html
     assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == ["snow_days", "ice_storms"]
-    snow = re.search(r'<tr data-measure="snow_days">(.*?)</tr>', html).group(1)
+    snow = re.search(r'<tr data-measure="snow_days"[^>]*>(.*?)</tr>', html).group(1)
     assert "calendar year 2024 (2024-01-01 to 2024-12-31)" in snow and "346 of 366 days with data, 20 missing" in snow
     assert data["location"]["station_id"] in html and data["location"]["event_county"] in html
     for option in data["alternatives"]:
@@ -157,15 +162,19 @@ def test_rendered_comparison_shows_figures_storms_records_and_not_applicable(mak
     html = render(answer)
     assert '<section class="comparison">' in html and "Not a ranking" in html
     assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == ["hurricanes", "floods"]
-    hurr = re.search(r'<tr data-measure="hurricanes">(.*?)</tr>', html).group(1)
-    golf = re.search(r'<td data-hub="golf">(.*?)</td>', hurr).group(1)
+    hurr = re.search(r'<tr data-measure="hurricanes"[^>]*>(.*?)</tr>', html).group(1)
+    golf = re.search(r'<td data-hub="golf"[^>]*>(.*?)</td>', hurr).group(1)
     assert "0.60" in golf and "HURDAT2 covers 5 of 5 years" in golf
+    # the wording follows the engine's years_from (D59 amended), not the dataset's name
+    assert '"years_from": "hurdat2"' in json.dumps(answer) and '"years_from": "storm_events"' in json.dumps(answer)
+    renamed = json.loads(json.dumps(answer).replace("NHC HURDAT2 Atlantic best track", "NHC best track"))
+    assert "HURDAT2 covers 5 of 5 years" in render(renamed)
     assert "Hits: ALPHA (2022-09-28, AL012022), BRAVO (2024-10-09, AL022024), CHARLIE (2024-10-11, AL032024)" in golf
-    alpha = re.search(r'<td data-hub="alpha">(.*?)</td>', hurr).group(1)
+    alpha = re.search(r'<td data-hub="alpha"[^>]*>(.*?)</td>', hurr).group(1)
     assert '<span class="status">not applicable</span>' in alpha and "0.00" not in alpha
-    flood = re.search(r'<tr data-measure="floods">(.*?)</tr>', html).group(1)
+    flood = re.search(r'<tr data-measure="floods"[^>]*>(.*?)</tr>', html).group(1)
     assert "<summary>3 Storm Events records</summary>2901, 2902, 2903</details>" in flood
-    assert flood.endswith("<td>Golf</td>")  # highest
+    assert flood.endswith(">Golf</td>")  # highest
     for hub in answer["results"][0]["data"]["hubs"]:
         assert hub["location"]["station_id"] in html
 
@@ -267,7 +276,7 @@ def test_rendered_follow_up_shows_what_changed_and_who_moved(make_ask_client):
     assert '<p class="meta changed">Changed from the previous answer: excluded hazards</p>' in html
     assert second["rank_changes"]
     for c in second["rank_changes"]:
-        assert f'<tr data-hub="{c["hub_id"]}" class="moved">' in html
+        assert f'<tr data-hub="{c["hub_id"]}" class="moved" role="row">' in html
         before = "not ranked" if c["before"] is None else c["before"]
         assert f'<span class="was">(was {before})</span>' in html
     third = client.post("/v1/ask", json={"question": "winter, without heat", "conversation_id": first["conversation_id"]}, headers=T1).json()
@@ -580,3 +589,677 @@ def test_each_failure_gets_its_own_message_under_the_question_and_keeps_the_toke
     ]
     assert {s["place"] for s in run["steps"][1:]} == {"log"}
     assert all(s["stored"] == "token-one" and s["bar"] == SIGNED_IN for s in run["steps"])  # only a 401 clears it
+
+
+# ---------------------------------------------------------------- one question at a time (D55)
+
+LOCK_JS = r"""
+const ui = require(APP);
+(async () => {
+  const states = [];
+  const lock = ui.createAskLock((b) => states.push(b));
+  let release;
+  let starts = 0;
+  const first = lock.run(() => { starts += 1; return new Promise((r) => { release = r; }); });
+  await Promise.resolve();
+  const busyWhileRunning = lock.busy();
+  const second = lock.run(() => { starts += 1; return Promise.resolve("second"); });  // a double click
+  release({ kind: "unauthorized" });
+  const firstResult = await first;
+  const busyAfter = lock.busy();
+  const third = await lock.run(() => Promise.resolve({ kind: "ok" }));
+  let rejected = null;
+  try { await lock.run(() => Promise.reject(new Error("boom"))); } catch (e) { rejected = e.message; }
+  process.stdout.write(JSON.stringify({ states, starts, busyWhileRunning, second, firstResult, busyAfter, third, rejected, busyEnd: lock.busy() }));
+})();
+"""
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_ask_lock_sends_one_question_at_a_time():
+    """A second start while a question runs is ignored; any outcome (here a 401) releases the lock."""
+    script = LOCK_JS.replace("APP", json.dumps(str(APP_JS)))
+    out = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+    assert out["starts"] == 1 and out["second"] is None and out["busyWhileRunning"] is True
+    assert out["firstResult"] == {"kind": "unauthorized"} and out["busyAfter"] is False
+    assert out["third"] == {"kind": "ok"}
+    assert out["rejected"] == "boom" and out["busyEnd"] is False  # a failure releases it too
+    assert out["states"] == [True, False, True, False, True, False]
+
+
+def test_d55_page_disables_ask_while_a_question_runs(api_client):
+    """The page sends questions through the lock, disables Ask and New conversation while busy,
+    shows "Working on it..." in the question's card, and respects reduced motion."""
+    html = api_client.get("/").text
+    assert "Northline.createAskLock(" in html and "lock.run(function () { return session.ask(q, conversationId); })" in html
+    assert "askButton.disabled = busy;" in html and "newButton.disabled = busy;" in html
+    assert "if (lock.busy()) return;" in html
+    assert 'class="pending" role="status">Working on it...' in html and 'entry.querySelector(".pending").remove();' in html
+    assert "prefers-reduced-motion" in html and 'aria-live="polite"' in html
+    assert "http://" not in html and "https://" not in html  # nothing loaded from the internet
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_rank_chips_score_bars_and_coverage(api_client):
+    """Every rank gets the same neutral chip (rank 1 filled); the score bar's width is the score
+    itself (0 to 1), hidden from screen readers; a figure's coverage (n/m) follows its value."""
+    data = api_client.get("/v1/rankings/winter", headers=T1).json()
+    html = render_ranking(data)
+    for row in data["rows"]:
+        cells = _row(html, row["hub_id"])
+        chip = '<span class="rank first">1</span>' if row["rank"] == 1 else f'<span class="rank">{row["rank"]}</span>'
+        assert chip in cells
+        width = max(0.0, min(1.0, row["score"])) * 100
+        assert f'<div class="score">{row["score"]:.4f}</div><div class="bar" aria-hidden="true"><span style="width:{width:.1f}%"></span></div>' in cells
+        for f in row["figures"]:
+            if f["value"] is not None and f.get("coverage"):
+                c = f["coverage"]
+                assert f'{f["value"]:.2f}' in cells and f'<span class="cov">({c["seasons_used"]}/{c["seasons_total"]})</span>' in cells
+    assert html.count('class="rank first"') == sum(1 for r in data["rows"] if r["rank"] == 1)
+
+
+def _questions(path: Path) -> set[str]:
+    import tomllib
+
+    cases = tomllib.loads(path.read_text())["cases"]
+    return {s["question"] for c in cases for s in c.get("steps", [])} | {c["question"] for c in cases if "question" in c}
+
+
+EVALS = Path(__file__).resolve().parents[2] / "evals" / "live"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_example_questions_are_danas_from_the_fixed_set(api_client):
+    """The empty page offers Dana's questions verbatim from the fixed live set, none from the
+    held-out set; each is a chip that fills the box, and the page never sends from a chip."""
+    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(JSON.stringify([ui.EXAMPLES, ui.renderExamples()]));"
+    examples, html = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+    fixed, holdout = _questions(EVALS / "questions.toml"), _questions(EVALS / "holdout.toml")
+    assert len(examples) == 5 and set(examples) <= fixed and not set(examples) & holdout
+    for q in examples:
+        assert f'<button type="button" class="chip" data-fill="{q}">{q}</button>' in html
+    page = api_client.get("/").text
+    assert 'id="empty"' in page and "Northline.renderExamples()" in page
+    handler = page.split('ev.target.closest("button.chip")', 1)[1].split("});", 1)[0]
+    assert 'question.value = chip.getAttribute("data-fill");' in handler and "question.focus();" in handler
+    assert "submit" not in handler and "session.ask" not in handler  # a chip never sends
+    assert page.count("showEmpty();") >= 3  # shown again after New conversation or an unanswered question
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_trust_badge_says_what_the_guard_did(make_ask_client):
+    """A model answer says how many numbers the guard found in the results, from the guard
+    fields the API returns; a template answer keeps its fixed-rules note and gets no count."""
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    assert answer["narrative_source"] == "model" and answer["guard"]["numbers_checked"] == 0
+    html = render(answer)
+    assert '<p class="meta source-note trust">Written by the model; no numbers to check</p>' in html
+
+    for n in (1, 14):
+        shown = dict(answer, guard=dict(answer["guard"], numbers_checked=n))
+        badge = f'<p class="meta source-note trust">{n} number{"" if n == 1 else "s"} in this text, each found in the results</p>'
+        assert badge in render(shown)
+
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha has 99 days.")]
+    client, _, _ = make_ask_client(turns)
+    replaced = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    assert replaced["narrative_source"] == "template"
+    html = render(replaced)
+    assert "The model's text was not used (it named a number not found in the results)." in html and "trust" not in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_d59_ask_next_shows_the_answers_follow_ups_and_nothing_else(make_ask_client):
+    """The page shows the API's follow_ups as chips, in order, and computes none itself (D59); the
+    rule is tested on the server (tests/eval/test_follow_ups.py)."""
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+
+    def chips(a: dict) -> list[str]:
+        html = render(a)
+        if "followups" not in html:
+            return []
+        group = html.split('<div class="followups" role="group" aria-label="Suggested follow-ups">', 1)[1].split("</div></div>", 1)[0]
+        return re.findall(r'<button type="button" class="chip" data-fill="([^"]*)">', group)
+
+    assert answer["follow_ups"] and chips(answer) == answer["follow_ups"]
+    assert chips(dict(answer, follow_ups=["Only this?"])) == ["Only this?"]  # not rebuilt from the ranking
+    assert chips(dict(answer, follow_ups=[])) == []
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_summary_strip_comes_from_the_main_ranking(make_ask_client):
+    """A ranking answer opens with rank 1 and its score (and any tie), hubs ranked of all hubs,
+    the window and the data-as-of date, all from the result; other answers get no strip."""
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    data = answer["results"][0]["data"]
+    first, n_ranked, n_all = data["rows"][0], len(data["rows"]), len(data["rows"]) + len(data["not_ranked"])
+    html = render(answer)
+    strip = html.split('<dl class="summary">', 1)[1].split("</dl>", 1)[0]
+    assert html.index('<dl class="summary">') < html.index('<div class="narrative">')  # first in the card
+    assert f'<dt>Rank 1</dt><dd>{first["hub_name"]}<span class="tile-sub">{first["score"]:.4f}</span></dd>' in strip
+    assert f"<dt>Hubs ranked</dt><dd>{n_ranked} of {n_all}</dd>" in strip and n_ranked < n_all
+    winter = data["parameters_used"]["time_windows"]["winter"]["label"]
+    assert f'<dt>Window</dt><dd><span class="win">{winter}<span class="tile-sub">winters</span></span></dd>' in strip
+    assert f"<dt>Data as of</dt><dd>{data['data_as_of']}</dd>" in strip
+
+    second = data["rows"][1]
+    tied = dict(data, rows=[dict(first, tied_with=[second["hub_id"]])] + data["rows"][1:])
+    html = render(dict(answer, results=[{"kind": "ranking", "data": tied}]))
+    assert f'{first["score"]:.4f}, tied with {second["hub_name"]}</span>' in html
+
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("decline", {"reason": "investment", "offer_evidence": ["golf"]})])])
+    assert "summary" not in render(client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json())
+
+
+def test_fix_round_question_box_is_pinned_at_every_width_from_the_first_view(api_client):
+    """Item 1, reversing the wide-screens-only pin: the page is one full-height column, the
+    welcome fills the space above the box, so the box is at the bottom from the first view and
+    does not jump when the first answer arrives; on phones it is compact (field and Ask on one
+    row, New conversation in the header row). Scroll padding keeps focus clear of the box."""
+    html = api_client.get("/").text
+    assert html.index('id="log"') < html.index('<div class="composer">') < html.index('id="ask"') < html.index('id="disclosure"')
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    base = style.split("@media", 1)[0]
+    assert ".composer { position: sticky; bottom: 0;" in base and "scroll-padding-bottom:" in base
+    assert "min-height: 100dvh; display: flex; flex-direction: column;" in base
+    assert "main.wrap { flex: 1 0 auto; display: flex; flex-direction: column;" in base
+    assert "\n  .empty { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center;" in style
+    phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
+    assert ".ask { flex-wrap: nowrap;" in phone
+
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_tagline_disclosure_and_placeholders(api_client):
+    """Items 5 and 6: the header has a one-line tagline; the disclosure sentence (FR-010) is a
+    permanent line under the box (once: a second copy in the welcome was on screen with it);
+    the placeholder invites a first question, then a follow-up."""
+    html = api_client.get("/").text
+    disclosure, placeholders, welcome = node_eval("[ui.DISCLOSURE, ui.PLACEHOLDERS, ui.renderExamples()]")
+    assert disclosure.startswith("Answers come from stored NOAA data with a fixed ranking method.")
+    assert "checked against them." in disclosure
+    assert '<p class="meta intro">Weather risk at Northline\'s freight hubs, from stored NOAA data</p>' in html
+    assert "Answers come from stored NOAA data" not in html.split("<header", 1)[1].split("</header>", 1)[0]
+    assert 'document.getElementById("disclosure").textContent = Northline.DISCLOSURE;' in html
+    assert disclosure not in welcome
+    assert placeholders == {"empty": "Ask about a hub, a region or a hazard...", "emptyPhone": "Ask about a hub or hazard...",
+                            "followUp": "Ask a follow-up or a new question...", "followUpPhone": "Ask a follow-up..."}
+    assert f'placeholder="{placeholders["empty"]}"' in html
+    assert "question.placeholder = started ? (phone.matches ? P.followUpPhone : P.followUp) : (phone.matches ? P.emptyPhone : P.empty);" in html
+
+
+ABORT_JS = r"""
+const ui = require(APP);
+const store = new Map([["northline-token", "demo-token"]]);
+const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+const timers = [];
+const sent = [];
+function fakeFetch(url, init) {
+  sent.push({ url: url, signal: !!init.signal });
+  if (url === "/v1/meta") return Promise.resolve(new Response("{}", { status: 200 }));
+  if (FAST) return Promise.resolve(new Response(JSON.stringify(ANSWER), { status: 200, headers: { "Content-Type": "application/json" } }));
+  // a server that never answers: only the page's abort ends the request
+  return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+}
+const session = ui.createSession({
+  fetch: fakeFetch, storage: storage,
+  setTimeout: (fn, ms) => { timers.push({ fn: fn, ms: ms, cleared: false }); return timers.length - 1; },
+  clearTimeout: (id) => { timers[id].cleared = true; },
+});
+(async () => {
+  await session.check();
+  const pending = session.ask("Which hubs are worst in winter?", null);
+  await new Promise((r) => setImmediate(r));
+  const armed = timers.map((t) => t.ms);
+  if (!FAST) timers.forEach((t) => t.fn());
+  const r = await pending;
+  process.stdout.write(JSON.stringify({ result: { kind: r.kind, message: r.message || null }, armed: armed,
+    cleared: timers.map((t) => t.cleared), sent: sent, slow: ui.SLOW_AFTER_MS, limit: ui.ASK_TIMEOUT_MS,
+    slowText: ui.MESSAGES.slow }));
+})();
+"""
+
+
+def run_abort(fast: bool) -> dict:
+    answer = {"conversation_id": "c1", "narrative": "x", "results": []}
+    script = (ABORT_JS.replace("APP", json.dumps(str(APP_JS))).replace("FAST", json.dumps(fast))
+              .replace("ANSWER", json.dumps(answer)))
+    return json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d57_the_page_stops_waiting_after_75_s_with_a_message():
+    """D57: the server answers within its 60 s budget; a request still open at 75 s is aborted,
+    the user is told to try again, and the ask lock is released (the promise settles)."""
+    out = run_abort(fast=False)
+    assert out["limit"] == 75000 and out["armed"] == [75000]
+    assert out["sent"][-1] == {"url": "/v1/ask", "signal": True}
+    assert out["result"] == {"kind": "timeout", "message": "No answer after 75 seconds, so the page stopped waiting. Please try again."}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d57_a_normal_answer_clears_the_abort_timer():
+    out = run_abort(fast=True)
+    assert out["result"]["kind"] == "ok" and out["cleared"] == [True]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d57_the_pending_line_says_when_it_is_taking_longer():
+    out = run_abort(fast=True)
+    assert out["slow"] == 15000 and out["slowText"] == "Taking longer than usual..."
+    html = APP_JS.with_name("index.html").read_text()
+    assert "Northline.SLOW_AFTER_MS" in html and "Northline.MESSAGES.slow" in html and "clearTimeout(slow)" in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d32_amended_changed_line_only_for_the_same_question_type():
+    """Demo review: the Denver lookup after a ranking listed eight 'changed' parameters (question
+    type, ranking, region, ...). Across question types the line says nothing useful; within one
+    type (a ranking follow-up) it stays."""
+    base = {"conversation_id": "c", "narrative": "x", "narrative_source": "template", "results": [], "notices": []}
+    across = render({**base, "changed": ["exclude_hazards", "group", "hub_id", "measures", "region", "tool", "window", "year"]})
+    assert "Changed from the previous answer" not in across
+    same = render({**base, "changed": ["exclude_hazards"]})
+    assert '<p class="meta changed">Changed from the previous answer: excluded hazards</p>' in same
+
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_parameters_use_names_and_say_equal_weights_once(api_client):
+    """Items 11 and 12: 'Ranking: winter' and region hub ids became names; seven '(0.1429)' became
+    one 'equal weights, 1/7 each (0.1429)'; unequal weights keep a value per measure."""
+    data = api_client.get("/v1/rankings/all", headers=T1).json()
+    names = {h["hub_id"]: h["hub_name"] for h in data["rows"] + data["not_ranked"]}
+    html = render_ranking(data)
+    assert "<li>Ranking: All-hazards</li>" in html
+    assert "<li>Region: All hubs: " + ", ".join(names[h] for h in data["parameters_used"]["region"]["hubs"]) + "</li>" in html
+    n = len(data["parameters_used"]["measures"])
+    w = data["parameters_used"]["measures"][0]["weight"]
+    assert f" - equal weights, 1/{n} each ({w:.4f})</li>" in html and html.count(f"({w:.4f})") == 1
+    one = render_ranking(api_client.get("/v1/rankings/hurricane", headers=T1).json())
+    assert "<li>Ranking: Hurricane only</li>" in one and "<li>Measures and weights: Hurricanes (1.0000)</li>" in one
+    data["parameters_used"]["measures"][0]["weight"] = 0.5
+    assert "Measures and weights: " in render_ranking(data)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_explanation_heading_names_the_ranking(make_ask_client):
+    """'Explaining the all ranking' read as a typo; the page uses the narrative's names."""
+    client, _, _ = make_ask_client([
+        ScriptedTurn(tool_calls=[("explain_ranking", {"hub_id": "alpha", "group": "all"})]), ScriptedTurn(text="Alpha leads."),
+    ])
+    answer = client.post("/v1/ask", json={"question": "Why is Alpha first?"}, headers=T1).json()
+    html = render(answer)
+    assert "<h3>Explaining the all-hazards ranking for all hubs</h3>" in html, re.findall(r"<h3>Explaining[^<]*", html)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_office_gap_months_are_folded_with_the_summary_visible(make_ask_client):
+    """Item 7: Miami vs Houston listed every month without records in one paragraph. The summary
+    (office, N of M months, 0 not confirmed) stays visible (FR-012); the months with their usual
+    counts (D35) are in a <details> fold, all of them still in the page."""
+    turns = [ScriptedTurn(tool_calls=[("compare_hubs", {"hub_ids": ["alpha", "bravo"], "hazards": ["ice"]})]),
+             ScriptedTurn(text="Here they are side by side.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Alpha vs Bravo for ice"}, headers=T1).json()
+    gaps = [f["coverage"]["office_gaps"] for m in answer["results"][0]["data"]["measures"] for f in m["figures"]
+            if f["coverage"] and f["coverage"].get("office_gaps")]
+    assert gaps, "the fixture has an FXA gap month"
+    html = render(answer)
+    g = gaps[0]
+    visible = html.split('<details class="gap-months">', 1)[0]
+    assert f"NWS office FXA has no records in {len(g['months'])} of {g['months_in_window']} months; missing or quiet, so a 0 there is not confirmed." in visible
+    fold = html.split('<details class="gap-months"><summary>Show the month</summary>', 1)[1].split("</details>", 1)[0]
+    for m in g["months"]:
+        assert m in fold
+    assert "context, not proof" in fold
+
+
+REAL_CONFIG = Path(__file__).resolve().parents[2] / "config"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_decision_numbers_become_plain_words_and_small_refs():
+    """Item 10 (option B, page only): 'Our decision D3' and '(decision D16)' meant nothing to a
+    reader. Every real config source and the D16 location note read in plain words, and every
+    D number they carry is still on the page as a small reference."""
+    from northline.config import load_config
+
+    cfg = load_config(REAL_CONFIG)
+    texts = [m.source for m in cfg.measures] + [
+        "The station is in DuPage County; storm event records are for Cook County, the county containing the city center (decision D16)."
+    ]
+    out = node_eval("[" + ",".join(f"ui.plainRefs({json.dumps(t)})" for t in texts) + "]")
+    for text, html in zip(texts, out):
+        words = re.sub(r"<span class=\"ref\"[^>]*>D\d+</span>", "", html)
+        assert "decision" not in words.lower() and not re.search(r"\bD\d+\b", words), html
+        for ref in set(re.findall(r"\bD\d+\b", text)):
+            assert f'<span class="ref" title="Decision {ref} in docs/decisions.md">{ref}</span>' in html, (ref, html)
+    assert out[-1].startswith("The station is in DuPage County; storm event records are for Cook County, the county containing the city center. <span")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_sources_lead_with_the_measures_rule(api_client):
+    from northline.config import load_config
+
+    real = {m.id: m for m in load_config(REAL_CONFIG).measures}
+    data = api_client.get("/v1/rankings/winter", headers=T1).json()
+    for m in data["parameters_used"]["measures"]:
+        m["label"], m["source"] = real[m["id"]].label, real[m["id"]].source
+    html = render_ranking(data)
+    assert ("<li>Cold days (days with a low of 0 F or below): our choice, as Northline has no formal threshold; "
+            'computed from NOAA GHCN-Daily TMIN. <span class="ref" title="Decision D3 in docs/decisions.md">D3</span></li>') in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_wide_tables_fade_and_say_they_scroll(api_client):
+    """Item 8: on a phone the Denver figures table cut its Source column off with nothing to show
+    it was there. A table wider than its box fades at the right edge until it is scrolled to the
+    end, and a hint says 'Scroll sideways for all columns'; a table that fits shows neither."""
+    states = node_eval("[ui.tableState(900, 358, 0), ui.tableState(900, 358, 542), ui.tableState(358, 358, 0), ui.tableState(358.5, 358, 0)]")
+    assert states == [
+        {"overflows": True, "atEnd": False}, {"overflows": True, "atEnd": True},
+        {"overflows": False, "atEnd": True}, {"overflows": False, "atEnd": True},
+    ]
+    html = render_ranking(api_client.get("/v1/rankings/winter", headers=T1).json())
+    assert '<div class="table-box"><div class="table-frame"><div class="table-wrap" role="region" aria-label="Ranking table" tabindex="0">' in html
+    assert '<p class="scroll-hint" aria-hidden="true">Scroll sideways for all columns</p></div>' in html
+    page = api_client.get("/").text
+    assert 'entry.querySelectorAll(".table-box").forEach(markTable);' in page and 'window.addEventListener("resize"' in page
+    assert ".table-box.overflows:not(.at-end) .table-frame::after { opacity: 1; }" in page
+    assert ".table-box.overflows:not(.at-end) .scroll-hint { display: block; }" in page
+
+
+def test_fix_round_summary_strip_is_a_list_on_phones(api_client):
+    """Item 8: at 390 px the strip's Window value broke over three lines; under 640 px the strip
+    is one label/value row per fact."""
+    page = api_client.get("/").text
+    phone = page.split("/* item 8: on a phone the strip", 1)[1].split("\n  }", 1)[0]
+    assert ".summary { grid-template-columns: minmax(0, 1fr); }" in phone and "justify-content: space-between" in phone
+
+
+def test_fix_round_favicon_is_the_header_mark(api_client):
+    """Item 9: the browser asked for a tab icon and got a 404. The page links /favicon.svg, served
+    without a token like the page itself; it is the header's mark (same shapes and colour)."""
+    html = api_client.get("/").text
+    assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in html
+    icon = api_client.get("/favicon.svg")
+    assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/svg+xml")
+    for shape in ('<rect width="28" height="28" rx="6" fill="#2563eb"/>', '<path d="M14 5.5 20 17l-6-3.2L8 17z" fill="#fff"/>'):
+        assert shape in icon.text and shape in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_copy_answer_copies_the_text_and_its_data_as_of_line(make_ask_client, api_client):
+    """Each answer has a Copy answer button; it copies the answer text with its data-as-of line,
+    so a pasted answer still says how current it is. A plain-http page copies without the
+    clipboard API (it needs a secure context)."""
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]),
+                                    ScriptedTurn(text="Alpha ranks first.")])
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    text = f"Alpha ranks first.\n\nData as of {answer['data_as_of']}, snapshot {answer['snapshot_id']}"
+    assert node_eval(f"ui.copyText({json.dumps(answer)})") == text
+    html = render(answer)
+    assert html.count('<button type="button" class="copy">Copy answer</button>') == 1 and html.count("Alpha ranks first.") == 1
+    page = api_client.get("/").text
+    assert 'entry.querySelector("button.copy").copyText = Northline.copyText(r.body);' in page
+    assert 'ev.target.closest("button.copy")' in page and "copy(btn.copyText)" in page
+    assert "navigator.clipboard && window.isSecureContext" in page and 'document.execCommand("copy")' in page
+
+
+def test_fix_round_2_a_new_question_scrolls_to_the_top_above_the_box(api_client):
+    """Item 1 (browser review of ac19d36): after an answer, the new turn sat behind the pinned box,
+    because a turn holding only the question and 'Working on it...' could not scroll to the top.
+    The newest turn is at least the viewport minus the box, so the question can sit near the top
+    and the answer fill the space above the box; the box's real height (disclosure line included)
+    is measured and used for the scroll padding."""
+    html = api_client.get("/").text
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert "html { --box-h: 140px; scroll-padding-bottom: calc(var(--box-h) + 16px); }" in style
+    assert ".turn:last-child { min-height: calc(100vh - var(--box-h) - 40px); min-height: calc(100dvh - var(--box-h) - 40px); }" in style
+    assert "scroll-padding-bottom: 1" not in style  # no fixed guesses left
+    assert 'document.documentElement.style.setProperty("--box-h", Math.ceil(composer.getBoundingClientRect().height) + "px");' in html
+    assert "new ResizeObserver(measureBox).observe(composer);" in html
+    assert 'div.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });' in html
+
+
+def test_typing_in_the_question_field_never_scrolls_the_page(api_client):
+    """Browser finding on 3293ba5: with answers on the page and the view scrolled up, every key in
+    the question field (letters, Space, Backspace) scrolled the page down by 70 px at 1440 and 63
+    px at 390. The scroll padding that keeps focus clear of the pinned box covered the field
+    itself, so the browser scrolled to bring the caret above it, and the sticky box moved with the
+    page. While focus is in the box the padding is 0, at every width; focus in the answers keeps
+    it. Nothing listens to keys or input to scroll."""
+    html = api_client.get("/").text
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    rule = "html:has(.composer :focus) { scroll-padding-bottom: 0; }"
+    base = style.split("@media", 1)[0]
+    assert rule in base  # outside any media query, so at every width
+    assert "html { --box-h: 140px; scroll-padding-bottom: calc(var(--box-h) + 16px); }" in base
+    script = html.split("<script>", 1)[1] if "<script>" in html else html.split("</style>", 1)[1]
+    for listener in ('"keydown"', '"keyup"', '"keypress"', '"input"', '"beforeinput"'):
+        assert listener not in script and listener not in APP_JS.read_text(), listener
+
+
+
+def test_fix_round_2_scroll_hint_goes_once_the_table_is_scrolled_to_its_end(api_client):
+    """Item 3: the hint stayed after the table was scrolled to its end; it now follows the fade."""
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    hint_rules = [line.strip() for line in style.splitlines() if ".scroll-hint" in line and "display: block" in line]
+    assert hint_rules == [".table-box.overflows:not(.at-end) .scroll-hint { display: block; }  /* gone once scrolled to the end, like the fade */"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_2_comparison_stacks_on_phones_with_every_figure(make_ask_client, api_client):
+    """Item 2: at 390 px the comparison's hub columns were one or two words wide and the second
+    was cut off. Under 640 px the same table stacks: one block per measure, one block per hub
+    labelled with its name, holding the figure, coverage, office gaps and records. Table roles
+    keep the semantics when the cells become blocks."""
+    turns = [ScriptedTurn(tool_calls=[("compare_hubs", {"hub_ids": ["alpha", "bravo"], "hazards": ["ice"]})]),
+             ScriptedTurn(text="Here they are side by side.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Alpha vs Bravo for ice"}, headers=T1).json()
+    html = render(answer)
+    assert '<table class="compare-table" role="table">' in html
+    row = re.search(r'<tr data-measure="ice_storms" role="row">(.*?)</tr>', html).group(1)
+    assert row.startswith('<th role="rowheader" scope="row" class="measure"')
+    assert '<td role="cell" class="window" data-label="Window">' in row and '<td role="cell" class="highest" data-label="Highest">' in row
+    for hub_id, name in (("alpha", "Alpha"), ("bravo", "Bravo")):
+        cell = re.search(rf'<td data-hub="{hub_id}" role="cell" class="hub-cell" data-label="{name}">(.*?)</td>', row).group(1)
+        assert '<div class="coverage">' in cell
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    phone = style.split("/* fix round 2, item 2:", 1)[1].split("\n  }\n", 1)[0]
+    assert ".compare-table, .compare-table tbody, .compare-table tr, .compare-table th.measure, .compare-table td { display: block; width: auto; }" in phone
+    assert ".compare-table td.hub-cell::before { content: attr(data-label); display: block;" in phone
+
+
+def test_fix_round_2_row_header_cells_follow_the_table_rules(api_client):
+    """The comparison's measure cell became a row header (th): the last row's border and the row
+    hover must cover it like a td, or a stray line shows under the last measure."""
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert "tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }" in style
+    assert "tbody tr:hover td, tbody tr:hover th { background: var(--subtle); }" in style
+
+
+
+def test_fix_round_2_new_conversation_stays_in_the_box_on_phones(api_client):
+    """Item 4: on a phone New conversation was only in the header, which scrolls away. The box's
+    own button stays, as a small "+" icon whose accessible name is still "New conversation"; the
+    empty-page placeholder is shorter on a phone so it still fits beside it."""
+    html = api_client.get("/").text
+    assert '<button type="button" id="new" aria-label="New conversation" title="New conversation">New conversation</button>' in html
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
+    assert ".ask #new { display: none; }" not in style
+    assert ".ask #new { flex: none; width: 40px; padding: 0; justify-content: center; font-size: 0; }" in phone
+    assert '.ask #new::before { content: "+";' in phone
+    assert 'var phone = window.matchMedia("(max-width: 640px)");' in html
+    assert "(phone.matches ? P.emptyPhone : P.empty)" in html and "(phone.matches ? P.followUpPhone : P.followUp)" in html
+    assert "showEmpty();  // the placeholder for this width from the first view" in html
+    assert html.index('id="ask-button"') < html.index('id="new"')  # the "+" follows Ask, as in the tab order
+
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_2_two_windows_sit_on_separate_lines_in_the_strip(api_client):
+    """An all-hazards ranking has two windows (calendar years and winters). On a phone the strip's
+    sub-labels are inline, and the two windows ran together: "1996 to 2025 calendar years1996-97
+    to 2025-26 winters". Each window is now its own block, so each starts on a new line at
+    every width; the phone rules do not make it inline again."""
+    data = api_client.get("/v1/rankings/all", headers=T1).json()
+    windows = data["parameters_used"]["time_windows"]
+    assert set(windows) == {"calendar_year", "winter"}
+    strip = node_eval(f"ui.summaryStrip({json.dumps(data)})")
+    tile = strip.split("<dt>Window</dt><dd>", 1)[1].split("</dd>", 1)[0]
+    expected = "".join(
+        f'<span class="win">{w["label"]}<span class="tile-sub">{"winters" if k == "winter" else "calendar years"}</span></span>'
+        for k, w in windows.items()
+    )
+    assert tile == expected and tile.count('<span class="win">') == 2
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert ".tile .win { display: block; }" in style
+    phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
+    assert ".tile .win" not in phone and "span.win" not in phone  # still a block on a phone
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_2_ranking_stacks_into_cards_on_phones(api_client):
+    """Independent check at 390 px: each Hub cell was crowded (rows about 250 px), the score was cut
+    off at the right edge and the figures needed sideways scrolling. Under 640 px the same table
+    stacks into one card per hub, nothing folded: rank and hub with its station line, then the
+    score and each measure as a labelled row, then the notes. Wider screens keep the table."""
+    data = api_client.get("/v1/rankings/all", headers=T1).json()
+    html = render_ranking(data)
+    assert '<table class="rank-table" role="table">' in html
+    for row in data["rows"]:
+        tr = _row(html, row["hub_id"])
+        assert tr.startswith(' role="row"><td role="cell" class="rank-cell">') or ' role="row"><td role="cell" class="rank-cell">' in tr
+        assert '<td role="cell" class="hub-cell"><span class="hub">' in tr and '<td role="cell" class="score-cell" data-label="Score">' in tr
+        labels = re.findall(r'<td role="cell" class="fig" data-label="([^"]+)">', tr)
+        assert labels == [f["measure_id"].replace("_", " ").capitalize() for f in row["figures"]]
+        assert '<td role="cell" class="notes">' in tr
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    phone = style.split("/* fix round 2: under 640 px the ranking stacks", 1)[1].split("\n  }\n", 1)[0]
+    assert "section.ranking .rank-table tbody tr { display: grid;" in phone
+    assert "section.ranking .rank-table tbody td[data-label]::before { content: attr(data-label);" in phone
+    assert "section.ranking .rank-table tbody td.notes:empty { display: none; }" in phone
+    assert "details" not in phone  # nothing folded (option 3)
+
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_2_explanation_stacks_into_cards_on_phones(make_ask_client, api_client):
+    """At 390 px the explanation table was 475 px wide in a 322 px box. Under 640 px the same table
+    stacks into one card per measure: the measure on top, then the weight and each hub's figure,
+    scaled value and contribution (and the difference) as rows labelled with the hub's name."""
+    client, _, _ = make_ask_client([
+        ScriptedTurn(tool_calls=[("explain_ranking", {"hub_id": "alpha", "other_hub_id": "bravo", "group": "winter"})]),
+        ScriptedTurn(text="Alpha is above Bravo."),
+    ])
+    answer = client.post("/v1/ask", json={"question": "Why is Alpha above Bravo?"}, headers=T1).json()
+    html = render(answer)
+    assert '<table class="explain-table" role="table">' in html
+    row = re.search(r'<tr data-measure="cold_days" role="row">(.*?)</tr>', html).group(1)
+    assert row.startswith('<td role="cell" class="measure" title=')
+    labels = re.findall(r'<td role="cell" data-label="([^"]+)">', row)
+    assert labels == ["Weight", "Alpha", "Alpha scaled", "Alpha contribution", "Bravo", "Bravo scaled", "Bravo contribution", "Difference"]
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    phone = style.split("/* fix round 2: under 640 px the explanation stacks", 1)[1].split("\n  }\n", 1)[0]
+    assert "section.explanation .explain-table tbody tr { display: block;" in phone
+    assert "section.explanation .explain-table tbody td[data-label]::before { content: attr(data-label);" in phone
+
+
+
+def test_fix_round_2_one_new_conversation_control_on_phones(api_client):
+    """Live check at 390 px: during a conversation the header showed a "New conversation" text
+    button while the box showed the "+", two controls for one action. The header one existed only
+    for phones (hidden from 640 px up), so it is gone: the box's button is the only one, a "+"
+    on a phone and "New conversation" on wider screens."""
+    html = api_client.get("/").text
+    assert html.count("New conversation</button>") == 1
+    assert 'id="new-top"' not in html and "new-top" not in html and "body.started" not in html
+    header = html.split("<header", 1)[1].split("</header>", 1)[0]
+    assert "New conversation" not in header
+    assert '<button type="button" id="new" aria-label="New conversation" title="New conversation">New conversation</button>' in html
+    assert 'var newButton = document.getElementById("new");' in html and "newButton.disabled = busy;" in html
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d59_the_badge_is_one_true_sentence_per_reason_and_per_basis():
+    """Review of aba2bc5: one combined reason could not say both why the model's text was not
+    used and what the text was built from (replaced text with nothing to show said "the assistant
+    could not answer"). The page now has one sentence per reason and one per basis, and every
+    pair the server can send gets both, once; only a basis with results mentions results."""
+    from northline.assistant.loop import ALLOWED_PAIRS, NARRATIVE_BASES, NARRATIVE_REASONS
+
+    script = (f"const ui = require({json.dumps(str(APP_JS))}); "
+              "process.stdout.write(JSON.stringify([ui.REASON_TEXT, ui.BASIS_TEXT]));")
+    reasons, bases = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+    assert sorted(reasons) == sorted(NARRATIVE_REASONS) and sorted(bases) == sorted(NARRATIVE_BASES)
+    base = {"conversation_id": "c", "narrative": "Text.", "results": [], "notices": [], "changed": [], "follow_ups": [],
+            "guard": {"numbers_checked": 0, "replaced": False}}
+    seen = set()
+    for reason, allowed in ALLOWED_PAIRS.items():
+        for basis in allowed:
+            html = render(dict(base, narrative_reason=reason, narrative_basis=basis,
+                               narrative_source="model" if basis == "model" else "template",
+                               guard=dict(base["guard"], replaced=reason == "guard_replaced")))
+            badges = re.findall(r'<p class="meta source-note[^"]*">([^<]+)</p>', html)
+            assert len(badges) == 1 and badges[0].strip(), (reason, basis)
+            badge = badges[0]
+            if reasons[reason]:
+                assert badge.startswith(reasons[reason]), (reason, basis)
+            if bases[basis]:
+                assert badge.endswith(bases[basis]), (reason, basis)
+            if basis not in ("model", "results"):
+                assert "from the results" not in badge and "no results to show" in badge, (reason, basis)
+            assert "could not answer" not in badge  # the old untrue wording for replaced text
+            seen.add(badge)
+    assert len(seen) == sum(len(b) for b in ALLOWED_PAIRS.values())  # no two pairs share a badge
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d59_the_empty_page_examples_are_the_servers():
+    from northline.assistant.followups import EXAMPLE_QUESTIONS
+
+    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(JSON.stringify(ui.EXAMPLES));"
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout
+    assert json.loads(out) == list(EXAMPLE_QUESTIONS)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d58_reply_has_its_own_badge_and_ask_next_buttons(make_ask_client):
+    """Browser review of 0def1f0: the D58 reply said "This text was built from the results by
+    fixed rules", but it has no results and the model was not asked; and its examples were only
+    inline text. Now it says what it is, and its follow-ups are "Ask next" buttons (D59: as the
+    first question, the empty page's examples; they fill the box, nothing is sent)."""
+    from northline.assistant.followups import EXAMPLE_QUESTIONS
+
+    client, provider, _ = make_ask_client([])
+    vague = client.post("/v1/ask", json={"question": "?"}, headers=T1).json()
+    assert vague["narrative_reason"] == "vague_question" and not provider.requests
+    html = render(vague)
+    assert "from the results" not in html
+    assert ('<p class="meta source-note">This question had nothing to look up, so the model was not asked. '
+            "The text is a fixed reply; there are no results to show.</p>") in html
+    assert '<span class="followups-label">Ask next</span>' in html
+    for q in EXAMPLE_QUESTIONS:
+        assert f'<button type="button" class="chip" data-fill="{q}">{q}</button>' in html
+    assert not any(q in vague["narrative"] for q in EXAMPLE_QUESTIONS)  # said once
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d59_amended_the_page_never_searches_the_narrative_for_a_notice():
+    """D54 as amended: the server puts every notice in the narrative by construction (loop.py), so
+    the page prints none on its own; it used to print one only if the narrative's text lacked it."""
+    a = {"conversation_id": "c", "narrative": "Text.", "narrative_source": "template", "narrative_reason": "provider_failed",
+         "narrative_basis": "nothing", "results": [], "notices": ["A newer snapshot exists."], "changed": [],
+         "follow_ups": [], "guard": {"replaced": False}}
+    html = render(a)
+    assert "A newer snapshot exists." not in html and 'class="note notice"' not in html

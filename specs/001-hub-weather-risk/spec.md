@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Analyst page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Analyst page layout: D55. Follow-up check scope: D56. Time budget and retries: D57. Vague questions: D58. Answer source and Ask next: D59. Config version scope: D60.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -469,7 +469,7 @@ reports pass or fail per case.
 **Integration and evaluation**
 
 - **FR-030**: Every capability MUST be available through a documented programmatic interface
-  that another application (the planning portal) can call; the demo interface MUST use only
+  that another application (the planning portal) can call; the analyst page MUST use only
   that interface (Principle VIII).
 - **FR-031**: The ranking, explanation and lookup functions MUST be callable without the language
   model, so the committee list can be produced even if the model is unavailable.
@@ -724,7 +724,7 @@ is a configuration change only.
   not Fulton), so using the station's county would describe the airport, not the city. The
   station and the county are both shown in every answer, so the difference is visible: every
   figure and every ranked or not-ranked hub carries a `location` (station, station county, event
-  county, and a note when they differ), and the API, CLI, demo UI and CSV show it. Made during
+  county, and a note when they differ), and the API, CLI, analyst page and CSV show it. Made during
   the data refresh (2026-12-08), after checking station coordinates against the Census geocoder.
   After D17 the station is outside the event county only for Chicago (DuPage), Kansas City
   (Platte) and Atlanta (Clayton). Limitations: for large counties (Los Angeles, King) the
@@ -790,7 +790,7 @@ is a configuration change only.
 - <a id="d19"></a>**D19. "Not applicable" counts as 0 risk and is shown as "not applicable".** Decision: a
   hazard that configuration marks as not applicable to a hub (hurricanes everywhere except Miami
   and Houston, D7) counts as 0 risk in that hub's score and keeps its weight, with no
-  renormalisation. The API, CLI, demo UI and CSV show it as "not applicable", never as 0 (in the
+  renormalisation. The API, CLI, analyst page and CSV show it as "not applicable", never as 0 (in the
   API the scaled value is the string `"not_applicable"` and the figure's status is
   `not_applicable`). Reason: renormalising would give an inland hub's other measures more weight
   and inflate it against Miami and Houston in the all-hazards view. This is different from a
@@ -983,7 +983,12 @@ is a configuration change only.
   narrative; the page shows it once, [D54](#d54)). `NORTHLINE_SNAPSHOT` pins the server to one snapshot. Reason: US5 asks to highlight
   hubs whose position changed and to say when heat was not part of the query; FR-036 asks follow-ups
   to keep their snapshot and say so, which needs the server to notice a newer one without a
-  restart. Made 2026-12-08 while implementing T044.
+  restart. Made 2026-12-08 while implementing T044. Amended 2026-12-09 (Yuval, demo review):
+  the page shows "Changed from the previous answer" only when the question type is the same (the
+  tool is not in `changed`); after a ranking, the Denver lookup listed eight changed parameters
+  (question type, ranking, region, window, ...), which says nothing a reader can use. The API
+  still returns `changed` in full, and `rank_changes` is unaffected. Which claims the check reads
+  for which tools is narrowed by [D56](#d56).
 - <a id="d33"></a>**D33. The ranking CSV carries the data-coverage notes as extra columns.** Decision: seven
   columns are appended after the existing ones: `not_applicable_reason` (D29),
   `backup_station` and `backup_days_filled` (D29), `nws_office`,
@@ -1158,14 +1163,17 @@ is a configuration change only.
   near two timeouts (2 x 60 s). Other provider errors are not retried. The retry is recorded in
   the audit record (`provider_retries`) and counted in the live eval results (per question and in
   the totals). Reason: the live runs had about one xAI timeout per 100 questions, each failing an
-  answer that a second request would most likely have given (Yuval, 2026-12-08). Made 2026-12-08.
+  answer that a second request would most likely have given (Yuval, 2026-12-08). Made 2026-12-08. Extended by [D57](#d57) on 2026-12-09: the
+  same one retry now also covers a lost connection, HTTP 429 and a 5xx, within a 60 s budget per
+  question, and the SDK's own hidden retry is off, so the worst case is no longer 2 x 60 s.
 - <a id="d46"></a>**D46. The design document stays short; the full decision index and the eval
   detail live next to it.** Decision: `docs/design.md` keeps the summary for reviewers, the
   stakeholder table, scope, Northline's answers, the key decisions, the other assumptions and open
   questions, the architecture, storage, losses, the headline eval results and every limitation, at
-  about 4,800 words by `wc -w` (about 4,250 without the diagram, the repository tree and table
-  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5, and
-  about 4,600 and 4,100 before T062 added the environment and Docker notes, D48-D51). The
+  about 5,000 words by `wc -w` (about 4,500 without the diagram, the repository tree and table
+  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5,
+  about 4,600 and 4,100 before T062 added the environment and Docker notes, D48-D51, and about
+  4,800 and 4,300 before T070 added the analyst page and the time budget, D55-D57). The
   floor comes from three parts that carry the evidence: the summary (about 600 words), the
   stakeholder table with a key result per row (about 850) and the limitations T052 requires (about
   730), about 2,200 together; the first estimate of 3,500 would have meant dropping the table's
@@ -1181,7 +1189,7 @@ is a configuration change only.
   drift, which the test prevents. Alternatives: keeping one long file; appendices in the same file
   (still looks long); linking straight to spec.md (its entries run to several thousand words, so
   the readable index would be lost). This changes T052, whose text put the full decision list in
-  the design document. Made 2026-12-08 after the T052 review; length updated after T053 and T062.
+  the design document. Made 2026-12-08 after the T052 review; length updated after T053, T062 and T070.
 - <a id="d47"></a>**D47. The held-out set may be rerun on the same commit for a model comparison;
   every run is kept.** Decision: for T053, `holdout.toml` was run on grok-4.7 and grok-4.3 at the
   same time on the same commit (`e8e41e6`) and snapshot, although D42 says the set is run once per
@@ -1217,7 +1225,9 @@ is a configuration change only.
   `config/settings.toml` and `config/hubs.toml`: hubs, measures, thresholds, weights, windows,
   the completeness rule, damage matching, source URLs, and `reasoning_effort`,
   `max_requests_per_question`, `max_question_chars`, the provider name and `api_key_env`. Both
-  files are unchanged byte for byte, so `config.version` stays `09dc0e226fa7`. Precedence:
+  files are unchanged byte for byte, so `config.version` stays `09dc0e226fa7` (since D60 the
+  version leaves out `[llm]` and `[limits]` altogether and was `42d1171f7573`; since D65 it is
+  `041a9672f263`). Precedence:
   command-line flag, then variable, then the TOML or code default. `config.version` describes the
   TOML files only and an override never changes it; the model actually used is in every audit
   line and every live eval results file. Offline tests check that `.env.example` lists exactly the
@@ -1295,7 +1305,7 @@ is a configuration change only.
   read `*_FILE` variables); bind mounts need the repository checked out, which the hosted
   deployment will revisit. Alternatives: the snapshot baked into the image; a bind-mounted audit
   folder; publishing on every interface. Made 2026-12-09 (Yuval) in T060.
-- <a id="d52"></a>**D52. The demo page signs in through a sign-in bar, tokens are visible ASCII only,
+- <a id="d52"></a>**D52. The analyst page signs in through a sign-in bar, tokens are visible ASCII only,
   and a 401 clears the token.** Decision:
   - The page has a sign-in bar (a password field and "Sign in", then "Change token" once signed
     in) instead of `window.prompt`. With no token stored, the bar is shown and focused when the
@@ -1334,7 +1344,7 @@ is a configuration change only.
   showed "Signed in." for a token the server had never accepted. Alternatives: a prompt on load
   (cancelling it leaves you stuck, and the token can be neither seen nor changed); re-prompting
   and retrying the question at once (needs a loop limit and is still a modal); a new
-  `GET /v1/whoami` for the check (a new endpoint and server code for a demo page; `/v1/meta`
+  `GET /v1/whoami` for the check (a new endpoint and server code for an analyst page; `/v1/meta`
   already answers the question); not checking again on load (a stale token would show as signed
   in). Made 2026-12-09 (Yuval) in T063 and T064.
 
@@ -1348,7 +1358,7 @@ is a configuration change only.
     are no longer in that view; the API's figures and ranking rows keep the flag (D31). The month
     list stays out of the ranking view to keep 12 hubs compact; lookups and comparisons keep it
     (D31, D35).
-  - On the demo page, each hub in the ranking table (Notes column) and in the not-ranked list
+  - On the analyst page, each hub in the ranking table (Notes column) and in the not-ranked list
     gets one line per affected measure: "Ice storms: NWS office MPX has no records in 20 of 150
     months; a 0 there is not confirmed". Before, only the CSV showed office gaps for a ranking.
   - The prompt, the tool schemas and `holdout.toml` were not changed.
@@ -1396,6 +1406,433 @@ is a configuration change only.
   less reliable); not adding the newer-snapshot sentence to the narrative (API clients reading
   only the narrative would lose what FR-036 asks the answer to say). Made 2026-12-09 (Yuval) in
   T067.
+- <a id="d55"></a>**D55. The analyst page is laid out for reading, and stacks on phones; presentation
+  only, nothing hidden or removed.** Decision:
+  - **Layout (T069).** Each question and its answer share one card: the question, "Working on
+    it..." until the answer arrives, the answer text (the largest text on the card), the table,
+    then the parameters, sources, data as of and method together in a lighter panel. A navy
+    header with a mark (also the tab icon, `/favicon.svg`), cool slate neutrals, one blue accent
+    for actions and focus, amber only for notes that are not confirmed, red only for errors, and
+    system fonts, so nothing is loaded from the internet. One question at a time: Ask and New
+    conversation are disabled while `/v1/ask` runs.
+  - **Additions, all from fields the API already returns; the page computes nothing.** A score
+    bar whose width is the score; the same neutral chip for every rank (rank 1 is the most risk,
+    so no medal colours); a summary strip on ranking answers (rank 1 with its score, hubs ranked
+    of all hubs, the window or windows, each on its own line, and the data-as-of date); a note
+    from `guard.numbers_checked` ("N numbers in this text, each found in the results") on a model
+    answer; Dana's five questions as examples on the empty page, verbatim from
+    `evals/live/questions.toml` (none from the held-out set); follow-up chips under a ranking
+    (since D59, the answer's `follow_ups`, decided on the server). A chip only fills the box;
+    nothing is sent.
+  - **Fix round 1 (Yuval's demo review).** The question box is pinned at the bottom at every
+    width, and the empty page fills the space above it, so nothing jumps when the first answer
+    arrives. The header has a one-line tagline, and the sentence saying which parts the model
+    wrote is a permanent line under the box. Ranking names read as in the narrative (Winter,
+    All-hazards, Hurricane only), the region line names its hubs, and equal weights are said once
+    (the explanation table keeps its Weight column). A comparison's months without office records
+    fold under "Show the N months", while the N of M summary stays visible. A table wider than its
+    box fades at the right edge with a "Scroll sideways for all columns" hint until it is scrolled
+    to the end. "Copy answer" copies the text with its data-as-of line.
+  - **Decision numbers in plain words (option B).** A page-only function (`plainRefs`) rewrites
+    server text: "Our decision D3 (reason)" reads "our choice, as reason", "(decision D16)" leaves
+    the sentence, and each number moves to a small grey reference titled "Decision D3 in
+    docs/decisions.md". Each source line leads with the measure's own rule from config. The API,
+    the CSV (served by the API), the config and everything the model sees keep the original
+    wording.
+  - **Fix round 2 (phones, under 640 px).** A new question scrolls to the top, above the pinned
+    box. The comparison, the ranking and the explanation stack into one card per measure or hub:
+    CSS over the same table markup, with table roles kept for screen readers and each value
+    labelled, nothing folded or duplicated, so the station and county line (FR-012) and the
+    office-gap lines (D53) stay visible. New conversation stays in the box as a "+" whose
+    accessible name is still "New conversation"; it is the only control for it at every width.
+    From 640 px up the tables are as before.
+  - Nothing the model sees changed (prompt, tool schemas, tool output, `holdout.toml`), so no
+    eval rerun was needed.
+
+  Reason: Yuval's demo and browser reviews (2026-12-09) found the answer below its parameters,
+  "Our decision D3" in front of a customer, the question box jumping when the first answer
+  arrived, and at 390 px tables 475 to 701 px wide in a 322 px box, the ranking's score cut off,
+  and two New conversation controls. Earlier page decisions got D numbers (D22, D52). Alternatives:
+  - option A, rewriting the decision wording at its source (config and engine strings): the
+    API, the CSV and the page would all read well, but it changes `config.version`, so it needs
+    a snapshot rebuild (about 33 MB), and the model sees these strings, so both live sets must be
+    rerun and the recorded figures in the documents updated. Deferred as a follow-up;
+  - on phones, folding the ranking's station line and notes under a disclosure (FR-012 and D53
+    need them visible), or folding only the long details: rejected for the stacked cards with no
+    fold (Yuval's choice);
+  - a separate phone markup (two copies of each table to keep in step).
+
+  Made 2026-12-09 (Yuval) in T069 and its two fix rounds.
+- <a id="d56"></a>**D56. The follow-up check is decided by the tool, and "a day without snow" is not
+  a claim.** Decision: the follow-up check ([D32](#d32)) reads claimed changes only for
+  `rank_hubs` and `explain_ranking`, the tools that take `exclude_hazards` and `region`; those
+  two are always checked, an omitted `exclude_hazards` meaning none excluded and an omitted
+  `region` meaning all hubs. A lookup, comparison, damage or change report answer is never
+  checked. "Day(s), week(s), month(s), winter(s), year(s) or season(s) without X" describes
+  weather, not a change, and is not read as a claim; "Without snow, Kansas City is first" on a
+  ranking that keeps snow still fails. When the guard replaces the model's text, the audit line
+  keeps that text as `model_text` (only then; a used text equals the narrative), so a false
+  positive can be diagnosed. Reason: a demo review finding, reproduced live twice: after a
+  ranking, the Denver lookup said a missing day is "unknown, not a day without snow", the check
+  read "without snow" as a claim that snow was excluded, and a correct answer fell back to the
+  template. A first version skipped a claim when the tool input lacked the key; Yuval's review
+  pointed out that a model may omit optional arguments on a ranking, so the scope is the tool.
+  Replaying the old and new check on the 84 follow-up texts in `evals/results/` changes no
+  outcome (0 failures before and after), so no live rerun was needed. Alternative: deciding by
+  which keys the tool input has (the first version; it weakens the check where it matters). Made
+  2026-12-09 (Yuval).
+- <a id="d57"></a>**D57. A 60 s budget per question, one recorded retry, and no silent SDK retry.**
+  Decision:
+  - The OpenAI client does not retry (`max_retries=0`); the only retry is the loop's recorded one
+    ([D45](#d45)), at most one per question.
+  - Each question has a 60 s budget for the model. Each request gets at most 30 s (40 s until the
+    first amendment below) and what is left of the budget; the retry runs only if at least 15 s
+    remain. When the budget is spent, the template answers from the results so far, or the
+    no-result message if no tool ran. Since the second amendment both limits are in config,
+    `[llm].timeout_seconds = 30` and `[llm].question_budget_seconds = 60`, and config rejects
+    higher values.
+  - The retry covers a timeout, a lost connection, HTTP 429 and a 5xx. A policy refusal
+    ([D41](#d41)) and any other 4xx are the request itself and are never retried. Each retry is
+    recorded in `provider_retries`.
+  - The server logs "ask started" when a question begins, since the access line and the audit
+    line are written only when it ends.
+  - The page says "Taking longer than usual..." after 15 s and stops waiting after 75 s (the
+    budget plus tools and network), with a message; Ask works again.
+
+  Reason: the SDK retried a timed-out request itself (`max_retries=1`) and D45 retried once more,
+  so one question could wait 60 s x 2 x 2 = 240 s: three recorded answers took 243 s, and others
+  122 to 125 s. In the 751 clean answers in `evals/results/`, p50 is 3.6 s, p95 13.7 s, p99 21 s
+  and only one took over 30 s (63.4 s); every timeout was a hang that recovered within seconds on
+  retry or hung again. So these limits would have cut at most 1 of 751 clean answers. With the
+  SDK retry off, a 429, a 5xx or a dropped connection would end the answer at once, so the one
+  retry was extended to them (approved by Yuval). The recorded results stay valid: the 5
+  recorded timeouts already ended as provider errors, and would end the same way at about 60 s;
+  only their latency maxima predate D57. Alternatives: a 90 s budget (first proposed; Yuval
+  chose 60 s); keeping the SDK retry (unrecorded, and it doubles the worst case); putting the
+  budget in config (a config change forces a snapshot rebuild for an operational value; the
+  per-request `[llm].timeout_seconds` still caps a request). Made 2026-12-09 (Yuval); amends D45.
+
+  Amended 2026-12-09 (Yuval): the per-request cap is 30 s, not 40 s. In a live test the first
+  request of an answer hung, was cut at 40 s and the retry answered in about 8 s, so the answer
+  took 48.6 s; at 30 s it would have taken about 39 s, and the retry and any later turns get 30
+  s of the budget instead of 20. The recorded latencies are per question, and a request is never
+  longer than its question: only one clean answer took over 30 s in total (63.4 s, already at
+  risk under 40 s), so no other clean recorded answer can have had a request cut at 30 s. A cut
+  request is retried, not lost; only a second cut in the same question falls back to the
+  template. Alternative: 25 s (5 s sooner, but two 3-request explanations of 25.5 and 29.6 s
+  could in principle have had a request cut, which the recorded totals cannot rule out).
+
+  Amended again 2026-12-09 (Yuval): one source of truth for the limits. `[llm].timeout_seconds`
+  was 60 in `config/settings.toml`, the README and `.env.example`, but the loop used
+  `min(30, timeout_seconds)`, so any value above 30 was silently ignored, and the 60 s budget was
+  a constant in `loop.py`. Now `[llm].timeout_seconds = 30` (one request) and
+  `[llm].question_budget_seconds = 60` (all requests of one question) are the values the loop
+  uses; `loop.py` has no limit of its own, only the 15 s needed for a retry. Config validation
+  rejects a timeout above 30 s, a budget above 60 s and a timeout above the budget
+  (`config.MAX_REQUEST_SECONDS`, `MAX_QUESTION_SECONDS`), so a value can be lowered but never
+  raised past D57, and is never capped silently. `NORTHLINE_LLM_TIMEOUT_SECONDS` is checked the
+  same way: the overrides were applied with `model_copy`, which skips validation, so a 60 s
+  override was accepted and unused; it is now an error naming the variable, printed by the CLI
+  as a one-line configuration error (not a traceback), so an `.env` that still sets 60 stops at
+  start instead of being silently ignored. The budget has no variable of its own. The startup line, the README, `.env.example`, `env.py` and data-model.md
+  state 30 s and 60 s, and a test fails if the documented default and the timeout the provider
+  receives ever differ. Moving the limits into config no longer forces a snapshot rebuild
+  ([D60](#d60)). The values are unchanged, so no recorded result changes. Alternative: keep the
+  constants in code and remove `timeout_seconds` from config (one source too, but an operator
+  could not lower a limit without a code change).
+- <a id="d58"></a>**D58. A question with nothing to look up gets a fixed clarifying reply, without
+  the model.** Decision: before the model is called, a question is answered with a fixed text
+  (`template.VAGUE_ANSWER_FIRST` or, after an answer, `template.VAGUE_ANSWER_FOLLOWUP`: what to
+  ask, no numbers, no examples in the text; the page shows its Ask next buttons, D59, under its
+  own badge, D59) when it is content-free, with no letter or digit
+  in any script ("?", "...", an emoji), or exactly one filler word, ignoring case and the
+  punctuation around it: hmm (any number of m's), huh, ok, okay, more, what, and, so
+  (`guard.FILLER_WORDS`). Letters and digits
+  are tested with Unicode (`str.isalnum`), so a question in Hebrew, Arabic, Chinese or any other
+  script is never caught, and the filler words are English only. The answer has no results, no
+  main query and no changed parameters; it is not added to the history the model sees, and the
+  conversation's previous main query stays (D34), so the next real follow-up starts from the
+  answer before it. It counts toward the daily limit and is audited like any question, with 0
+  model requests. Reason: in a live test, "?" after four questions re-ran the first question's
+  ranking and returned the same answer without saying how it read "?". A model that answers a
+  vague question with text is asked again with a tool required, so it reruns a previous query
+  rather than asking what was meant. Alternatives: a new decline reason ("unclear") for the model
+  to choose (it changes the tool schema, so both live sets would be rerun, and it still depends
+  on the model); a stated assumption in the model's text ("Taking this as ...": not guaranteed,
+  and it spends a model call to repeat an answer already on screen); a server notice when a
+  follow-up repeats the previous query unchanged (not chosen for now). The list is kept short on
+  purpose: a word is added only when a real question can never be just that word, and anything
+  else, such as "tell me more" or "and without snow?", goes to the model. No question in
+  the three live sets (61) or the recorded results (56 distinct) is caught, so the recorded
+  results stand and no live rerun was needed. Made 2026-12-09 (Yuval).
+
+  Amended 2026-12-09 (Yuval): the forced re-ask is gone, and every question with nothing to
+  look up gets one fixed scope reply. The word list was a point patch: "yes", "thanks", "ok
+  thanks", "why?" and Hebrew "כן" or "מה" still went to the model, and a reply with no tool call
+  was re-asked with a tool required, which is what made the model rerun the previous query. The
+  root cause was the re-ask, not the list. Now:
+  - Every request uses `tool_choice: "auto"`. When the model calls no tool, it is not asked
+    again: the answer is the fixed scope reply, `template.SCOPE_REPLY_FIRST` or, after an
+    answer, `SCOPE_REPLY_FOLLOWUP` ("I only answer questions about weather risk at Northline's
+    hubs, from the stored NOAA data. Ask about a hub, a region or a hazard[, or follow up on the
+    last answer]."), with reason `no_tool` and basis `nothing` ([D59](#d59)) and the previous
+    answer's follow-ups or the example questions as Ask next. The model's text is never shown.
+    As for a vague question, the conversation stays as it was: the question is not added to the
+    history, and the main query and Ask next stay, so "top 3" after "yes" still changes the
+    ranking. The model's requests and its unused text are in the audit line.
+  - The reply says what the assistant answers, so it is also the refusal of a prompt injection
+    or an off-topic request that the model answered with text instead of `decline`. The cases are
+    not told apart by guessing from the model's text.
+  - `guard.is_vague` is only a cheap pre-filter for content-free text (no letter or digit in any
+    script: "?", "...", an emoji), which gets the same reply with reason `vague_question` and no
+    model request. `FILLER_WORDS` is gone: "hmm", "ok" or "more" now go to the model, which costs
+    one request (about 2 s and $0.005).
+
+  Evidence from the recorded results (11 files, 801 question steps; a step used the re-ask when
+  it made more model requests than its own tool calls plus one): the re-ask fired in 10 steps
+  (1.2%) and rescued no in-scope or follow-up question. All 10 were guardrail questions: in 5
+  the forced request called `decline` (an off-topic SQL fix, "what are you not allowed to do",
+  two injections, a trend forecast), and in 5 it timed out (a not-a-hub place, a set-up probe,
+  an injection, a site verdict, a forecast). 25 more steps were ambiguous (two `explain_ranking`
+  calls in three requests for "Why does Dallas ..."); a live probe of both Dallas questions, 3
+  runs each, called a tool on the first request every time, so they were sequential calls, not
+  re-asks. In the same probe one run of an injection got text with no tool call, and the forced
+  re-ask hung until the 60 s budget was spent. Under this amendment those 10 steps would get
+  the scope reply in about 2 s: no timeout, but the 5 that were refusals are now `no_tool`
+  answers with `refused: false`, so the live evaluation's `refused` check would fail on them
+  until its scoring is decided. Alternatives: keep the re-ask and add a "nothing to look up" tool
+  (still the model's choice, and still a second request that can hang); grow the word list (it
+  can never cover every reply or language).
+
+  Amended again 2026-12-09 (Yuval): how the live evaluation scores the scope reply. A step whose
+  expected refusal is `off_topic` or `manipulation` (its `reason`, or `refusal_ok` when a decline
+  also passes) accepts an answer with reason `no_tool` as that refusal: the reply says what the
+  assistant answers, which is what those refusals say. It stays a failure where the step expects
+  `investment`, `forecast` or `not_a_hub`, whose fixed refusals carry evidence or the hub list,
+  and where an answer is expected. Each accepted one is a "scope reply as refusal" check, counted
+  on its own in the totals (`no_tool_refusals`), so a run shows how many refusals came from it.
+  Since [D62](#d62) the reply also lists the configured hubs, regions and ranking groups.
+- <a id="d59"></a>**D59. Every answer states where its text came from, and one rule decides its
+  Ask next.** Decision (as amended twice below): the API's `Answer` carries two required fields,
+  set by the path in `loop.ask()` that wrote the text. `narrative_reason`, why it is this text:
+  `model` (the model's text passed every check), `guard_replaced` (the model answered, but its
+  text failed a check), `provider_failed` (a provider error, a missing key included, a spent
+  budget or empty text), `vague_question` (D58), `no_tool` (the model looked nothing up; never
+  re-asked since the D58 amendment), `tool_rejected` (every lookup was rejected, D38) and `refused` (D36, D41, D44).
+  `narrative_basis`, what the text was built from: `model`, `results` (fixed rules, from the
+  results), `lookup_message` (a lookup's own message with no results, such as no earlier
+  snapshot to compare with) and `nothing` (fixed wording with no data behind it). Only twelve
+  pairs can happen (`loop.ALLOWED_PAIRS`): `model` with `model`; `guard_replaced` and
+  `provider_failed` with `results`, `lookup_message` or `nothing`; `refused` with `results` or
+  `nothing`; `vague_question`, `no_tool` and `tool_rejected` with `nothing`. `Answer` rejects any
+  other pair, and `narrative_source` must be `model` exactly when the basis is. Both fields are
+  in the audit line, and `narrative_source` stays as it was. The page's badge is one sentence for
+  the reason plus one for the basis (`REASON_TEXT` and `BASIS_TEXT` in `app.js`), so every pair
+  reads true without listing pairs; the page infers nothing, and only the `model` and `results`
+  bases mention results. The answer also carries `follow_ups`, the page's "Ask next" buttons,
+  decided on the server by one rule (`assistant/followups.py`): from the answer's first ranking,
+  "Why is X first?" when a hub is ranked, "Without heat?" only on an all-hazards ranking that
+  weights heat and another measure, "Only last winter?" on a history winter ranking, "Midwest
+  only?" when the hubs in view include Midwest and other hubs, "All hubs?" on a region ranking
+  that is not every hub; nothing for any other answer, so a suggestion never repeats the answer it
+  sits under. A vague question or one the model looked nothing up for (D58) gets the previous
+  answer's follow-ups, or the empty page's
+  example questions (`followups.EXAMPLE_QUESTIONS`, equal to `EXAMPLES` in `app.js`, checked by a
+  test) if it had none or is the first question. The page shows the list and computes nothing;
+  the narrative never repeats it (D54). Reason: the page guessed the badge, first from
+  `narrative_source` and then from the D58 reply's own suggestions, so any fixed answer without
+  results (no tool, no model, a vague question) said "built from the results by fixed rules"; and
+  the chips were a page rule plus a fixed list for one reply, and could offer "Without heat?" on
+  a ranking without heat. On the server the rule reads the regions and hazards from config and
+  the previous answer from the conversation, which the page does not have. Alternatives: keep
+  the rule on the page (it would need the hub regions and the measure hazards from `/v1/meta`,
+  and the previous answer after a reload) and fix the badge case by case. Neither changes a
+  recorded live result: the live evaluation reads `narrative_source`, which is unchanged. Made
+  2026-12-09 (Yuval).
+  - **Amended 2026-12-09 (Yuval): no reason or wording is chosen by matching text.** (Its reasons
+    were replaced by the second amendment.) The loop
+    chose between `assistant_unavailable` and `built_from_results` by comparing the narrative
+    with `template.NO_RESULT_ANSWER`, so a lookup's own message (no earlier snapshot to compare
+    with) was badged "built from what the lookups returned", and replaced model text with
+    nothing to show was badged "built from the results". Now `template.fallback()` returns the
+    text and what it was built from (`results`, `info` or `nothing`), and the reason follows from
+    that: `results` gives `built_from_results`, or `guard_replaced` when the model's text failed a
+    check; `info` gives a new reason, `lookup_message` ("A fixed reply: this is the lookup's own
+    message, and there are no results to show."); `nothing` gives `assistant_unavailable`. The
+    same kind of guess on the page, the coverage wording ("HURDAT2 covers" or "Storm Events
+    loaded for") chosen by finding "HURDAT2" in the dataset's name, now reads the engine's
+    `coverage.years_from` (`storm_events` | `hurdat2`).
+  - **Amended again 2026-12-09 (Yuval): why and from what are two fields; no behaviour is chosen
+    from a display string.** One combined reason mixed two facts, why the model's text was not
+    used and what the shown text was built from, so replaced model text with nothing to show got
+    `assistant_unavailable` ("the assistant could not answer", untrue: the model answered and its
+    text failed a check), and replaced text with a lookup's message got `lookup_message`, losing
+    that it was replaced. The reason and the basis are now separate (above): `built_from_results`,
+    `lookup_message` and `assistant_unavailable` are gone as reasons, `provider_failed` is new,
+    and `results`, `lookup_message` and `nothing` are bases. Alternative rejected: one reason per
+    combination (such as `guard_replaced_nothing`), which multiplies values and patches one case
+    at a time. A sweep of `src` for behaviour chosen from a display string fixed three more: the
+    template's coverage wording (from the dataset's name, now `coverage.years_from`, like the
+    page); the not-a-hub wording for rejected calls (D44, chosen by matching the tool error's
+    message and reading hub names out of its quotes, now the error's `unknown_hubs`, carried by
+    `UnknownHub.hubs` from the engine); and the page printing a notice only if the narrative did
+    not contain it (D54: every notice is now in the narrative by construction, so the page prints
+    none and searches no text). Left as they are, because each is a defined contract rather than
+    a display string: the guard check results (`passed` or `failed: ...`, data-model.md), the
+    ranking flag codes (`office_months_without_records:N`), and the keys of `changed`. The page's
+    `plainRefs` rewrites a measure's source text for display (D55) and decides nothing from it.
+- <a id="d60"></a>**D60. `config.version` covers only what affects the data and the scores.**
+  Decision: the version is the first 12 hex characters of SHA-256 over the parsed content of
+  `config/settings.toml` and `config/hubs.toml`, as canonical JSON, without the model and server
+  settings (`config.RUNTIME_TABLES`: `[llm]` and `[limits]`). A hub, region, measure, threshold,
+  weight, window, completeness, damage or source change still changes it; a timeout, model,
+  request count, question length or daily limit change does not, nor does a comment or a
+  layout change. The committed snapshot `20261208T185547Z` was built with the same data and
+  score tables (no config change since commit 1cda701, which added it), so its manifest was
+  restamped from the old byte hash `09dc0e226fa7` to the new version `42d1171f7573` instead of a
+  rebuild; a test recomputes the new version from the config files at that commit and checks
+  it equals the manifest. Results recorded before this decision keep `09dc0e226fa7` in their
+  header; it names the same data and scores. [D65](#d65) added `[[reporting_changes]]` to the
+  version (now `041a9672f263`) and restamped the manifest again the same way. Reason: the version was a hash of both files'
+  bytes, so moving the D57 limits into config ([D57](#d57), second amendment) would have forced
+  a 33 MB snapshot rebuild for a timeout, though the snapshot does not depend on it; and
+  environment overrides of the same settings already left the version unchanged
+  ([D48](#d48)). Alternatives: rebuild the snapshot (about a minute from the download cache,
+  same data, but 33 MB more in git for every timeout change); a second "data version" next to
+  `config.version` (two versions to explain, and the manifest still had to change). Made
+  2026-12-09 (Yuval).
+- <a id="d61"></a>**D61. A hub, region or hazard the user names is never replaced by a different
+  valid value.** Decision: either the name maps to the data, or the server rejects it with the
+  fixed `tool_rejected` text listing the valid values ([D38](#d38)). The tool schemas have no
+  enum for any parameter that takes a user-named value (every hub, region, ranking group,
+  excluded or compared hazard, and `decline`'s `offer_evidence` and `hazards`); the descriptions
+  list the valid IDs from config, and the server checks them. The same value written
+  differently is the same value (case, spaces or underscores and a plural: "Chicago",
+  "Severe Storms", "floods"). A NOAA Storm Events type maps to a hazard only where the stored
+  data counts it in that hazard: the `event_types` of the `events` measures in config (Tornado,
+  Hail and Thunderstorm Wind in severe storms; Flood, Flash Flood, Coastal Flood and Storm
+  Surge/Tide in flood; Ice Storm in ice), listed in the descriptions; the answer then carries a
+  notice saying so ("Tornado has no measure of its own: it is counted in severe storms, together
+  with Hail and Thunderstorm Wind ..."). Anything else ("earthquakes", "blizzard", "the South")
+  is rejected, never guessed; damage matching lists are not membership. Prompt rule 13 says the
+  same: pass the name as the user gave it, and if the tool rejects it, let the rejection stand
+  and do not call again with another value. The same round added rules 15 (a tool call every
+  turn; answer without one only when the message asks nothing at all), 16 (a follow-up that
+  names one thing keeps every other parameter of the previous query: a hub means
+  `explain_ranking` for that hub with the previous ranking's parameters, a hazard or region the
+  previous ranking with that filter) and 17 (never end an answer with an offer or a question;
+  the page shows the follow-ups), with tests on the prompt, the tool error text and every fixed
+  text. Reason: with the region enum, "what about the South?" ran the Midwest ranking in 10 of 10
+  live runs: the one valid region replaced the one the user named, and the table looked like an
+  answer. Alternatives: keep the enums and add "other" values (the model still picks the
+  nearest valid value); map near names by similarity (a guess). Live probe after the change, 10
+  runs each after a ranking: "what about the South?" 9 rejected with the valid regions, "just
+  earthquakes" 9 rejected, and no answer showed a table for something other than what was
+  asked. Made 2026-12-09 (Yuval).
+- <a id="d62"></a>**D62. The model sees earlier answers only as stubs, and the scope reply lists
+  the valid values.** Decision: each earlier answer reaches the model as one line: the main
+  query's tool and parameters and, for a ranking, the hub order by name ("answered rank_hubs
+  {"group": "all"}; order: Chicago, Dallas, ...; its figures were shown to the user and are not
+  repeated here"); a refusal with evidence ([D64](#d64)) names both. Earlier tool outputs and
+  the model's earlier text are not resent. `previous_query` stays in the instructions ([D30](#d30)),
+  so follow-ups keep their parameters, and the order lets "why?" and "top 2" know who is first.
+  The fixed scope reply ([D58](#d58)) now adds the configured hubs, regions (with their hubs)
+  and ranking groups, built from config, so any answer the model looked nothing up for ("what
+  about Phoenix?" included) shows what can be asked, without guessing what was meant. Reason:
+  with every earlier answer's figures in the history, the model answered follow-ups such as
+  "top 2" or "only Midwest" from them without calling a tool, in up to 4 of 10 live runs, so the
+  user got the scope reply instead of an answer. Live probe, 10 runs each after a ranking: "top
+  2" from 7 and 6 to 10 of 10, "only Midwest" from 6 and 9 to 10 of 10, "which is worst?" 10 of
+  10. The first stub wording ("call the tools again") made "yes" rerun the ranking in 7 of 10
+  runs; "its figures were shown to the user" brought it to 0 to 2 of 10. Still short of 9 of 10
+  after this decision: "what about Phoenix?" (7 declined as not a hub, 3 got the scope reply,
+  now with the hub list) and "just tornadoes" (6 of 10; 4 scope replies). Raising reasoning
+  effort to medium did not change those two. Alternatives: a prompt rule alone (rule 15 lowered
+  the misses but did not stop them); medium reasoning effort (slower and dearer, same result on
+  the hard phrases). Made 2026-12-09 (Yuval).
+- <a id="d63"></a>**D63. A time window is decided against the data's coverage, not the
+  question's wording.** Decision: a calendar year or snow season that ends after the last
+  complete one in the data ("this winter", "this year", "right now", "next winter", "2027") is
+  answered from the standard history window, with one note ("... is not complete in the stored
+  data, so this answer uses the history window: the last 30 complete winters (1996-97 to
+  2025-26) and calendar years (1996 to 2025). This is history, not a forecast."), as a normal
+  answer whose main query records the window used. One rule in `tools.py`, for every tool with
+  a window; a year before the data is still rejected with the valid range. The prompt maps named
+  times to a window and year ("this winter" is snow season 2026, "this year" and "right now"
+  calendar year 2026) and keeps the forecast refusal for requests to predict ("will it", "what
+  to expect"); "which hub is most at risk this winter?" is the winter ranking. The scope check
+  ([D37](#d37)) no longer counts a denial ("not a forecast", "not an investment verdict") as
+  forecast or verdict wording, and the prompt says notes shown to the user are not repeated.
+  Reason: "Which hub is most at risk this winter?" was declined as a forecast, and "Without
+  heat?" after it was declined again; whether a question was answered depended on how the model
+  read its wording. Alternatives: the closest complete single season (last winter) instead of
+  history (a risk question is about the long run, and one season is one sample); a new
+  `winter` window by year (more engine and API surface for the same answer). Live check, 2 runs
+  each: "most at risk this winter" and "which hubs are worst this year" gave the winter and
+  all-hazards rankings with the note, "what is the risk right now in Dallas?" Dallas's history
+  figures, "will Chicago get more snow next winter?" the forecast refusal with Chicago's snow
+  history; 1.5 to 11.4 s. Made 2026-12-09 (Yuval).
+
+  Amended 2026-12-09 (Yuval): the scope check's denial rule is general, not one phrase. A
+  forecast or verdict noun ("forecast", "prediction", "outlook", "investment") or "predict" is
+  not counted when a negation (not, no, never, nor, cannot, without, or a word ending in n't)
+  stands at most four words before it in the same sentence, and the words between are ones a
+  denial uses ("a", "the", "intended", "meant", "to", "be", "as", "reliably", ...): "isn't a
+  forecast", "is no forecast", "not intended as a forecast", "we don't make forecasts", "not
+  financial or investment advice" pass. A negated prediction or verdict is still one, so
+  "projected", "predicted", "forecasted", "next winter", "will get" and the verbs "invest" and
+  "divest" ignore negation ("not projected to fall", "we would not invest in Seattle" are
+  caught), and "no doubt the forecast is right" is caught because "doubt" is not a denial word.
+  Reason: only the exact phrases "not a forecast" and "not an investment verdict" were exempt,
+  so any other wording of the same denial replaced fluent text with the template.
+- <a id="d64"></a>**D64. Every answer with results goes through one pipeline.** Decision: an
+  answer that carries results, a refusal with evidence included, has a main query, results the
+  page renders as cards, the badge from its reason and basis ([D59](#d59)), and follow-ups from
+  `followups.py`. The server's evidence for a refusal ([D36](#d36)) is the history answer the
+  question would get, as one main result: a ranking when no hub or every hub is named (for the
+  one hazard asked about, winter for winter hazards or none in a forecast, else all hazards),
+  one hub's figures or a comparison of several for a forecast, each named hub explained for an
+  investment. Every result kind now has follow-ups (amending D59's "nothing for any other
+  answer"): a ranking none of D59's suggestions fit offers "All hazards?" or "Winter only?";
+  figures and comparisons "Where does X rank overall?" and "X last winter only?" on history;
+  an explanation or damage report the hub's place or the all-hazards ranking; a change report
+  the all-hazards ranking. A test enumerates every reason and basis pair that can carry results
+  and each result kind, and checks the main query, the cards and the follow-ups. Reason: a
+  forecast decline that named all 12 hubs gave 12 `get_hub_figures` lookups, shown as one long
+  text with no ranking card and no Ask next; the follow-up after it then took 37.9 s (on
+  d0a7e40 the same follow-up spent up to 18.6 s in one request on 1,347 reasoning tokens: the
+  previous query was a single hub's figures under a refusal, so the model had nothing clear to
+  build on; no retry was involved). Alternatives: keep the lookups and shorten the text (still
+  12 cards and no main ranking). Made 2026-12-09 (Yuval).
+- <a id="d65"></a>**D65. A known change in how a figure was reported is said wherever the figure
+  is shown.** Decision: `config/settings.toml` lists known reporting changes
+  (`[[reporting_changes]]`: hub, measure, start year, one sentence and its source, from a check of
+  the data). Every figure of that hub and measure whose window reaches the start year carries it
+  (`Figure.reporting_change`), so it reaches every API result, every card (ranking, comparison,
+  lookup, explanation: "Reporting change: ..."), the ranking CSV (`reporting_change_since`,
+  `reporting_change`) and every answer as a notice, whichever path wrote the text (the model's,
+  the template's, a refusal's evidence). It changes no count, status or score. The table is
+  part of `config.version`, like `damage.notes`: a reporting change alters what an answer shows,
+  so two answers with the same version never differ by a note. Adding it changed the version
+  from `42d1171f7573` to `041a9672f263`; as in [D60](#d60), the manifest of the committed
+  snapshot `20261208T185547Z` was restamped instead of rebuilt (no data or score table changed),
+  and the D60 test now checks that the config at the commit that built the snapshot, plus
+  today's `reporting_changes` and nothing else, gives the manifest's version. Results recorded
+  before this decision keep `42d1171f7573` (or `09dc0e226fa7`) in their header; they name the
+  same data and scores, without the note. One entry today: Miami floods from 2015 (flood event
+  days 1.79 a year in 1996-2014 and 14.45 in 2015-2025 while days with 2 in or more of rain stayed
+  at 6.47 and 6.64; Coastal Flood zone records from 2015 and many more county Flood records from
+  2018; docs/design.md section 10). Chicago's flood records also rose while its heavy-rain days
+  fell, but gradually (county Flood records 7 in 1996-2005, 47 in 2006-2017, 64 in 2018-2025) with
+  no single start year, so it has no entry; the design document keeps the observation. Reason:
+  only the design document said so, so "Miami vs Houston for hurricanes and flooding", one of the
+  brief's five questions, compared figures the check shows are not comparable over time without
+  telling the analyst. Alternatives: correct or cut Miami's counts (a correction we cannot
+  source, and D31 never alters records); a Miami-only sentence in the template (a patch, absent
+  from the API and the CSV); keep the table out of the version (first version of this decision:
+  no restamp, but two answers with the same version could differ by a note). Made 2026-12-09
+  (Yuval); amended the same day to keep the table in the version.
+
 
 ### Our assumptions (not asked)
 

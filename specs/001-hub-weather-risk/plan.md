@@ -19,7 +19,7 @@ renders the results instead (no fallback model). A number check rejects any figu
 in the narrative that no tool returned. A FastAPI service exposes everything (with and without
 the LLM) so the planning portal can use it later. Reported damage from NOAA event records is
 shown in a separate labelled block, only when the question asks about cost, losses or
-damage, and never enters a score. A single static HTML page is the demo UI. An
+damage, and never enters a score. A single static HTML page is the analyst page. An
 offline pytest suite (engine, determinism, provenance, guardrails, the three pilot regression
 tests) plus an optional live LLM eval show it still works after a change.
 
@@ -69,7 +69,7 @@ years x 3 elements (about 0.4 M daily rows) plus filtered event records; snapsho
 | VIII. API first | FastAPI with OpenAPI docs; UI uses only the API; structured endpoints work without the LLM | Pass |
 | IX. Honest refusals | System prompt rules plus eval cases for investment and forecast questions; evidence offered instead; if the model fails or declines, the fixed template answers, never a second model | Pass |
 | X. Not applicable is not zero | Applicability per hub and hazard in `hubs.toml`; engine returns `not_applicable`, counts it as 0 risk with its weight kept and shows it as "not applicable", never 0 (spec D19) | Pass |
-| XI. Configuration over code | `config/settings.toml` and `config/hubs.toml` hold every open-question value; config version = hash of both files, shown on every answer | Pass |
+| XI. Configuration over code | `config/settings.toml` and `config/hubs.toml` hold every open-question value; config version = hash of both files without the model and server settings (D60), shown on every answer | Pass |
 | XII. Narrow scope, done well | Build order: winter ranking end to end first, then explain, lookups, other hazards, follow-ups, changes | Pass |
 
 No violations; Complexity Tracking is empty.
@@ -90,7 +90,7 @@ specs/001-hub-weather-risk/
 ├── data-model.md        # Phase 1: entities, snapshot schema, config schema
 ├── quickstart.md        # Phase 1: run and validation guide
 ├── contracts/
-│   ├── api.md           # HTTP API contract (portal and demo UI)
+│   ├── api.md           # HTTP API contract (portal and analyst page)
 │   └── tools.md         # LLM tool contract (read-only)
 └── tasks.md             # Phase 2 (/speckit-tasks, not created here)
 ```
@@ -135,7 +135,7 @@ src/northline/
 │   └── models.py            # request/response models
 ├── audit.py                 # JSON Lines audit log
 ├── cli.py                   # northline refresh | serve | rank | eval
-└── web/index.html           # thin demo UI (static, calls the API)
+└── web/index.html           # analyst page (static, calls the API)
 tests/
 ├── fixtures/                # tiny synthetic snapshot + config
 ├── unit/                    # seasons, measures, coverage, ranking, scaling, tie-break

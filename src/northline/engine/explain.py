@@ -147,7 +147,7 @@ def explain(
     hub_ids = [h.id for h in cfg.hubs]
     for h in (hub, other):
         if h is not None and h not in hub_ids:
-            raise UnknownHub(f"unknown hub {h!r}; valid: {', '.join(hub_ids)}")
+            raise UnknownHub(f"unknown hub {h!r}; valid: {', '.join(hub_ids)}", [h])
     if other == hub:
         raise UnknownHub("the two hubs must be different")
 

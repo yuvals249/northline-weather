@@ -1,5 +1,5 @@
 """FastAPI service: structured endpoints over the engine, `POST /v1/ask`, the CSV export and the
-demo UI (contracts/api.md, Principle VIII).
+analyst page (contracts/api.md, Principle VIII).
 
 Config and the current snapshot are loaded read-only at startup. Structured responses carry
 snapshot_id, data_as_of and config_version and contain no timestamps, so the same request
@@ -9,6 +9,7 @@ audit log.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -40,6 +41,8 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DEFAULT_CONFIG_DIR = Path("config")
 DEFAULT_SNAPSHOTS_DIR = Path("data/snapshots")
 DEFAULT_AUDIT_DIR = Path("var/audit")
+
+_log = logging.getLogger("uvicorn.error")  # shown in the server console with uvicorn's own lines
 
 
 class AskRequest(BaseModel):
@@ -119,6 +122,11 @@ def create_app(
     @app.get("/app.js", include_in_schema=False)
     def ui_script() -> FileResponse:
         return FileResponse(WEB_DIR / "app.js", media_type="text/javascript")
+
+    # the header mark as the tab icon (browsers asked for /favicon.ico and got a 404)
+    @app.get("/favicon.svg", include_in_schema=False)
+    def ui_icon() -> FileResponse:
+        return FileResponse(WEB_DIR / "favicon.svg", media_type="image/svg+xml")
 
     @app.get("/v1/meta", response_model=Meta)
     def meta(
@@ -285,6 +293,9 @@ def create_app(
             state.limiter.take(user)
         except LimitReached as exc:
             raise HTTPException(status_code=429, detail={"error": str(exc)}) from exc
+        # D57: a line when a question starts, so a question still waiting on the model is visible
+        # (uvicorn's access line and the audit line are written only when it ends)
+        _log.info("ask started: user %s, conversation %s", user, conv.id)
         outcome, latency_ms = timed_ask(cfg, get_llm(request), conv, question, snap.snapshot_id)
         a = outcome.answer
         state.audit.write(
@@ -294,6 +305,8 @@ def create_app(
                 "question": question,
                 "narrative": a.narrative,
                 "narrative_source": a.narrative_source,
+                "narrative_reason": a.narrative_reason,  # D59
+                "narrative_basis": a.narrative_basis,  # D59 amended
                 "tool_calls": outcome.tool_calls,
                 "guard": a.guard.model_dump(),
                 "refused": a.refused,
@@ -306,6 +319,9 @@ def create_app(
                 "snapshot_id": a.snapshot_id,
                 "config_version": a.config_version,
                 "latency_ms": latency_ms,
+                # D56: the model's text when the guard replaced it, so a false positive can be
+                # diagnosed; when it is used it equals the narrative above
+                **({"model_text": outcome.model_text} if a.guard.replaced else {}),
             }
         )
         return a

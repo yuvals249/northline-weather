@@ -241,3 +241,16 @@ def test_d53_midwest_winter_view_names_each_office(real):
         "columbus": {"office": "ILN", "months_without_records": 15, "months_in_window": 150},
     }
     assert all(gaps[h]["office"] == cfg.hub(h).wfo for h in gaps)
+
+
+def test_d65_miami_vs_houston_for_flooding_says_miamis_reporting_change(real):
+    """One of the brief's questions: the comparison shows Miami's flood figure with the change
+    found in the design.md check (Coastal Flood records from 2015), and Houston's without one."""
+    from northline.assistant.tools import dispatch
+
+    cfg, snap = real
+    res = dispatch(cfg, snap, "compare_hubs", {"hub_ids": ["miami", "houston"], "hazards": ["hurricane", "flood"]})
+    assert res.ok and len(res.notes) == 1 and res.notes[0].startswith("Reporting change: Miami's flood records changed from 2015")
+    floods = next(m for m in res.result["measures"] if m["measure_id"] == "floods")
+    by_hub = {f["hub_id"]: f for f in floods["figures"]}
+    assert by_hub["miami"]["reporting_change"]["start_year"] == 2015 and by_hub["houston"]["reporting_change"] is None

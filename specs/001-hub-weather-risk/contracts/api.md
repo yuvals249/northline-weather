@@ -18,7 +18,7 @@ Request:
 ```
 
 Response `200`: `Answer` (narrative, structured results with the main one first, the main
-query, changed fields, `rank_changes`, `notices`, `newer_snapshot_id`, refusal flag, guard
+query, changed fields, `rank_changes`, `notices`, `narrative_reason`, `narrative_basis` and `follow_ups` (D59), `newer_snapshot_id`, refusal flag, guard
 result, snapshot and config version; D30, D32). A follow-up sends the returned
 `conversation_id`; it stays on the conversation's snapshot, and if a newer one has been
 published since, `newer_snapshot_id` names it and the narrative says so (FR-036).
@@ -59,7 +59,7 @@ windows. A missing or unknown token gives `401`.
 | Method and path | Auth | Purpose |
 |-----------------|------|---------|
 | `GET /healthz` | none | liveness, current snapshot ID, `data_as_of`, config version |
-| `GET /` and `GET /app.js` | none | demo UI (static page and its script; it calls `/v1/meta` to check the user's token at sign-in and on load (D52), then `/v1/ask` and the CSV export with it) |
+| `GET /` and `GET /app.js` | none | analyst page (static page and its script; it calls `/v1/meta` to check the user's token at sign-in and on load (D52), then `/v1/ask` and the CSV export with it) |
 
 Data refresh is not an HTTP endpoint: it runs from the CLI (`northline refresh`) by an operator,
 so no API caller can trigger network access to NOAA.

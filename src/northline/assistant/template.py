@@ -4,7 +4,8 @@ usable (provider error, decline, no text, or a failed number guard), and the ref
 from __future__ import annotations
 
 import re
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
 REFUSALS = {
     "off_topic": "I can only answer questions about weather risk at Northline's hubs, from the stored "
@@ -23,19 +24,44 @@ EVIDENCE_INTRO = {
     "investment": "Recorded weather, as evidence for your own decision:",
     "forecast": "What was recorded in past seasons (history, not a forecast):",
 }
-NO_TOOL_ANSWER = "I can only answer from the hub data. Try asking, for example, which Midwest hubs get hit worst in winter."
+# D58 (amended 2026-12-09): the one fixed reply to a question with nothing to look up, whether it
+# had no letter or digit (guard.is_vague, no model request) or the model called no tool. It says
+# what the assistant answers, so it is also the refusal of an injection or an off-topic request
+# the model answered without `decline`; the model's text is never shown. No numbers. It mentions
+# the last answer only when the conversation has one. The page shows the examples or the last
+# answer's follow-ups under it as "Ask next" buttons (D59), so the text does not list them (D54).
+SCOPE_REPLY_FIRST = (
+    "I only answer questions about weather risk at Northline's hubs, from the stored NOAA data. "
+    "Ask about a hub, a region or a hazard."
+)
+SCOPE_REPLY_FOLLOWUP = (
+    "I only answer questions about weather risk at Northline's hubs, from the stored NOAA data. "
+    "Ask about a hub, a region or a hazard, or follow up on the last answer."
+)
+
+
+def scope_reply(followup: bool, hub_names: list[str], regions: list[tuple[str, list[str]]], groups: list[str]) -> str:
+    """D58 amended by D62: the scope reply, then the valid values from config, so a question the
+    model looked nothing up for ("what about Phoenix?") still shows what can be asked, without
+    guessing what it meant."""
+    lead = SCOPE_REPLY_FOLLOWUP if followup else SCOPE_REPLY_FIRST
+    region_text = "; ".join(f"{name} ({', '.join(hubs)})" for name, hubs in regions)
+    group_text = ", ".join("all hazards" if g == "all" else g.replace("_", " ") for g in groups)
+    return f"{lead}\nHubs: {', '.join(hub_names)}.\nRegions: {region_text}.\nHazard groups: {group_text}."
+
+
 NO_RESULT_ANSWER = (
     "I could not answer this question with the assistant right now. The structured endpoints work "
     "without it: GET /v1/rankings/winter (add ?region=midwest for the Midwest) and GET /v1/meta."
 )
-_UNKNOWN_HUBS = re.compile(r"^unknown (?:or missing )?hubs? ")
 
 
 def tool_error_text(errors: list[dict[str, Any]], hub_names: list[str] | None = None, hub_ids: list[str] = ()) -> str:
     """D38: no tool call succeeded, so nothing in the data answers the question. If the calls
-    failed only on unknown hubs, the same sentence as a not_a_hub refusal (D44)."""
-    if errors and hub_names and all(_UNKNOWN_HUBS.match(e.get("error", "")) for e in errors):
-        named = [n for e in errors for n in re.findall(r"'([^']+)'", e["error"])]
+    failed only on unknown hubs, the same sentence as a not_a_hub refusal (D44). Which calls
+    those are comes from each error's `unknown_hubs`, never from its message (D59 amended)."""
+    if errors and hub_names and all(e.get("unknown_hubs") for e in errors):
+        named = [n for e in errors for n in e["unknown_hubs"]]
         return not_a_hub_text(clean_places(named, hub_names, hub_ids), hub_names)
     first = errors[0] if errors else {"error": "the request could not be matched to the data"}
     text = f"I could not match the question to the stored data: {first['error']}."
@@ -195,7 +221,7 @@ def _coverage(fig: dict[str, Any]) -> str:
         return ""
     if c["valid_days"] is not None:
         text = f"{c['valid_days']} of {c['expected_days']} days with data, {c['missing_days']} missing (not counted as 0)"
-    elif fig["source"]["dataset"].startswith("NHC HURDAT2"):
+    elif c.get("years_from") == "hurdat2":  # the engine says which dataset (D59 amended)
         text = f"HURDAT2 covers {c['years_loaded']} of {c['years_expected']} years"
     else:
         text = f"Storm Events loaded for {c['years_loaded']} of {c['years_expected']} years"
@@ -366,5 +392,26 @@ _RENDER = {"changes": changes_text, "damage": damage_text, "ranking": ranking_te
 
 def answer_text(results: list[dict[str, Any]]) -> str:
     """The fixed narrative for an answer's results, or the no-result message."""
+    return fallback(results, []).text
+
+
+@dataclass(frozen=True)
+class Fallback:
+    """D59 amended: a fixed narrative and what it was built from, so the caller sets the answer's
+    reason from this state, never by comparing the text to a constant.
+    basis: "results" (rendered from the results), "info" (a lookup's own message, such as no
+    earlier snapshot to compare with) or "nothing" (NO_RESULT_ANSWER)."""
+
+    text: str
+    basis: Literal["results", "info", "nothing"]
+
+
+def fallback(results: list[dict[str, Any]], infos: list[str]) -> Fallback:
+    """The fixed narrative when the model's text is not used: the results if any can be rendered,
+    else the first lookup message, else the no-result message."""
     texts = [_RENDER[r["kind"]](r["data"]) for r in results if r["kind"] in _RENDER]
-    return "\n\n".join(texts) if texts else NO_RESULT_ANSWER
+    if texts:
+        return Fallback("\n\n".join(texts), "results")
+    if infos:
+        return Fallback(infos[0], "info")
+    return Fallback(NO_RESULT_ANSWER, "nothing")
