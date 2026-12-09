@@ -84,3 +84,16 @@ def test_d57_amended_the_documented_default_is_the_effective_value():
     # no document still claims the old dead default
     for doc in ("README.md", ".env.example", "specs/001-hub-weather-risk/data-model.md"):
         assert not re.search(r"timeout_seconds[^\n]{0,20}\b(40|60)\b", (ROOT / doc).read_text(encoding="utf-8")), doc
+
+
+def test_d57_amended_the_cli_stops_on_a_rejected_override_with_a_message_not_a_traceback(snapshots_root, capsys, monkeypatch):
+    """An environment that still sets the old dead 60 s (as the old .env.example documented) now
+    stops every command with a one-line configuration error naming the variable."""
+    from northline.cli import main
+    from tests.fixtures.build_fixture import CONFIG_DIR
+
+    monkeypatch.setenv(NAME, "60")
+    code = main(["--config", str(CONFIG_DIR), "--snapshots", str(snapshots_root), "rank", "winter"])
+    err = capsys.readouterr().err
+    assert code == 2 and err.startswith(f"configuration error: {NAME} must be at most 30 s") and "60" not in err.split("(")[0]
+    assert "Traceback" not in err

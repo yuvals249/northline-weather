@@ -1531,8 +1531,9 @@ is a configuration change only.
   (`config.MAX_REQUEST_SECONDS`, `MAX_QUESTION_SECONDS`), so a value can be lowered but never
   raised past D57, and is never capped silently. `NORTHLINE_LLM_TIMEOUT_SECONDS` is checked the
   same way: the overrides were applied with `model_copy`, which skips validation, so a 60 s
-  override was accepted and unused; it is now an error naming the variable. The budget has no
-  variable of its own. The startup line, the README, `.env.example`, `env.py` and data-model.md
+  override was accepted and unused; it is now an error naming the variable, printed by the CLI
+  as a one-line configuration error (not a traceback), so an `.env` that still sets 60 stops at
+  start instead of being silently ignored. The budget has no variable of its own. The startup line, the README, `.env.example`, `env.py` and data-model.md
   state 30 s and 60 s, and a test fails if the documented default and the timeout the provider
   receives ever differ. Moving the limits into config no longer forces a snapshot rebuild
   ([D60](#d60)). The values are unchanged, so no recorded result changes. Alternative: keep the

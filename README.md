@@ -121,7 +121,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 766 tests and runs in about 13 seconds. A fixture blocks every network
+The offline suite has 767 tests and runs in about 13 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -180,6 +180,9 @@ answer shows the configuration version: a hash of what affects the data and the 
 model and server settings (`[llm]`, `[limits]`) are not in it and changing one needs no refresh
 (D60). The model limits are `[llm].timeout_seconds` (30 s per request) and
 `[llm].question_budget_seconds` (60 s per question); a higher value is rejected at start (D57).
+An `.env` that still sets `NORTHLINE_LLM_TIMEOUT_SECONDS` above 30 (the old value was silently
+ignored) now stops every command with a configuration error naming the variable: lower it to
+30 or less, or remove it.
 
 ### Environment variables
 
