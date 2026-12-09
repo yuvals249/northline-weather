@@ -92,6 +92,9 @@
   /* answer notes: what the text is, what changed, notices, evidence */
   .answer > p.meta, .answer > p.note { margin: 12px 0 0; padding: 8px 12px; border-radius: 6px; font-size: 13px; max-width: 76ch; }
   .answer > p.source-note { display: inline-block; padding: 4px 10px; color: var(--fg-2); background: var(--subtle); border: 1px solid var(--border); }
+  .answer > p.trust { display: inline-flex; align-items: center; gap: 6px; }
+  .answer > p.trust::before { content: "\2713"; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; }
   .answer > p.changed, .answer > p.rank-changes { color: var(--fg-2); background: var(--accent-tint); border: 1px solid var(--accent-line); }
   .answer > p.evidence-note { color: var(--fg-2); background: var(--subtle); border: 1px solid var(--border); }
   .answer > p.notice { background: var(--amber-tint); border: 1px solid var(--amber-border); }

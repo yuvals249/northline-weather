@@ -435,6 +435,15 @@
       }
       html += '<p class="meta source-note">This text was built from the results by fixed rules' + why + ".</p>";
     }
+    // D55: what the number guard did, from the guard fields the API already returns. The guard
+    // checks that each number in the model's text is found in the results (D21, D25); it does
+    // not claim more than that.
+    if (a.narrative_source === "model" && a.guard) {
+      var n = a.guard.numbers_checked;
+      html += '<p class="meta source-note trust">' + (n
+        ? n + " number" + (n === 1 ? "" : "s") + " in this text, each found in the results"
+        : "Written by the model; no numbers to check") + "</p>";
+    }
     // D54: the server puts the newer-snapshot sentence in the narrative too, so a notice the
     // narrative already says is not printed again
     (a.notices || []).forEach(function (n) {

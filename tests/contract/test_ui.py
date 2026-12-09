@@ -675,3 +675,27 @@ def test_d55_example_questions_are_danas_from_the_fixed_set(api_client):
     assert 'question.value = chip.getAttribute("data-fill");' in handler and "question.focus();" in handler
     assert "submit" not in handler and "session.ask" not in handler  # a chip never sends
     assert page.count("showEmpty();") >= 3  # shown again after New conversation or an unanswered question
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_trust_badge_says_what_the_guard_did(make_ask_client):
+    """A model answer says how many numbers the guard found in the results, from the guard
+    fields the API returns; a template answer keeps its fixed-rules note and gets no count."""
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    assert answer["narrative_source"] == "model" and answer["guard"]["numbers_checked"] == 0
+    html = render(answer)
+    assert '<p class="meta source-note trust">Written by the model; no numbers to check</p>' in html
+
+    for n in (1, 14):
+        shown = dict(answer, guard=dict(answer["guard"], numbers_checked=n))
+        badge = f'<p class="meta source-note trust">{n} number{"" if n == 1 else "s"} in this text, each found in the results</p>'
+        assert badge in render(shown)
+
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha has 99 days.")]
+    client, _, _ = make_ask_client(turns)
+    replaced = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    assert replaced["narrative_source"] == "template"
+    html = render(replaced)
+    assert "This text was built from the results by fixed rules" in html and "trust" not in html
