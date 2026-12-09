@@ -48,8 +48,9 @@ The architecture in detail: [design document, section 4](docs/design.md#4-archit
   coverage notes, suggested follow-ups and the CSV export); and a command line that ranks hubs
   without the language model.
 
-The design document, [docs/design.md](docs/design.md), explains what was built and why, the
-key assumptions and decisions, the architecture and the known limitations. Every decision
+Reviewers: start with the summary at the top of docs/design.md; it covers the brief's six items
+in order and links to each section. The design document, [docs/design.md](docs/design.md),
+explains what was built and why, the key assumptions and decisions, the architecture and the known limitations. Every decision
 (D1-D65) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
