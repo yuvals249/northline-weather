@@ -269,8 +269,9 @@ not ranked), `unchanged_hubs`, `rankings_compared`, `window` (`history`), `note`
 `{kind, data}` with one of the above as `data`, the main result first, D30), `query` (the main
 call's validated tool input, D30), `changed` (fields of the main query that differ from the
 previous answer's), `rank_changes` (follow-up rankings: `hub_id`, `hub_name`, `before`, `after`,
-null for not ranked, D32), `notices` (for example "Heat is not part of the winter ranking, so
-excluding it changes nothing." or the newer-snapshot sentence), `newer_snapshot_id` (FR-036),
+null for not ranked, D32), `notices` (the newer-snapshot sentence, FR-036, which is also in the
+narrative; the page prints a notice only if the narrative does not already say it. An excluded
+hazard that is not part of the ranking is said in the narrative, not as a notice, D54), `newer_snapshot_id` (FR-036),
 `refused` (bool) with `refusal_reason` (`off_topic` |
 `investment` | `forecast` | `manipulation` | `not_a_hub`, from the `decline` tool, D44, or `provider_refused` when the
 model provider's own policy declined, D41), `evidence_attached` (bool:

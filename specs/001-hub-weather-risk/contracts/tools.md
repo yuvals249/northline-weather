@@ -13,8 +13,11 @@ built by code: the figures it may quote, each with its unit, window in words, co
 source, without per-season detail or record IDs. The number guard checks the narrative against
 that view and the tool input (D21, D25). The view also carries `filled_from` when a backup
 station filled blank days and `not_applicable_because` with the configured reason (D29), and
-`office_gaps` or `office_months_without_records` for Storm Events figures and a
-`coverage_note` on damage blocks when the hub's NWS office has months with no records (D31).
+`office_gaps` for Storm Events figures and a `coverage_note` on damage blocks when the hub's
+NWS office has months with no records (D31). In a lookup or comparison, `office_gaps` lists the
+months; in a ranking or explanation it gives the office and the count as N of M months
+(`office`, `months_without_records`, `months_in_window`), with the meaning once per result
+(`office_gaps_meaning`, D53).
 
 | Tool | Input | Output | Maps to |
 |------|-------|--------|---------|

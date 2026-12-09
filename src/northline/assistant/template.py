@@ -117,6 +117,11 @@ def ranking_name(group: str) -> str:
     return f"{group.replace('_', ' ')} only"
 
 
+def not_in_view_text(hazard: str, group: str) -> str:
+    """D54: an excluded hazard that is not part of the ranking, said once."""
+    return f"{hazard.replace('_', ' ').capitalize()} is not part of the {ranking_name(group)} ranking, so excluding it changes nothing."
+
+
 def ranking_text(result: dict[str, Any]) -> str:
     p = result["parameters_used"]
     windows = "; ".join(
@@ -129,6 +134,7 @@ def ranking_text(result: dict[str, Any]) -> str:
     lines = [f"{name[0].upper() + name[1:]} ranking for {region}, {windows}, combining {measures}."]
     if p["excluded_hazards"]:
         lines.append(f"Excluded hazards: {', '.join(p['excluded_hazards'])}.")
+    lines += [not_in_view_text(hz, p["ranking"]) for hz in p.get("excluded_not_in_view", [])]
     for row in result["rows"]:
         figs = "; ".join(f"{f['measure_id']} {_value(f)}" for f in row["figures"])
         tie = f", tied with {', '.join(row['tied_with'])}" if row["tied_with"] else ""

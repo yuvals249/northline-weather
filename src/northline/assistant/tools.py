@@ -354,6 +354,19 @@ def _gaps_view(g) -> dict[str, Any] | None:
     }
 
 
+OFFICE_GAPS_MEANING = (
+    "office_gaps: months in the window with no Storm Events records at all from the hub's NWS office; "
+    "missing from the database or a quiet month, so a 0 there is not confirmed"
+)
+
+
+def _gaps_meaning(figures) -> dict[str, str]:
+    """D53: the meaning of office_gaps, once per result rather than once per figure."""
+    return {"office_gaps_meaning": OFFICE_GAPS_MEANING} if any(
+        f.coverage is not None and f.coverage.office_gaps and f.coverage.office_gaps.months for f in figures
+    ) else {}
+
+
 def _backup_view(b) -> str | None:
     if b is None:
         return None
@@ -369,8 +382,10 @@ def _figure_view(f) -> dict[str, Any]:
         out["note"] = "no events recorded"
     if f.coverage is not None:
         out["seasons_used"] = f"{f.coverage.seasons_used} of {f.coverage.seasons_total}"
-        if f.coverage.office_gaps and f.coverage.office_gaps.months:
-            out["office_months_without_records"] = len(f.coverage.office_gaps.months)
+        g = f.coverage.office_gaps
+        if g and g.months:
+            # D53: the office and the months in the window, so a sentence can name both
+            out["office_gaps"] = {"office": g.wfo, "months_without_records": len(g.months), "months_in_window": g.months_in_window}
     if f.source.backup_station:
         out["filled_from"] = _backup_view(f.source.backup_station)
     if f.source.reason:
@@ -415,7 +430,7 @@ def ranking_view(r: RankingResult) -> dict[str, Any]:
                 "score": row.score,
                 "tied_with": row.tied_with,
                 "figures": {f.measure_id: _figure_view(f) for f in row.figures},
-                "flags": row.flags,
+                "flags": [fl for fl in row.flags if not fl.startswith("office_months_without_records:")],  # D53: in the figure
                 "location": _location_view(row.location),
             }
             for row in r.rows
@@ -430,6 +445,7 @@ def ranking_view(r: RankingResult) -> dict[str, Any]:
             }
             for nr in r.not_ranked
         ],
+        **_gaps_meaning([f for e in [*r.rows, *r.not_ranked] for f in e.figures]),
         "method": r.method,
         "completeness_rule": p["completeness_rule"],
         "snapshot_id": r.snapshot_id,
@@ -687,6 +703,7 @@ def explanation_view(e: Explanation) -> dict[str, Any]:
         "tie_break": e.tie_break,
         "drivers": e.drivers,
         "statement": e.statement,
+        **_gaps_meaning([side.figure for ln in e.measures for side in (ln.hub_a, ln.hub_b) if side]),
         "method": e.method,
         "completeness_rule": p["completeness_rule"],
         "snapshot_id": e.snapshot_id,

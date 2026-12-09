@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -973,12 +973,14 @@ is a configuration change only.
   null), compared with the previous main ranking, or with the ranking a previous explanation was
   about; only when both cover the same hubs, so a region change lists none. (3) Excluding a
   hazard that is not part of the ranking keeps the exclusion in the query, leaves the result
-  unchanged, and adds the notice "Heat is not part of the winter ranking, so excluding it
-  changes nothing." (`excluded_not_in_view` in the ranking's parameters). (4) The server picks
+  unchanged, and the answer says "Heat is not part of the winter ranking, so excluding it
+  changes nothing." once, in the narrative (`excluded_not_in_view` in the ranking's parameters;
+  changed by [D54](#d54) on 2026-12-09: it was also sent as a notice, so the page showed it
+  twice). (4) The server picks
   up a newly published snapshot for new conversations and the structured endpoints; a
   conversation stays on the snapshot it started with, and each of its answers then says a newer
   snapshot exists and names it (`newer_snapshot_id`, `notices`, and a sentence added to the
-  narrative). `NORTHLINE_SNAPSHOT` pins the server to one snapshot. Reason: US5 asks to highlight
+  narrative; the page shows it once, [D54](#d54)). `NORTHLINE_SNAPSHOT` pins the server to one snapshot. Reason: US5 asks to highlight
   hubs whose position changed and to say when heat was not part of the query; FR-036 asks follow-ups
   to keep their snapshot and say so, which needs the server to notice a newer one without a
   restart. Made 2026-12-08 while implementing T044.
@@ -1192,7 +1194,12 @@ is a configuration change only.
   D44 and D45, so comparing it with a grok-4.3 run on today's code would mix a model difference
   with a code difference; and the main set favours grok-4.7, whose run 1 failures were fixed
   against it, so the held-out set is the only fair comparison. Further reruns follow the same
-  rule: same commit for every model compared, all runs kept, no tuning to the set. Alternatives:
+  rule: same commit for every model compared, all runs kept, no tuning to the set. After D53
+  changed the tool output the model sees, the set was rerun on grok-4.7 only, on commit `631f31f`
+  (`2026-12-08-grok-4.7-holdout-4.md`, 37/42; the 2 runs it lost beyond the known 3 are xAI
+  timeouts); `holdout.toml` was not touched. The grok-4.3 comparison stays as recorded at
+  `e8e41e6`, against grok-4.7's run on that same commit, not against the new run (amended
+  2026-12-09). Alternatives:
   comparing grok-4.3's run with the old grok-4.7 run (different code); comparing on the main set
   only (biased towards grok-4.7). Made 2026-12-08 during T053.
 - <a id="d48"></a>**D48. Whatever changes from one environment to the next is an environment
@@ -1330,6 +1337,65 @@ is a configuration change only.
   `GET /v1/whoami` for the check (a new endpoint and server code for a demo page; `/v1/meta`
   already answers the question); not checking again on load (a stale token would show as signed
   in). Made 2026-12-09 (Yuval) in T063 and T064.
+
+- <a id="d53"></a>**D53. A ranking or explanation tells the model each figure's NWS office and its
+  months without records as "N of M", and the page's ranking table shows the same.** Decision:
+  - In the model's view of `rank_hubs` and `explain_ranking` results, a Storm Events figure whose
+    office has months with no records carries `office_gaps` with `office`,
+    `months_without_records` and `months_in_window` (Minneapolis ice storms: MPX, 20, 150), and
+    the result carries the meaning once (`office_gaps_meaning`). The bare count
+    `office_months_without_records` and the `office_months_without_records:<measure>` row flags
+    are no longer in that view; the API's figures and ranking rows keep the flag (D31). The month
+    list stays out of the ranking view to keep 12 hubs compact; lookups and comparisons keep it
+    (D31, D35).
+  - On the demo page, each hub in the ranking table (Notes column) and in the not-ranked list
+    gets one line per affected measure: "Ice storms: NWS office MPX has no records in 20 of 150
+    months; a 0 there is not confirmed". Before, only the CSV showed office gaps for a ranking.
+  - The prompt, the tool schemas and `holdout.toml` were not changed.
+
+  Reason: a demo review finding (Yuval, 2026-12-09), not an eval result and not to improve the
+  held-out score. For "Which Midwest hubs get hit worst in winter" the model wrote "All four are
+  ranked; ice-storm counts have office months without records", naming no hub, office or count,
+  because the view gave it only the bare count under that field name. The saved runs show the
+  same phrase in every earlier grok-4.7 run of the main and held-out sets; in run 3, the
+  baseline for the rerun, in `wording-4` and `severe-storms-ranking` (the full list by run is in
+  [evals/README.md](../../evals/README.md)). Where the view already named the office and N of M (lookups
+  and comparisons), the model wrote clear sentences ("MFL 10 of 360, HGX 20 of 360"). Because
+  the model sees a different tool output, both live sets were rerun (grok-4.7, three runs per
+  case, commit `631f31f`): 104/105 and 37/42. The 3 runs lost against the earlier figures are
+  xAI timeouts on the first request, before any tool ran, and no completed answer regressed; 0
+  of 168 answers used the vague wording ([evals/README.md](../../evals/README.md)).
+  Alternatives: a page-only fix (no rerun, but the vague sentence stays); hiding the gaps from
+  the model (D31 has the model mention them, and "why" questions would lose them); a prompt rule
+  (a larger change, and the field shape alone already worked for lookups). Made 2026-12-09
+  (Yuval) in T066.
+- <a id="d54"></a>**D54. An answer says each sentence once: the excluded-hazard sentence is not a
+  notice, the page does not print a notice the narrative already says, and the parameters show
+  one Excluded hazards line.** Decision:
+  - Excluding a hazard that is not part of the ranking ("but without heat?" after a winter
+    ranking) is said in the narrative only: by the model (prompt rule 6) or, when the model's
+    text is not used, by the template's ranking text ("Heat is not part of the winter ranking,
+    so excluding it changes nothing."). The server no longer adds it to `notices` (changes D32
+    (3)).
+  - The newer-snapshot sentence (FR-036, D32 (4)) stays in both the narrative, on the model and
+    template paths, and `notices`, so an API client reading either one gets it. The page skips a
+    notice the narrative already contains; the match is exact because the server writes both.
+  - The ranking's parameters list has one line, "Excluded hazards: heat (not part of this
+    ranking), ice", where only a hazard that is not part of the ranking gets the mark. The
+    separate line "Not part of this ranking, so excluding them changes nothing: heat" is gone.
+  - None of this changes what the model sees: the prompt, the tool schemas, the tool output and
+    `holdout.toml` are unchanged, so no eval rerun was needed for it.
+
+  Reason: a demo review finding (Yuval, 2026-12-09), not an eval result. After "but without
+  heat?" the page showed the model's sentence and the same sentence again as a notice line right
+  below it (all 6 saved runs of `followup-winter-without-heat` wrote it), and the parameters line
+  repeated it in near-identical words. The template path and the newer-snapshot sentence had the
+  same duplicate, because the server added notices to the narrative and the page printed them
+  again. Alternatives: removing the model's sentence by text match (breaks on paraphrase: one run
+  wrote "leaves the result unchanged"); telling the model not to say it (a prompt change, and
+  less reliable); not adding the newer-snapshot sentence to the narrative (API clients reading
+  only the narrative would lose what FR-036 asks the answer to say). Made 2026-12-09 (Yuval) in
+  T067.
 
 ### Our assumptions (not asked)
 

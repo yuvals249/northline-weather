@@ -78,9 +78,13 @@
     html += "<li>Measures and weights: " + p.measures.map(function (m) {
       return esc(m.label) + " (" + Number(m.weight).toFixed(4) + ")";
     }).join(", ") + "</li>";
-    if (p.excluded_hazards.length) html += "<li>Excluded hazards: " + esc(p.excluded_hazards.join(", ")) + "</li>";
-    if (p.excluded_not_in_view && p.excluded_not_in_view.length) {
-      html += "<li>Not part of this ranking, so excluding them changes nothing: " + esc(p.excluded_not_in_view.join(", ")) + "</li>";
+    // D54: one line; only a hazard that is not part of this ranking gets the mark, so the
+    // parameters show the query without repeating the narrative's "changes nothing" sentence
+    if (p.excluded_hazards.length) {
+      var notInView = p.excluded_not_in_view || [];
+      html += "<li>Excluded hazards: " + p.excluded_hazards.map(function (h) {
+        return esc(h) + (notInView.indexOf(h) >= 0 ? " (not part of this ranking)" : "");
+      }).join(", ") + "</li>";
     }
     html += "<li>Completeness rule (" + esc(p.completeness_rule.source) + "): a season counts with at least " +
       Math.round(p.completeness_rule.min_day_share_per_season * 100) + "% of days; a hub needs at least " +
@@ -104,7 +108,7 @@
         html += "<td>" + figureCell(f) + "</td>";
       });
       var notes = row.tied_with.length ? "tied with " + row.tied_with.join(", ") : "";
-      html += "<td>" + esc(notes) + "</td></tr>";
+      html += "<td>" + esc(notes) + gapsNotes(row.figures) + "</td></tr>";
     });
     html += "</tbody></table>";
 
@@ -115,7 +119,7 @@
         html += '<li data-hub="' + esc(nr.hub_id) + '"><strong>' + esc(nr.hub_name) + "</strong>: not ranked - " +
           esc(nr.reason) + ". Figures: " + nr.figures.map(function (f) {
             return esc(measureName(f.measure_id)) + " " + figureCell(f);
-          }).join("; ") + locationHtml(nr.location) + "</li>";
+          }).join("; ") + gapsNotes(nr.figures) + locationHtml(nr.location) + "</li>";
       });
       html += "</ul></div>";
     }
@@ -201,6 +205,18 @@
     var b = f.source.backup_station;
     if (b) text += "; " + b.days_filled + " blank days filled from " + b.station_id + " " + b.station_name + " (" + b.distance_km + " km)";
     return esc(text) + gapsHtml(c.office_gaps);
+  }
+
+  // D53: one short line per figure whose NWS office has months with no records, for the ranking
+  // table, naming the measure, the office and N of M months.
+  function gapsNotes(figures) {
+    return figures.map(function (f) {
+      var g = f.coverage && f.coverage.office_gaps;
+      if (!g || !g.months || !g.months.length) return "";
+      return '<div class="note office-gaps" data-wfo="' + esc(g.wfo) + '">' + esc(measureName(f.measure_id)) +
+        ": NWS office " + esc(g.wfo) + " has no records in " + g.months.length + " of " + g.months_in_window +
+        " months; a 0 there is not confirmed</div>";
+    }).join("");
   }
 
   // D31: months with no Storm Events records at all from the hub's NWS office.
@@ -398,7 +414,11 @@
       }
       html += '<p class="meta">This text was built from the results by fixed rules' + why + ".</p>";
     }
-    (a.notices || []).forEach(function (n) { html += '<p class="note notice">' + esc(n) + "</p>"; });
+    // D54: the server puts the newer-snapshot sentence in the narrative too, so a notice the
+    // narrative already says is not printed again
+    (a.notices || []).forEach(function (n) {
+      if (a.narrative.indexOf(n) === -1) html += '<p class="note notice">' + esc(n) + "</p>";
+    });
     if (a.changed && a.changed.length) {
       html += '<p class="meta changed">Changed from the previous answer: ' + esc(a.changed.map(function (k) {
         return PARAM_NAMES[k] || k;
@@ -581,7 +601,7 @@
     };
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

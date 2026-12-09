@@ -76,7 +76,7 @@ class Answer(BaseModel):
     query: dict[str, Any] | None  # the main query (D30)
     changed: list[str]  # parameters of the main query that differ from the previous answer's
     rank_changes: list[RankChange] = []  # a follow-up ranking: hubs whose position changed
-    notices: list[str] = []  # for example "heat is not part of the winter ranking" or a newer snapshot
+    notices: list[str] = []  # the newer-snapshot sentence (FR-036)
     newer_snapshot_id: str | None = None  # FR-036: the conversation stays on its snapshot
     refused: bool
     refusal_reason: str | None
@@ -301,14 +301,9 @@ def ask(
     results = [{"kind": c["kind"], "data": c["data"]} for c in ordered]
     query = main["query"] if main else None
     is_followup = conv.last_query is not None
+    # D54: an excluded hazard that is not in the ranking is said once, in the narrative (the model's
+    # text, or template.ranking_text), and shown in the ranking's parameters; it is not a notice
     notices: list[str] = []
-    for c in ordered:
-        if c["kind"] == "ranking":
-            for hz in c["data"]["parameters_used"].get("excluded_not_in_view", []):
-                notices.append(
-                    f"{hz.replace('_', ' ').capitalize()} is not part of the {c['data']['parameters_used']['ranking']} "
-                    "ranking, so excluding it changes nothing."
-                )
 
     guard = guard_mod.GuardResult()
     if refusal_reason:
