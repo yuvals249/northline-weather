@@ -37,7 +37,7 @@ defend.
   (17 of 30 winters have snowfall data, and 24 are needed).
 - **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
   to 7th without it.
-- **Offline tests:** 699 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
+- **Offline tests:** 723 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
 - **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
@@ -103,13 +103,13 @@ In the table below, quotes are from the assignment brief.
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
 | Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 699 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 723 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
 layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
-an audit log, a demo page (D55), a CSV export, a command line, the evaluation (699 offline tests
+an audit log, a demo page (D55), a CSV export, a command line, the evaluation (723 offline tests
 and three live sets), and Docker Compose packaging with settings from environment variables
 (D48-D51). Section 4 shows how they fit.
 
@@ -142,7 +142,7 @@ the same day:
 | Existing material | Nothing to share | The pilot's failures are regression tests built from the brief |
 | Anything open | Choose a direction and document it | The decisions below |
 
-**Our decisions.** We made 58 decisions (D1-D58) where Northline left the choice to us or the
+**Our decisions.** We made 59 decisions (D1-D59) where Northline left the choice to us or the
 build raised a question. The six that matter most are in the summary; all 58, with reasons, are
 in [decisions.md](decisions.md).
 
@@ -295,16 +295,16 @@ data/snapshots/<id>/    weather.sqlite + manifest.json (committed, read-only)
 src/northline/
   refresh/              ghcn.py, storm_events.py, hurdat2.py, build.py (the only network code)
   engine/               seasons, measures, ranking, explain, compare, damage, changes, meta
-  assistant/            loop.py, tools.py, prompt.py, guard.py, template.py, providers/
+  assistant/            loop.py, tools.py, prompt.py, guard.py, template.py, followups.py, providers/
   api/                  app.py, auth.py, models.py, csv_export.py
   web/                  index.html, app.js, favicon.svg (demo page)
   cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (419), eval/ (180), contract/ (73), integration/ (17),
+tests/                  unit/ (419), eval/ (202), contract/ (75), integration/ (17),
                         regression/ (8), top level (2: fixture and network block),
                         docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
 specs/001-hub-weather-risk/   spec, plan, research, data model, contracts, quickstart, tasks
-docs/                   design.md (this document), decisions.md (D1-D58)
+docs/                   design.md (this document), decisions.md (D1-D59)
 Dockerfile, compose.yaml, .env.example   the container and its settings (D48-D51)
 ```
 
@@ -342,7 +342,7 @@ detailed in
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 13 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 699 tests pass |
+| Offline suite, every change, about 13 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 723 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |

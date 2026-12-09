@@ -13,7 +13,7 @@ never zero, not applicable is not zero, configuration over code).
 
 Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
 decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
-`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T074, marked `[X]` when done).
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T075, marked `[X]` when done).
 
 ## Commands
 
@@ -101,7 +101,11 @@ cold about 30 minutes. There is no linter configured.
     A bad input returns an error with the valid values, never a guess.
   - `loop.py`: `ask()` runs one question. A question with nothing to look up (`guard.is_vague`:
     no letter or digit in any script, or one filler word such as "hmm") gets
-    `template.VAGUE_ANSWER` without a model request and leaves the conversation as it was (D58).
+    `template.VAGUE_ANSWER_FIRST` or `_FOLLOWUP` without a model request and leaves the
+    conversation as it was (D58). Every answer carries a required `narrative_reason` (which path
+    wrote the text; the page maps each to one badge) and `follow_ups` (the page's Ask next, from
+    `followups.py`: offered only if it changes the answer; a vague question reuses the previous
+    answer's, or `EXAMPLE_QUESTIONS`, which must equal `EXAMPLES` in `app.js`) (D59).
     Otherwise: tool choice "auto", one re-ask with "required" if no
     tool ran, at most `max_requests_per_question` requests. The model's text is the answer only
     if a tool ran and the number guard passed; otherwise `template.py` renders the results by
@@ -188,7 +192,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D58 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D59 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

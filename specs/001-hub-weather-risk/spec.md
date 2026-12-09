@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Demo page layout: D55. Follow-up check scope: D56. Time budget and retries: D57. Vague questions: D58.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Demo page layout: D55. Follow-up check scope: D56. Time budget and retries: D57. Vague questions: D58. Answer source and Ask next: D59.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1419,8 +1419,9 @@ is a configuration change only.
     of all hubs, the window or windows, each on its own line, and the data-as-of date); a note
     from `guard.numbers_checked` ("N numbers in this text, each found in the results") on a model
     answer; Dana's five questions as examples on the empty page, verbatim from
-    `evals/live/questions.toml` (none from the held-out set); follow-up chips under a ranking. A
-    chip only fills the box; nothing is sent.
+    `evals/live/questions.toml` (none from the held-out set); follow-up chips under a ranking
+    (since D59, the answer's `follow_ups`, decided on the server). A chip only fills the box;
+    nothing is sent.
   - **Fix round 1 (Yuval's demo review).** The question box is pinned at the bottom at every
     width, and the empty page fills the space above it, so nothing jumps when the first answer
     arrives. The header has a one-line tagline, and the sentence saying which parts the model
@@ -1519,9 +1520,9 @@ is a configuration change only.
   could in principle have had a request cut, which the recorded totals cannot rule out).
 - <a id="d58"></a>**D58. A question with nothing to look up gets a fixed clarifying reply, without
   the model.** Decision: before the model is called, a question is answered with a fixed text
-  (`template.VAGUE_ANSWER`: what to ask, no numbers; its examples, a question and two follow-ups,
-  are the answer's `suggestions`, shown on the page as "Ask next" buttons under a badge saying it
-  is a fixed reply and the model was not asked) when it is content-free, with no letter or digit
+  (`template.VAGUE_ANSWER_FIRST` or, after an answer, `template.VAGUE_ANSWER_FOLLOWUP`: what to
+  ask, no numbers, no examples in the text; the page shows its Ask next buttons, D59, under its
+  own badge, D59) when it is content-free, with no letter or digit
   in any script ("?", "...", an emoji), or exactly one filler word, ignoring case and the
   punctuation around it: hmm (any number of m's), huh, ok, okay, more, what, and, so
   (`guard.FILLER_WORDS`). Letters and digits
@@ -1542,6 +1543,35 @@ is a configuration change only.
   else, such as "tell me more" or "and without snow?", goes to the model. No question in
   the three live sets (61) or the recorded results (56 distinct) is caught, so the recorded
   results stand and no live rerun was needed. Made 2026-12-09 (Yuval).
+- <a id="d59"></a>**D59. Every answer states where its text came from, and one rule decides its
+  Ask next.** Decision: the API's `Answer` carries a required `narrative_reason`, set by the path
+  in `loop.ask()` that wrote the text: `model` (the model's text passed every check),
+  `guard_replaced` (it failed a check and fixed rules wrote the text from the results),
+  `built_from_results` (the model gave no text after its lookups: a provider error, a spent
+  budget or empty text), `vague_question` (D58), `no_tool` (nothing was looked up, even after the
+  re-ask), `tool_rejected` (every lookup was rejected, D38), `assistant_unavailable` (no model
+  answer and no results) and `refused` (D36, D41, D44). It is in the audit line too, and
+  `narrative_source` stays as it was. The page maps each reason to one badge (`BADGES` in
+  `app.js`) and never infers it; only `model`, `guard_replaced` and `built_from_results` say the
+  text came from results. The answer also carries `follow_ups`, the page's "Ask next" buttons,
+  decided on the server by one rule (`assistant/followups.py`): from the answer's first ranking,
+  "Why is X first?" when a hub is ranked, "Without heat?" only on an all-hazards ranking that
+  weights heat and another measure, "Only last winter?" on a history winter ranking, "Midwest
+  only?" when the hubs in view include Midwest and other hubs, "All hubs?" on a region ranking
+  that is not every hub; nothing for any other answer, so a suggestion never repeats the answer it
+  sits under. A vague question (D58) gets the previous answer's follow-ups, or the empty page's
+  example questions (`followups.EXAMPLE_QUESTIONS`, equal to `EXAMPLES` in `app.js`, checked by a
+  test) if it had none or is the first question. The page shows the list and computes nothing;
+  the narrative never repeats it (D54). Reason: the page guessed the badge, first from
+  `narrative_source` and then from the D58 reply's own suggestions, so any fixed answer without
+  results (no tool, no model, a vague question) said "built from the results by fixed rules"; and
+  the chips were a page rule plus a fixed list for one reply, and could offer "Without heat?" on
+  a ranking without heat. On the server the rule reads the regions and hazards from config and
+  the previous answer from the conversation, which the page does not have. Alternatives: keep
+  the rule on the page (it would need the hub regions and the measure hazards from `/v1/meta`,
+  and the previous answer after a reload) and fix the badge case by case. Neither changes a
+  recorded live result: the live evaluation reads `narrative_source`, which is unchanged. Made
+  2026-12-09 (Yuval).
 
 
 ### Our assumptions (not asked)

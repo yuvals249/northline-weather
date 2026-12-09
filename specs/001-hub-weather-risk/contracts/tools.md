@@ -69,7 +69,9 @@ months; in a ranking or explanation it gives the office and the count as N of M 
 - A question with nothing to look up (D58): content-free text (no letter or digit in any
   script) or exactly one filler word (hmm, huh, ok, okay, more, what, and, so) gets a fixed
   clarifying reply before the model is called. No tool runs, the model is not sent the
-  question, and the conversation's previous main query stays for the next follow-up.
+  question, and the conversation's previous main query stays for the next follow-up. Its
+  `narrative_reason` is `vague_question`, and its `follow_ups` are the previous answer's, or
+  the empty page's examples (D59).
 - If every tool call of an answer was rejected, the narrative is a fixed text naming the first
   error and its valid values, never the model's text (D38).
 - Tool results are the only source of figures. The UI renders them as tables; the narrative is

@@ -265,15 +265,16 @@ not ranked), `unchanged_hubs`, `rankings_compared`, `window` (`history`), `note`
 
 ### Answer (API `/v1/ask`)
 
-`conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `results` (list of
+`conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `narrative_reason` (required,
+D59: `model` | `guard_replaced` | `built_from_results` | `vague_question` | `no_tool` | `tool_rejected` |
+`assistant_unavailable` | `refused`; the page shows one badge per reason), `results` (list of
 `{kind, data}` with one of the above as `data`, the main result first, D30), `query` (the main
 call's validated tool input, D30), `changed` (fields of the main query that differ from the
 previous answer's), `rank_changes` (follow-up rankings: `hub_id`, `hub_name`, `before`, `after`,
 null for not ranked, D32), `notices` (the newer-snapshot sentence, FR-036, which is also in the
 narrative; the page prints a notice only if the narrative does not already say it. An excluded
-hazard that is not part of the ranking is said in the narrative, not as a notice, D54), `suggestions` (example
-questions, set only on the fixed reply to a question with nothing to look up, D58; the page shows them as "Ask
-next" buttons), `newer_snapshot_id` (FR-036),
+hazard that is not part of the ranking is said in the narrative, not as a notice, D54), `follow_ups` (the page's "Ask next"
+buttons, by one rule on the server, D59), `newer_snapshot_id` (FR-036),
 `refused` (bool) with `refusal_reason` (`off_topic` |
 `investment` | `forecast` | `manipulation` | `not_a_hub`, from the `decline` tool, D44, or `provider_refused` when the
 model provider's own policy declined, D41), `evidence_attached` (bool:
@@ -286,7 +287,7 @@ question, else `passed` or `failed: ...`; `scope_check`: null for template text,
 ### AuditRecord (JSON Lines)
 
 `time_utc`, `user_id`, `conversation_id`, `question`, `narrative`, `narrative_source`,
-`tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
+`narrative_reason` (D59), `tool_calls` (name, input, validation result, result summary; `by: "server"` for refusal
 evidence, D36), `guard`, `refused`,
 `provider_error` (if any), `provider_retries` (the errors retried: a timeout, a lost connection,
 HTTP 429 or a 5xx, at most one per question; D45, D57), `provider`, `model`, `usage` (tokens),

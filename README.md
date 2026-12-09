@@ -17,7 +17,7 @@ answer that is the same every time, with every number traced to public NOAA data
 
 The design document, [docs/design.md](docs/design.md), explains what was built and why, the
 key assumptions and decisions, the architecture and the known limitations. Every decision
-(D1-D58) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
+(D1-D59) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
 ## Quick start with Docker (no xAI key needed)
@@ -77,7 +77,9 @@ uv run --env-file .env northline serve        # API and demo page on http://127.
   "Invalid sign-in token. Please enter it again.", and "Change token" switches to another (D52).
 - **Using the page (D55):** each question gets one card: the answer, then its table, then the
   parameters, sources and method. Example questions on the empty page and follow-up chips under
-  a ranking fill the box without sending. One question runs at a time; after 15 s the card says
+  a ranking (from the answer's `follow_ups`, D59) fill the box without sending. Each answer has
+  one badge saying where its text came from (`narrative_reason`, D59). One question runs at a
+  time; after 15 s the card says
   "Taking longer than usual...", and the page stops waiting after 75 s, since the server gives
   the model at most 60 s per question (D57). On a phone (under 640 px) the tables become one card
   per hub or measure, and New conversation is the "+" next to Ask.
@@ -118,7 +120,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 699 tests and runs in about 13 seconds. A fixture blocks every network
+The offline suite has 723 tests and runs in about 13 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -207,10 +209,10 @@ startup, without secrets.
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
-- [docs/decisions.md](docs/decisions.md): every decision (D1-D58), one line each, and the follow-ups.
+- [docs/decisions.md](docs/decisions.md): every decision (D1-D59), one line each, and the follow-ups.
 - [evals/README.md](evals/README.md): the evaluation in detail.
 - [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
-  Northline's answers and the full text of decisions D1-D58.
+  Northline's answers and the full text of decisions D1-D59.
 - [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
   plan.
 - [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research
