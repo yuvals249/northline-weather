@@ -25,9 +25,12 @@ class ScriptedProvider:
         self.requests: list[dict[str, Any]] = []
         self._calls = 0
 
-    def respond(self, instructions, history, tools, tool_choice) -> ProviderTurn:
+    def respond(self, instructions, history, tools, tool_choice, timeout=None) -> ProviderTurn:
         self.requests.append(
-            {"instructions": instructions, "history": copy.deepcopy(history), "tools": tools, "tool_choice": tool_choice}
+            {
+                "instructions": instructions, "history": copy.deepcopy(history), "tools": tools,
+                "tool_choice": tool_choice, "timeout": timeout,
+            }
         )
         if not self._turns:
             raise ProviderError("error", "scripted provider has no more turns")

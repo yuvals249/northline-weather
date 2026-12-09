@@ -48,11 +48,12 @@ class XAIResponsesProvider:
             import openai
 
             self._client = openai.OpenAI(
-                api_key=key, base_url=self.settings.base_url, timeout=self.settings.timeout_seconds, max_retries=1
+                # D57: no silent SDK retry; the only retry is the loop's recorded one (D45)
+                api_key=key, base_url=self.settings.base_url, timeout=self.settings.timeout_seconds, max_retries=0
             )
         return self._client
 
-    def respond(self, instructions, history, tools, tool_choice) -> ProviderTurn:
+    def respond(self, instructions, history, tools, tool_choice, timeout=None) -> ProviderTurn:
         import openai
 
         client = self._get_client()
@@ -67,6 +68,7 @@ class XAIResponsesProvider:
                 reasoning={"effort": self.settings.reasoning_effort},
                 include=["reasoning.encrypted_content"],
                 store=False,
+                **({"timeout": timeout} if timeout else {}),
             )
         except openai.APITimeoutError as exc:
             raise ProviderError("timeout", type(exc).__name__) from exc

@@ -9,6 +9,7 @@ audit log.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -40,6 +41,8 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DEFAULT_CONFIG_DIR = Path("config")
 DEFAULT_SNAPSHOTS_DIR = Path("data/snapshots")
 DEFAULT_AUDIT_DIR = Path("var/audit")
+
+_log = logging.getLogger("uvicorn.error")  # shown in the server console with uvicorn's own lines
 
 
 class AskRequest(BaseModel):
@@ -285,6 +288,9 @@ def create_app(
             state.limiter.take(user)
         except LimitReached as exc:
             raise HTTPException(status_code=429, detail={"error": str(exc)}) from exc
+        # D57: a line when a question starts, so a question still waiting on the model is visible
+        # (uvicorn's access line and the audit line are written only when it ends)
+        _log.info("ask started: user %s, conversation %s", user, conv.id)
         outcome, latency_ms = timed_ask(cfg, get_llm(request), conv, question, snap.snapshot_id)
         a = outcome.answer
         state.audit.write(

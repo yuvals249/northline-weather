@@ -64,6 +64,7 @@ class LLMProvider(Protocol):
         history: list[dict[str, Any]],
         tools: list[dict[str, Any]],
         tool_choice: str,
+        timeout: float | None = None,  # D57: seconds this one request may take
     ) -> ProviderTurn: ...
 
 

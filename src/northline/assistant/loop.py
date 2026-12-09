@@ -5,7 +5,10 @@ once with "required" (decline is always a valid choice); at most `max_requests_p
 requests; all tool results of a turn go back together. The narrative is the model's text only
 if it passes the number guard; otherwise, and on any provider error, decline or empty text, the
 fixed template renders the tool results. No second model is ever called. A timeout is retried
-once per question with the same request, and the retry is recorded (D45).
+once per question with the same request, and the retry is recorded (D45). Each question has a
+time budget (D57): every request gets at most ATTEMPT_SECONDS and what is left of the budget; the
+retry happens only if at least MIN_RETRY_SECONDS remain; once the budget is spent the answer is
+built from the results so far by the template (or the no-result message if no tool ran).
 
 The answer's main query (D30) is the first result-producing tool call; later calls support it
 (for example the winter position given with an all-hazards explanation, D10). Only when an
@@ -44,6 +47,15 @@ from northline.engine.ranking import rank
 from northline.snapshot import Snapshot
 
 RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage", "changes")
+
+# D57, from the recorded live latencies (evals/results, 751 clean answers): p95 13.7 s, p99 21 s,
+# slowest 29.6 s; every timeout was a hang that either recovered within seconds on retry or hung
+# again. So a hang is cut at 40 s, one retry gets what is left, and a question never waits more
+# than 60 s for the model. [llm].timeout_seconds still caps a single request.
+QUESTION_BUDGET_SECONDS = 60.0
+ATTEMPT_SECONDS = 40.0
+MIN_RETRY_SECONDS = 15.0
+_clock = time.monotonic  # replaced in tests
 
 
 class GuardInfo(BaseModel):
@@ -243,12 +255,18 @@ def ask(
     tool_choice = "auto"
     reasked = False
     retries: list[str] = []  # D45: provider errors retried (at most one timeout per question)
+    deadline = _clock() + QUESTION_BUDGET_SECONDS  # D57
+    attempt_cap = min(ATTEMPT_SECONDS, cfg.settings.llm.timeout_seconds)
 
     while requests < max_requests:
+        remaining = deadline - _clock()
+        if remaining < 1:
+            provider_error = f"timeout: question time budget of {QUESTION_BUDGET_SECONDS:g} s spent (D57)"
+            break
         try:
-            turn = provider.respond(instructions, history, tools, tool_choice)
+            turn = provider.respond(instructions, history, tools, tool_choice, timeout=min(attempt_cap, remaining))
         except ProviderError as exc:
-            if exc.kind == "timeout" and not retries:
+            if exc.kind == "timeout" and not retries and deadline - _clock() >= MIN_RETRY_SECONDS:
                 retries.append(str(exc))  # D45: one retry per question, same request
                 continue
             provider_error = str(exc)
