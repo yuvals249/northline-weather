@@ -356,17 +356,24 @@
       html += '<li data-hub="' + esc(h.hub_id) + '"><strong>' + esc(h.hub_name) + "</strong>" + locationHtml(h.location) + "</li>";
     });
     html += "</ul>";
-    var table = '<table class="compare-table"><thead><tr><th>Measure</th><th>Window</th>';
-    c.hubs.forEach(function (h) { table += "<th>" + esc(h.hub_name) + "</th>"; });
-    table += "<th>Highest</th></tr></thead><tbody>";
+    // Fix round 2, item 2: on a phone the same table stacks (CSS): one block per measure, one
+    // labelled block per hub with all its provenance. data-label names each cell there; the
+    // explicit roles keep table semantics for screen readers when the cells are blocks.
+    var table = '<table class="compare-table" role="table"><thead role="rowgroup"><tr role="row">' +
+      '<th role="columnheader">Measure</th><th role="columnheader">Window</th>';
+    c.hubs.forEach(function (h) { table += '<th role="columnheader">' + esc(h.hub_name) + "</th>"; });
+    table += '<th role="columnheader">Highest</th></tr></thead><tbody role="rowgroup">';
     c.measures.forEach(function (m) {
-      table += '<tr data-measure="' + esc(m.measure_id) + '"><td title="' + esc(m.label) + '">' + esc(measureName(m.measure_id)) +
-        "</td><td>" + esc(m.figures[0].period.description) + "</td>";
+      table += '<tr data-measure="' + esc(m.measure_id) + '" role="row"><th role="rowheader" scope="row" class="measure" title="' +
+        esc(m.label) + '">' + esc(measureName(m.measure_id)) + '</th><td role="cell" class="window" data-label="Window">' +
+        esc(m.figures[0].period.description) + "</td>";
       m.figures.forEach(function (f) {
-        table += '<td data-hub="' + esc(f.hub_id) + '">' + figureCell(f) + " " + esc(f.value === null ? "" : f.unit) +
+        table += '<td data-hub="' + esc(f.hub_id) + '" role="cell" class="hub-cell" data-label="' + esc(names[f.hub_id] || f.hub_id) + '">' +
+          figureCell(f) + " " + esc(f.value === null ? "" : f.unit) +
           '<div class="coverage">' + coverageText(f) + "</div>" + evidenceHtml(f) + "</td>";
       });
-      table += "<td>" + esc(m.highest.map(function (h) { return names[h]; }).join(", ") || "-") + "</td></tr>";
+      table += '<td role="cell" class="highest" data-label="Highest">' +
+        esc(m.highest.map(function (h) { return names[h]; }).join(", ") || "-") + "</td></tr>";
     });
     html += tableWrap("Comparison table", table + "</tbody></table>") + '<div class="secondary"><div class="details"><div class="sources"><h3>Sources</h3><ul>';
     c.measures.forEach(function (m) {

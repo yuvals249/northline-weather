@@ -120,12 +120,12 @@ def test_rendered_explanation_side_by_side(make_ask_client, d19_config_dir):
     assert '<section class="explanation">' in html and data["statement"] in html
     assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == data["query"]["measures"]
     # D19: alpha's ice is "not applicable" in figure and scaled cells, contribution 0
-    ice = re.search(r'<tr data-measure="ice_storms">(.*?)</tr>', html).group(1)
+    ice = re.search(r'<tr data-measure="ice_storms"[^>]*>(.*?)</tr>', html).group(1)
     assert ice.count('<span class="status">not applicable</span>') == 2 and "<td>0.0000</td>" in ice
     # D18: echo is not ranked: its reason, no scaled value or contribution
     echo = re.search(r'<li data-hub="echo">(.*?)</li>', html).group(1)
     assert "not ranked - insufficient snowfall data" in echo and "rank " not in echo.split("not ranked")[0]
-    snow = re.search(r'<tr data-measure="snow_days">(.*?)</tr>', html).group(1)
+    snow = re.search(r'<tr data-measure="snow_days"[^>]*>(.*?)</tr>', html).group(1)
     assert '<span class="status">insufficient data</span>' in snow and snow.count("<td>-</td>") == 3
     # D16 location for both hubs, sources and data as of
     for h in (data["hub_a"], data["hub_b"]):
@@ -142,7 +142,7 @@ def test_rendered_lookup_shows_window_coverage_and_alternatives(make_ask_client)
     html = render(answer)
     assert '<section class="figures">' in html
     assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == ["snow_days", "ice_storms"]
-    snow = re.search(r'<tr data-measure="snow_days">(.*?)</tr>', html).group(1)
+    snow = re.search(r'<tr data-measure="snow_days"[^>]*>(.*?)</tr>', html).group(1)
     assert "calendar year 2024 (2024-01-01 to 2024-12-31)" in snow and "346 of 366 days with data, 20 missing" in snow
     assert data["location"]["station_id"] in html and data["location"]["event_county"] in html
     for option in data["alternatives"]:
@@ -159,15 +159,15 @@ def test_rendered_comparison_shows_figures_storms_records_and_not_applicable(mak
     html = render(answer)
     assert '<section class="comparison">' in html and "Not a ranking" in html
     assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == ["hurricanes", "floods"]
-    hurr = re.search(r'<tr data-measure="hurricanes">(.*?)</tr>', html).group(1)
-    golf = re.search(r'<td data-hub="golf">(.*?)</td>', hurr).group(1)
+    hurr = re.search(r'<tr data-measure="hurricanes"[^>]*>(.*?)</tr>', html).group(1)
+    golf = re.search(r'<td data-hub="golf"[^>]*>(.*?)</td>', hurr).group(1)
     assert "0.60" in golf and "HURDAT2 covers 5 of 5 years" in golf
     assert "Hits: ALPHA (2022-09-28, AL012022), BRAVO (2024-10-09, AL022024), CHARLIE (2024-10-11, AL032024)" in golf
-    alpha = re.search(r'<td data-hub="alpha">(.*?)</td>', hurr).group(1)
+    alpha = re.search(r'<td data-hub="alpha"[^>]*>(.*?)</td>', hurr).group(1)
     assert '<span class="status">not applicable</span>' in alpha and "0.00" not in alpha
-    flood = re.search(r'<tr data-measure="floods">(.*?)</tr>', html).group(1)
+    flood = re.search(r'<tr data-measure="floods"[^>]*>(.*?)</tr>', html).group(1)
     assert "<summary>3 Storm Events records</summary>2901, 2902, 2903</details>" in flood
-    assert flood.endswith("<td>Golf</td>")  # highest
+    assert flood.endswith(">Golf</td>")  # highest
     for hub in answer["results"][0]["data"]["hubs"]:
         assert hub["location"]["station_id"] in html
 
@@ -1032,3 +1032,27 @@ def test_fix_round_2_scroll_hint_goes_once_the_table_is_scrolled_to_its_end(api_
     style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
     hint_rules = [line.strip() for line in style.splitlines() if ".scroll-hint" in line and "display: block" in line]
     assert hint_rules == [".table-box.overflows:not(.at-end) .scroll-hint { display: block; }  /* gone once scrolled to the end, like the fade */"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_2_comparison_stacks_on_phones_with_every_figure(make_ask_client, api_client):
+    """Item 2: at 390 px the comparison's hub columns were one or two words wide and the second
+    was cut off. Under 640 px the same table stacks: one block per measure, one block per hub
+    labelled with its name, holding the figure, coverage, office gaps and records. Table roles
+    keep the semantics when the cells become blocks."""
+    turns = [ScriptedTurn(tool_calls=[("compare_hubs", {"hub_ids": ["alpha", "bravo"], "hazards": ["ice"]})]),
+             ScriptedTurn(text="Here they are side by side.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Alpha vs Bravo for ice"}, headers=T1).json()
+    html = render(answer)
+    assert '<table class="compare-table" role="table">' in html
+    row = re.search(r'<tr data-measure="ice_storms" role="row">(.*?)</tr>', html).group(1)
+    assert row.startswith('<th role="rowheader" scope="row" class="measure"')
+    assert '<td role="cell" class="window" data-label="Window">' in row and '<td role="cell" class="highest" data-label="Highest">' in row
+    for hub_id, name in (("alpha", "Alpha"), ("bravo", "Bravo")):
+        cell = re.search(rf'<td data-hub="{hub_id}" role="cell" class="hub-cell" data-label="{name}">(.*?)</td>', row).group(1)
+        assert '<div class="coverage">' in cell
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    phone = style.split("/* fix round 2, item 2:", 1)[1].split("\n  }\n", 1)[0]
+    assert ".compare-table, .compare-table tbody, .compare-table tr, .compare-table th.measure, .compare-table td { display: block; width: auto; }" in phone
+    assert ".compare-table td.hub-cell::before { content: attr(data-label); display: block;" in phone

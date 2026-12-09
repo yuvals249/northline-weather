@@ -144,6 +144,24 @@
 
   /* tables: numbers in tabular figures, right-aligned */
   .table-box { margin: 8px 0; }
+  .compare-table th.measure { color: var(--fg); background: none; font-size: 13px; font-weight: 500; text-align: left; white-space: nowrap; }
+  /* fix round 2, item 2: under 640 px the comparison stacks, one block per measure and one
+     labelled block per hub, so no hub column is one word wide or cut off */
+  @media (max-width: 640px) {
+    .compare-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .compare-table, .compare-table tbody, .compare-table tr, .compare-table th.measure, .compare-table td { display: block; width: auto; }
+    .compare-table tr { padding: 12px; border-bottom: 1px solid var(--border); }
+    .compare-table tbody tr:last-child { border-bottom: 0; }
+    .compare-table th.measure, .compare-table td { padding: 0; border: 0; white-space: normal; text-align: left; }
+    .compare-table th.measure { font-size: 15px; font-weight: 600; }
+    .compare-table td.window, .compare-table td.highest { margin-top: 4px; color: var(--fg-2); }
+    .compare-table td.window::before, .compare-table td.highest::before { content: attr(data-label) ": "; color: var(--muted); }
+    .compare-table td.hub-cell { margin-top: 8px; padding: 8px 12px; background: var(--subtle); border: 1px solid var(--border); border-radius: 6px; }
+    .compare-table td.hub-cell::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted);
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+    .compare-table tbody tr:hover td { background: none; }
+    .compare-table tbody tr:hover td.hub-cell { background: var(--subtle); }
+  }
   .table-frame { position: relative; }
   .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
   /* item 8: a table wider than its box fades at the right edge until scrolled to the end, with a
