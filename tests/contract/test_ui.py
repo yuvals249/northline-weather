@@ -647,3 +647,31 @@ def test_d55_rank_chips_score_bars_and_coverage(api_client):
                 c = f["coverage"]
                 assert f'{f["value"]:.2f}' in cells and f'<span class="cov">({c["seasons_used"]}/{c["seasons_total"]})</span>' in cells
     assert html.count('class="rank first"') == sum(1 for r in data["rows"] if r["rank"] == 1)
+
+
+def _questions(path: Path) -> set[str]:
+    import tomllib
+
+    cases = tomllib.loads(path.read_text())["cases"]
+    return {s["question"] for c in cases for s in c.get("steps", [])} | {c["question"] for c in cases if "question" in c}
+
+
+EVALS = Path(__file__).resolve().parents[2] / "evals" / "live"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_example_questions_are_danas_from_the_fixed_set(api_client):
+    """The empty page offers Dana's questions verbatim from the fixed live set, none from the
+    held-out set; each is a chip that fills the box, and the page never sends from a chip."""
+    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(JSON.stringify([ui.EXAMPLES, ui.renderExamples()]));"
+    examples, html = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+    fixed, holdout = _questions(EVALS / "questions.toml"), _questions(EVALS / "holdout.toml")
+    assert len(examples) == 5 and set(examples) <= fixed and not set(examples) & holdout
+    for q in examples:
+        assert f'<button type="button" class="chip" data-fill="{q}">{q}</button>' in html
+    page = api_client.get("/").text
+    assert 'id="empty"' in page and "Northline.renderExamples()" in page
+    handler = page.split('ev.target.closest("button.chip")', 1)[1].split("});", 1)[0]
+    assert 'question.value = chip.getAttribute("data-fill");' in handler and "question.focus();" in handler
+    assert "submit" not in handler and "session.ask" not in handler  # a chip never sends
+    assert page.count("showEmpty();") >= 3  # shown again after New conversation or an unanswered question

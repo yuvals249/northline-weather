@@ -647,7 +647,31 @@
     };
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, createAskLock: createAskLock, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  // ---- Question chips (D55) ------------------------------------------------------------
+  // A chip puts its question in the box and focuses it; nothing is sent until Ask is pressed.
+  // The empty page offers Dana's questions verbatim from the fixed live eval set
+  // (evals/live/questions.toml, dana-1 to dana-5), never one from the held-out set.
+  var EXAMPLES = [
+    "Which Midwest hubs get hit worst in winter?",
+    "Miami vs Houston for hurricanes and flooding",
+    "How many snow days did Denver have last year?",
+    "Why does Dallas keep showing up so high?",
+    "Which hubs carry the most weather risk overall?",
+  ];
+
+  function chipsHtml(questions) {
+    return questions.map(function (q) {
+      return '<button type="button" class="chip" data-fill="' + esc(q) + '">' + esc(q) + "</button>";
+    }).join("");
+  }
+
+  function renderExamples() {
+    return '<h2 class="empty-title">Ask about weather risk at Northline\'s freight hubs</h2>' +
+      '<p class="empty-sub">Try one of these, or write your own. A click puts the question in the box; nothing is sent until you press Ask.</p>' +
+      '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
+  }
+
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

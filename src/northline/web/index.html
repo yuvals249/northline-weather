@@ -32,7 +32,7 @@
   .mark { flex: none; margin-top: 2px; }
   h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
   h1 .product { font-weight: 400; color: #c3cedd; }
-  .intro { color: #c3cedd; font-size: 13px; margin: 4px 0 0; max-width: 64ch; }
+  .top .intro { color: #c3cedd; font-size: 13px; margin: 4px 0 0; max-width: 64ch; }
   .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #signin-status { color: #e2e8f0; font-size: 13px; font-weight: 500; }
   #signin-message { flex-basis: 100%; color: #fca5a5; font-size: 13px; text-align: right; }
@@ -181,6 +181,15 @@
 
   .csv { height: 32px; font-size: 13px; }
 
+  /* question chips: examples on the empty page, follow-ups under a ranking (D55) */
+  .empty { margin-top: 32px; padding: 32px; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .empty-title { margin: 0 0 4px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  .empty-sub { margin: 0 auto 16px; max-width: 60ch; color: var(--muted); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  button.chip { height: auto; min-height: 32px; padding: 6px 12px; white-space: normal; text-align: left; font-size: 13px; color: var(--fg-2);
+    border-radius: 16px; border-color: var(--border-strong); }
+  button.chip:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-tint); }
+
   @media (max-width: 640px) {
     .wrap { padding: 0 16px; }
     .answer { padding: 20px 16px; }
@@ -226,6 +235,7 @@
     <button type="submit" id="ask-button" class="primary">Ask</button>
     <button type="button" id="new">New conversation</button>
   </form>
+  <section id="empty" class="empty" aria-label="Example questions"></section>
   <div id="log" aria-live="polite"></div>
 </main>
 <script src="/app.js"></script>
@@ -246,6 +256,12 @@
     askButton.disabled = busy;
     newButton.disabled = busy;
   });
+  var empty = document.getElementById("empty");
+  empty.innerHTML = Northline.renderExamples();
+  // the examples show only while the conversation is empty
+  function showEmpty() {
+    empty.hidden = log.children.length > 0;
+  }
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Draw the sign-in bar from the session state; "Signed in." only for an accepted token.
@@ -281,6 +297,7 @@
     div.className = "turn";
     div.innerHTML = html;
     log.appendChild(div);
+    showEmpty();
     div.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     return div;
   }
@@ -302,6 +319,7 @@
   newButton.addEventListener("click", function () {
     conversationId = null;
     log.innerHTML = "";
+    showEmpty();
   });
 
   document.getElementById("ask").addEventListener("submit", function (ev) {
@@ -322,12 +340,21 @@
         entry.insertAdjacentHTML("beforeend", Northline.renderAnswer(r.body));
       } else if (Northline.messagePlace(r.kind) === "bar") {
         entry.remove();  // unanswered: the question goes back in the box, the message to the bar
+        showEmpty();
         question.value = q;
         showBar(r.message);
       } else {
         entry.insertAdjacentHTML("beforeend", '<p class="error">' + Northline.esc(r.message) + "</p>");
       }
     });
+  });
+
+  // A question chip fills the box and focuses it; it never sends (D55).
+  document.addEventListener("click", function (ev) {
+    var chip = ev.target.closest("button.chip");
+    if (!chip) return;
+    question.value = chip.getAttribute("data-fill");
+    question.focus();
   });
 
   // CSV download with the sign-in header (a plain link cannot send it).
