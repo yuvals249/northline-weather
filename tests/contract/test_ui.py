@@ -1008,3 +1008,19 @@ def test_fix_round_copy_answer_copies_the_text_and_its_data_as_of_line(make_ask_
     assert 'entry.querySelector("button.copy").copyText = Northline.copyText(r.body);' in page
     assert 'ev.target.closest("button.copy")' in page and "copy(btn.copyText)" in page
     assert "navigator.clipboard && window.isSecureContext" in page and 'document.execCommand("copy")' in page
+
+
+def test_fix_round_2_a_new_question_scrolls_to_the_top_above_the_box(api_client):
+    """Item 1 (browser review of ac19d36): after an answer, the new turn sat behind the pinned box,
+    because a turn holding only the question and 'Working on it...' could not scroll to the top.
+    The newest turn is at least the viewport minus the box, so the question can sit near the top
+    and the answer fill the space above the box; the box's real height (disclosure line included)
+    is measured and used for the scroll padding."""
+    html = api_client.get("/").text
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert "html { --box-h: 140px; scroll-padding-bottom: calc(var(--box-h) + 16px); }" in style
+    assert ".turn:last-child { min-height: calc(100vh - var(--box-h) - 40px); min-height: calc(100dvh - var(--box-h) - 40px); }" in style
+    assert "scroll-padding-bottom: 1" not in style  # no fixed guesses left
+    assert 'document.documentElement.style.setProperty("--box-h", Math.ceil(composer.getBoundingClientRect().height) + "px");' in html
+    assert "new ResizeObserver(measureBox).observe(composer);" in html
+    assert 'div.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });' in html

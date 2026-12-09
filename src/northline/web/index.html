@@ -74,15 +74,19 @@
   #log { flex: 1 0 auto; }
   #empty:not([hidden]) ~ #log { flex-grow: 0; }
   .composer { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; padding: 12px 0 12px; background: var(--bg); }
-  /* keyboard focus and in-page scrolling keep clear of the pinned box */
-  html { scroll-padding-bottom: 140px; }
+  /* keyboard focus and in-page scrolling keep clear of the pinned box: --box-h is the box's real
+     height, disclosure line included, measured by the page (fix round 2, item 1) */
+  html { --box-h: 140px; scroll-padding-bottom: calc(var(--box-h) + 16px); }
   .ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .ask input { flex: 1 1 280px; height: 40px; font-size: 15px; }
   .ask button { height: 40px; }
   .disclosure { margin: 8px auto 0; max-width: 92ch; color: var(--muted); font-size: 12px; text-align: center; }
 
   /* one turn per question: the question as a bubble, the answer as a card */
-  .turn { margin-top: 24px; }
+  .turn { margin-top: 24px; scroll-margin-top: 16px; }
+  /* the newest turn can always scroll to the top of the viewport, so its question sits near the
+     top and the answer fills the space above the box, as in a chat (fix round 2, item 1) */
+  .turn:last-child { min-height: calc(100vh - var(--box-h) - 40px); min-height: calc(100dvh - var(--box-h) - 40px); }
   .question { display: block; width: fit-content; max-width: min(80%, 72ch); margin: 0 0 12px auto; padding: 8px 16px;
     background: var(--accent-tint); border: 1px solid var(--accent-line); border-radius: 8px; color: var(--fg); font-weight: 500; }
   .pending { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 24px; color: var(--muted);
@@ -264,7 +268,6 @@
     .ask #new { display: none; }
     .composer { padding: 8px 0; }
     .disclosure { margin-top: 6px; font-size: 11px; line-height: 1.4; }
-    html { scroll-padding-bottom: 150px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before { transition: none !important; animation: none !important; }
@@ -337,6 +340,13 @@
     document.body.classList.toggle("started", started);
     question.placeholder = started ? Northline.PLACEHOLDERS.followUp : Northline.PLACEHOLDERS.empty;
   }
+  // Item 1: the box's real height, for the scroll padding and the newest turn's height
+  var composer = document.querySelector(".composer");
+  function measureBox() {
+    document.documentElement.style.setProperty("--box-h", Math.ceil(composer.getBoundingClientRect().height) + "px");
+  }
+  measureBox();
+  if (window.ResizeObserver) new ResizeObserver(measureBox).observe(composer);
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Draw the sign-in bar from the session state; "Signed in." only for an accepted token.
