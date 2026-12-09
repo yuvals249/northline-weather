@@ -1548,7 +1548,7 @@ is a configuration change only.
   in `loop.ask()` that wrote the text: `model` (the model's text passed every check),
   `guard_replaced` (it failed a check and fixed rules wrote the text from the results),
   `built_from_results` (the model gave no text after its lookups: a provider error, a spent
-  budget or empty text), `vague_question` (D58), `no_tool` (nothing was looked up, even after the
+  budget or empty text), `lookup_message` (added by the amendment below), `vague_question` (D58), `no_tool` (nothing was looked up, even after the
   re-ask), `tool_rejected` (every lookup was rejected, D38), `assistant_unavailable` (no model
   answer and no results) and `refused` (D36, D41, D44). It is in the audit line too, and
   `narrative_source` stays as it was. The page maps each reason to one badge (`BADGES` in
@@ -1572,6 +1572,18 @@ is a configuration change only.
   and the previous answer after a reload) and fix the badge case by case. Neither changes a
   recorded live result: the live evaluation reads `narrative_source`, which is unchanged. Made
   2026-12-09 (Yuval).
+  - **Amended 2026-12-09 (Yuval): no reason or wording is chosen by matching text.** The loop
+    chose between `assistant_unavailable` and `built_from_results` by comparing the narrative
+    with `template.NO_RESULT_ANSWER`, so a lookup's own message (no earlier snapshot to compare
+    with) was badged "built from what the lookups returned", and replaced model text with
+    nothing to show was badged "built from the results". Now `template.fallback()` returns the
+    text and what it was built from (`results`, `info` or `nothing`), and the reason follows from
+    that: `results` gives `built_from_results`, or `guard_replaced` when the model's text failed a
+    check; `info` gives a new reason, `lookup_message` ("A fixed reply: this is the lookup's own
+    message, and there are no results to show."); `nothing` gives `assistant_unavailable`. The
+    same kind of guess on the page, the coverage wording ("HURDAT2 covers" or "Storm Events
+    loaded for") chosen by finding "HURDAT2" in the dataset's name, now reads the engine's
+    `coverage.years_from` (`storm_events` | `hurdat2`).
 
 
 ### Our assumptions (not asked)

@@ -13,7 +13,7 @@ never zero, not applicable is not zero, configuration over code).
 
 Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
 decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
-`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T075, marked `[X]` when done).
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T076, marked `[X]` when done).
 
 ## Commands
 
@@ -103,7 +103,8 @@ cold about 30 minutes. There is no linter configured.
     no letter or digit in any script, or one filler word such as "hmm") gets
     `template.VAGUE_ANSWER_FIRST` or `_FOLLOWUP` without a model request and leaves the
     conversation as it was (D58). Every answer carries a required `narrative_reason` (which path
-    wrote the text; the page maps each to one badge) and `follow_ups` (the page's Ask next, from
+    wrote the text, set from what the template built, never by matching text; the page maps each
+    to one badge) and `follow_ups` (the page's Ask next, from
     `followups.py`: offered only if it changes the answer; a vague question reuses the previous
     answer's, or `EXAMPLE_QUESTIONS`, which must equal `EXAMPLES` in `app.js`) (D59).
     Otherwise: tool choice "auto", one re-ask with "required" if no

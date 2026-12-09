@@ -169,7 +169,7 @@ never replaces a ready snapshot. Snapshots are never edited.
 `snow_season`), `seasons` averaged over, `description`: the window in words with exact dates,
 spec D24), `coverage` (station measures: `valid_days`, `expected_days`, `missing_days`,
 `share`, `seasons_used`, `seasons_total`; event measures: `years_loaded`,
-`years_expected`, `share`, `office_gaps` (D31: `wfo`, `months` with no records at all from the
+`years_expected`, `years_from` (`storm_events` | `hurdat2`, D59), `share`, `office_gaps` (D31: `wfo`, `months` with no records at all from the
 hub's office, `months_in_window`, `usual_records`: the office's median count for each such
 month's calendar month, context only, D35), plus the note that missing reports cannot be detected and,
 when there are such months, that a 0 there is not confirmed), `source` (`dataset`,
@@ -266,7 +266,7 @@ not ranked), `unchanged_hubs`, `rankings_compared`, `window` (`history`), `note`
 ### Answer (API `/v1/ask`)
 
 `conversation_id`, `narrative`, `narrative_source` (`model` | `template`), `narrative_reason` (required,
-D59: `model` | `guard_replaced` | `built_from_results` | `vague_question` | `no_tool` | `tool_rejected` |
+D59: `model` | `guard_replaced` | `built_from_results` | `lookup_message` | `vague_question` | `no_tool` | `tool_rejected` |
 `assistant_unavailable` | `refused`; the page shows one badge per reason), `results` (list of
 `{kind, data}` with one of the above as `data`, the main result first, D30), `query` (the main
 call's validated tool input, D30), `changed` (fields of the main query that differ from the

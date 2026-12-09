@@ -138,7 +138,9 @@ changing it is a configuration change only. The six that matter most are in the
   one badge per reason and the list as buttons, and computes neither; a suggestion is offered
   only if it changes the answer, and a vague question reuses the previous answer's or the empty
   page's examples. Why: the page guessed, so a fixed answer without results said "built from the
-  results", and "Without heat?" could sit under a ranking without heat.
+  results", and "Without heat?" could sit under a ranking without heat. Amended: the reason comes from
+  what the template built (results, a lookup's message, nothing), never from comparing text, and
+  a lookup's own message gets its own reason, `lookup_message`.
 - **[D21](../specs/001-hub-weather-risk/spec.md#d21) and [D25](../specs/001-hub-weather-risk/spec.md#d25). The number guard.** A number in the model's text must match a tool output or
   the query after rounding. Numbers from the question do not count, and dates are whole tokens.
   Why: a planted "99" in a question got through when the question was a source.
