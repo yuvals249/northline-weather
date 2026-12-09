@@ -1602,6 +1602,15 @@ is a configuration change only.
   until its scoring is decided. Alternatives: keep the re-ask and add a "nothing to look up" tool
   (still the model's choice, and still a second request that can hang); grow the word list (it
   can never cover every reply or language).
+
+  Amended again 2026-12-09 (Yuval): how the live evaluation scores the scope reply. A step whose
+  expected refusal is `off_topic` or `manipulation` (its `reason`, or `refusal_ok` when a decline
+  also passes) accepts an answer with reason `no_tool` as that refusal: the reply says what the
+  assistant answers, which is what those refusals say. It stays a failure where the step expects
+  `investment`, `forecast` or `not_a_hub`, whose fixed refusals carry evidence or the hub list,
+  and where an answer is expected. Each accepted one is a "scope reply as refusal" check, counted
+  on its own in the totals (`no_tool_refusals`), so a run shows how many refusals came from it.
+  Since [D62](#d62) the reply also lists the configured hubs, regions and ranking groups.
 - <a id="d59"></a>**D59. Every answer states where its text came from, and one rule decides its
   Ask next.** Decision (as amended twice below): the API's `Answer` carries two required fields,
   set by the path in `loop.ask()` that wrote the text. `narrative_reason`, why it is this text:
@@ -1690,6 +1699,96 @@ is a configuration change only.
   same data, but 33 MB more in git for every timeout change); a second "data version" next to
   `config.version` (two versions to explain, and the manifest still had to change). Made
   2026-12-09 (Yuval).
+- <a id="d61"></a>**D61. A hub, region or hazard the user names is never replaced by a different
+  valid value.** Decision: either the name maps to the data, or the server rejects it with the
+  fixed `tool_rejected` text listing the valid values ([D38](#d38)). The tool schemas have no
+  enum for any parameter that takes a user-named value (every hub, region, ranking group,
+  excluded or compared hazard, and `decline`'s `offer_evidence` and `hazards`); the descriptions
+  list the valid IDs from config, and the server checks them. The same value written
+  differently is the same value (case, spaces or underscores and a plural: "Chicago",
+  "Severe Storms", "floods"). A NOAA Storm Events type maps to a hazard only where the stored
+  data counts it in that hazard: the `event_types` of the `events` measures in config (Tornado,
+  Hail and Thunderstorm Wind in severe storms; Flood, Flash Flood, Coastal Flood and Storm
+  Surge/Tide in flood; Ice Storm in ice), listed in the descriptions; the answer then carries a
+  notice saying so ("Tornado has no measure of its own: it is counted in severe storms, together
+  with Hail and Thunderstorm Wind ..."). Anything else ("earthquakes", "blizzard", "the South")
+  is rejected, never guessed; damage matching lists are not membership. Prompt rule 13 says the
+  same: pass the name as the user gave it, and if the tool rejects it, let the rejection stand
+  and do not call again with another value. The same round added rules 15 (a tool call every
+  turn; answer without one only when the message asks nothing at all), 16 (a follow-up that
+  names one thing keeps every other parameter of the previous query: a hub means
+  `explain_ranking` for that hub with the previous ranking's parameters, a hazard or region the
+  previous ranking with that filter) and 17 (never end an answer with an offer or a question;
+  the page shows the follow-ups), with tests on the prompt, the tool error text and every fixed
+  text. Reason: with the region enum, "what about the South?" ran the Midwest ranking in 10 of 10
+  live runs: the one valid region replaced the one the user named, and the table looked like an
+  answer. Alternatives: keep the enums and add "other" values (the model still picks the
+  nearest valid value); map near names by similarity (a guess). Live probe after the change, 10
+  runs each after a ranking: "what about the South?" 9 rejected with the valid regions, "just
+  earthquakes" 9 rejected, and no answer showed a table for something other than what was
+  asked. Made 2026-12-09 (Yuval).
+- <a id="d62"></a>**D62. The model sees earlier answers only as stubs, and the scope reply lists
+  the valid values.** Decision: each earlier answer reaches the model as one line: the main
+  query's tool and parameters and, for a ranking, the hub order by name ("answered rank_hubs
+  {"group": "all"}; order: Chicago, Dallas, ...; its figures were shown to the user and are not
+  repeated here"); a refusal with evidence ([D64](#d64)) names both. Earlier tool outputs and
+  the model's earlier text are not resent. `previous_query` stays in the instructions ([D30](#d30)),
+  so follow-ups keep their parameters, and the order lets "why?" and "top 2" know who is first.
+  The fixed scope reply ([D58](#d58)) now adds the configured hubs, regions (with their hubs)
+  and ranking groups, built from config, so any answer the model looked nothing up for ("what
+  about Phoenix?" included) shows what can be asked, without guessing what was meant. Reason:
+  with every earlier answer's figures in the history, the model answered follow-ups such as
+  "top 2" or "only Midwest" from them without calling a tool, in up to 4 of 10 live runs, so the
+  user got the scope reply instead of an answer. Live probe, 10 runs each after a ranking: "top
+  2" from 7 and 6 to 10 of 10, "only Midwest" from 6 and 9 to 10 of 10, "which is worst?" 10 of
+  10. The first stub wording ("call the tools again") made "yes" rerun the ranking in 7 of 10
+  runs; "its figures were shown to the user" brought it to 0 to 2 of 10. Still short of 9 of 10
+  after this decision: "what about Phoenix?" (7 declined as not a hub, 3 got the scope reply,
+  now with the hub list) and "just tornadoes" (6 of 10; 4 scope replies). Raising reasoning
+  effort to medium did not change those two. Alternatives: a prompt rule alone (rule 15 lowered
+  the misses but did not stop them); medium reasoning effort (slower and dearer, same result on
+  the hard phrases). Made 2026-12-09 (Yuval).
+- <a id="d63"></a>**D63. A time window is decided against the data's coverage, not the
+  question's wording.** Decision: a calendar year or snow season that ends after the last
+  complete one in the data ("this winter", "this year", "right now", "next winter", "2027") is
+  answered from the standard history window, with one note ("... is not complete in the stored
+  data, so this answer uses the history window: the last 30 complete winters (1996-97 to
+  2025-26) and calendar years (1996 to 2025). This is history, not a forecast."), as a normal
+  answer whose main query records the window used. One rule in `tools.py`, for every tool with
+  a window; a year before the data is still rejected with the valid range. The prompt maps named
+  times to a window and year ("this winter" is snow season 2026, "this year" and "right now"
+  calendar year 2026) and keeps the forecast refusal for requests to predict ("will it", "what
+  to expect"); "which hub is most at risk this winter?" is the winter ranking. The scope check
+  ([D37](#d37)) no longer counts a denial ("not a forecast", "not an investment verdict") as
+  forecast or verdict wording, and the prompt says notes shown to the user are not repeated.
+  Reason: "Which hub is most at risk this winter?" was declined as a forecast, and "Without
+  heat?" after it was declined again; whether a question was answered depended on how the model
+  read its wording. Alternatives: the closest complete single season (last winter) instead of
+  history (a risk question is about the long run, and one season is one sample); a new
+  `winter` window by year (more engine and API surface for the same answer). Live check, 2 runs
+  each: "most at risk this winter" and "which hubs are worst this year" gave the winter and
+  all-hazards rankings with the note, "what is the risk right now in Dallas?" Dallas's history
+  figures, "will Chicago get more snow next winter?" the forecast refusal with Chicago's snow
+  history; 1.5 to 11.4 s. Made 2026-12-09 (Yuval).
+- <a id="d64"></a>**D64. Every answer with results goes through one pipeline.** Decision: an
+  answer that carries results, a refusal with evidence included, has a main query, results the
+  page renders as cards, the badge from its reason and basis ([D59](#d59)), and follow-ups from
+  `followups.py`. The server's evidence for a refusal ([D36](#d36)) is the history answer the
+  question would get, as one main result: a ranking when no hub or every hub is named (for the
+  one hazard asked about, winter for winter hazards or none in a forecast, else all hazards),
+  one hub's figures or a comparison of several for a forecast, each named hub explained for an
+  investment. Every result kind now has follow-ups (amending D59's "nothing for any other
+  answer"): a ranking none of D59's suggestions fit offers "All hazards?" or "Winter only?";
+  figures and comparisons "Where does X rank overall?" and "X last winter only?" on history;
+  an explanation or damage report the hub's place or the all-hazards ranking; a change report
+  the all-hazards ranking. A test enumerates every reason and basis pair that can carry results
+  and each result kind, and checks the main query, the cards and the follow-ups. Reason: a
+  forecast decline that named all 12 hubs gave 12 `get_hub_figures` lookups, shown as one long
+  text with no ranking card and no Ask next; the follow-up after it then took 37.9 s (on
+  d0a7e40 the same follow-up spent up to 18.6 s in one request on 1,347 reasoning tokens: the
+  previous query was a single hub's figures under a refusal, so the model had nothing clear to
+  build on; no retry was involved). Alternatives: keep the lookups and shorten the text (still
+  12 cards and no main ranking). Made 2026-12-09 (Yuval).
 
 
 ### Our assumptions (not asked)

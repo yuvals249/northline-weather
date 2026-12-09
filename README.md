@@ -115,13 +115,33 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 | `GET /v1/changes` | What changed between two data snapshots |
 | `GET /v1/meta` | Hubs, regions, hazards and the current snapshot |
 
+### See a change report
+
+The repository ships one snapshot, so `GET /v1/changes` has nothing to compare and answers 404.
+The change-report test builds a second fixture snapshot with two known edits (Alpha has one more
+snow day in winter 2022-23; Charlie's snowfall is blank for two winters, so Charlie leaves the
+winter and all-hazards rankings) and checks the report. To keep its two snapshots and look at the
+report yourself:
+
+```bash
+uv run pytest tests/unit/test_changes.py -v --basetemp=var/changes   # 9 tests; keeps the snapshots
+NORTHLINE_CONFIG=tests/fixtures/config NORTHLINE_SNAPSHOTS=var/changes/two0 \
+  NORTHLINE_TOKENS="analyst1:demo-token" uv run northline serve
+curl -H "Authorization: Bearer demo-token" http://127.0.0.1:8000/v1/changes
+```
+
+The report lists the changed figures and positions from `20261130T000000Z` to
+`20261207T000000Z`. On the demo page (with the xAI key in `.env` and `--env-file .env`), ask
+"What changed for Charlie?" to see it as a table. `var/` is gitignored, and pytest replaces
+`var/changes` on each run.
+
 ## Test
 
 ```bash
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 767 tests and runs in about 13 seconds. A fixture blocks every network
+The offline suite has 857 tests and runs in about 13 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;

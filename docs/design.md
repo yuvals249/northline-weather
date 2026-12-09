@@ -37,13 +37,14 @@ defend.
   (17 of 30 winters have snowfall data, and 24 are needed).
 - **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
   to 7th without it.
-- **Offline tests:** 767 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
+- **Offline tests:** 857 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
 - **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
   - run 3, with the two D44 cases: 105 of 105;
-  - run 4, after D53 (current): 104 of 105, held-out 37 of 42 (first run 39 of 42); the new
-    losses are xAI timeouts;
+  - run 4, after D53: 104 of 105, held-out 37 of 42 (first run 39 of 42); the losses were xAI
+    timeouts;
+  - run 5, after D57 to D64 (current): 105 of 105, held-out 39 of 42 (the same 3 xAI blocks);
   - extraction probe: 14 of 15 (93%).
 - **Live, grok-4.3:** 98 of 105 on the main set. In a same-commit held-out rerun used only to
   compare the models (D47), both pass 38 of 42; grok-4.7 is about twice as fast, so it stays the
@@ -104,13 +105,13 @@ In the table below, quotes are from the assignment brief.
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
 | Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 767 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 857 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
 layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
-an audit log, a demo page (D55), a CSV export, a command line, the evaluation (767 offline tests
+an audit log, a demo page (D55), a CSV export, a command line, the evaluation (857 offline tests
 and three live sets), and Docker Compose packaging with settings from environment variables
 (D48-D51). Section 4 shows how they fit.
 
@@ -302,12 +303,12 @@ src/northline/
   api/                  app.py, auth.py, models.py, csv_export.py
   web/                  index.html, app.js, favicon.svg (demo page)
   cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (441), eval/ (223), contract/ (76), integration/ (17),
+tests/                  unit/ (450), eval/ (304), contract/ (76), integration/ (17),
                         regression/ (8), top level (2: fixture and network block),
                         docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
 specs/001-hub-weather-risk/   spec, plan, research, data model, contracts, quickstart, tasks
-docs/                   design.md (this document), decisions.md (D1-D59)
+docs/                   design.md (this document), decisions.md (D1-D64)
 Dockerfile, compose.yaml, .env.example   the container and its settings (D48-D51)
 ```
 
@@ -345,13 +346,14 @@ detailed in
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 13 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 767 tests pass |
+| Offline suite, every change, about 13 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 857 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |
 | Held-out set (D42), frozen before its first run | Whether the fixes generalise | 39 of 42 (93%), grok-4.7's held-out figure |
 | Held-out rerun on one commit (D47, T053) | grok-4.7 against grok-4.3 on unseen questions; for the comparison only | 38 of 42 (90%) each |
-| Run 4 and held-out rerun after D53 | A tool-output change; grok-4.7 only | 104 of 105; held-out 37 of 42 (current) |
+| Run 4 and held-out rerun after D53 | A tool-output change; grok-4.7 only | 104 of 105; held-out 37 of 42 |
+| Run 5 and held-out rerun after D57 to D64 | Prompt, schema, history and window changes; grok-4.7 only | 105 of 105; held-out 39 of 42 (current) |
 | Extraction probe (D43) | Whether our own leak check holds | 14 of 15 (93%) |
 
 **What the failures taught.**
@@ -431,6 +433,53 @@ whatever the model writes is enforced in code and tested offline.
   missing event report is not. Periods within 6 months of the snapshot are flagged.
 - **The completeness rule (90% of days, 80% of seasons) is our own assumption.** It has not been
   checked against WMO guidance. The thresholds (D2-D9) are ours too, and they are configuration.
+- **Hurricanes rest on very few storms (D7).** At the configured 50 nmi and 64 kt, 5 storms in
+  30 years count: Miami 3 and Houston 2; every other hub has none (and is "not applicable"
+  except Atlanta, Memphis and Dallas, which are also configured not applicable). Hits per hub,
+  computed from the loaded HURDAT2 for 1996-2025:
+
+  | Setting | Miami | Houston | Atlanta | Memphis | Dallas | Total |
+  |---|---|---|---|---|---|---|
+  | 50 nmi, 64 kt (configured) | 3 | 2 | 0 | 0 | 0 | 5 |
+  | 100 nmi, 64 kt | 8 | 5 | 2 | 0 | 0 | 15 |
+  | 50 nmi, 34 kt | 8 | 7 | 0 | 1 | 0 | 16 |
+  | 100 nmi, 34 kt | 20 | 13 | 3 | 2 | 1 | 39 |
+
+  Miami stays the highest in every setting, so its scaled figure stays 1.0. Houston's moves from
+  0.67 to 0.63, 0.88 or 0.65, which changes its all-hazards score by about -0.006, +0.030 or
+  -0.002 (weight 1/7, other measures unchanged). At 50 nmi and 34 kt Houston would rise from 4th
+  (0.4300) to 2nd (about 0.460, between Chicago 0.4652 and Dallas 0.4505); in the other settings
+  it stays 4th. One storm more or less at Houston moves its hurricane figure by half. The
+  hubs configured not applicable stay at 0 whatever the setting (D19).
+- **Miami's flood days jump in 2015, and it looks like a reporting change (D8, D14).** Miami
+  averaged 1.79 flood event days a year in 1996-2014 and 14.45 in 2015-2025, 8 times more, while
+  days with 2 in or more of rain at Miami International Airport stayed level (6.47 and 6.64 a
+  year; GHCN-Daily PRCP, flagged days left out). The jump starts with Coastal Flood records for
+  the coastal zone (13 days in 2015, none before 2015 in the window) and continues with Flood
+  records for the county from 2018. Tidal ("king tide") flooding did become more frequent in
+  those years, so not all of it need be reporting, but heavy rain did not change, and the station
+  data cannot separate the two. Miami's 30-year flood figure (about 6.4 days a year) is about 3.6
+  times its 1996-2014 rate. The same quick check on the other hubs (flood event days and days
+  with 2 in or more of rain, 1996-2014 against 2015-2025):
+
+  | Hub | Flood days, before | After | Heavy-rain days, before | After |
+  |---|---|---|---|---|
+  | Chicago | 5.21 | 8.73 | 1.58 | 0.91 |
+  | Minneapolis | 2.00 | 0.64 | 1.47 | 0.91 |
+  | Kansas City | 4.89 | 2.73 | 2.21 | 2.64 |
+  | Columbus | 3.58 | 2.91 | 1.58 | 1.18 |
+  | Denver | 0.89 | 0.73 | 0.32 | 0.27 |
+  | Dallas | 4.74 | 5.64 | 2.42 | 4.09 |
+  | Houston | 4.58 | 6.18 | 5.00 | 4.45 |
+  | Miami | 1.79 | 14.45 | 6.47 | 6.64 |
+  | Memphis | 5.53 | 4.82 | 4.53 | 4.45 |
+  | Los Angeles | 4.79 | 3.64 | 1.79 | 1.55 |
+  | Seattle | 1.16 | 0.18 | 0.63 | 0.64 |
+  | Atlanta | 2.89 | 1.91 | 2.68 | 3.82 |
+
+  Only Miami's change is large and unexplained by rain. Chicago's flood days rose by two thirds
+  while its heavy-rain days fell, which also suggests a reporting change, at a smaller scale;
+  Seattle's and Minneapolis's fell. Nothing is corrected: the figures are what NOAA recorded.
 - **Reported damage** has the limitations in [section 8](#8-reported-losses).
 
 **The assistant**
@@ -452,6 +501,17 @@ whatever the model writes is enforced in code and tested offline.
 
 ## 11. Future directions
 
+- **Saying when scores are too close to matter.** Scores are averages of scaled figures, and the
+  hurricane and flood checks in [section 10](#10-limitations) show that one storm or a change in
+  reporting can move a hub by 0.03. Today the ranking shows Chicago 0.4652, Dallas 0.4505 and
+  Kansas City 0.4472 as 1st, 2nd and 3rd; a gap that small is not meaningful. A future version
+  could mark hubs whose scores are within a stated margin as tied for the purpose of a decision,
+  with the margin derived from how much the scores move under reasonable threshold changes.
+- **A permanent replay link per answer.** Every answer already records its snapshot, config
+  version and main query, and the engine gives the same result for the same three. A link that
+  stores those (not the text) would let an analyst or the committee reopen exactly the figures
+  behind an answer months later, even after newer snapshots exist, as long as the snapshot is
+  kept.
 - **A quiet-or-missing classifier for empty office months (D35).** A few months confirmed either
   way (by NWS offices, or by Northline's closure records) could calibrate a rule from the usual
   count, the neighbouring months and nearby years. Clearly quiet months could then stop being

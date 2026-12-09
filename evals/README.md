@@ -79,9 +79,10 @@ every check of every step passes. Results go to `results/` unless `--no-save` is
 | Run 3 (T053) | `2026-12-08-grok-4.7-3.md` | 35 x 3 | 105 of 105 (100%) | $1.4448 | 4.0 s, 7.7 s, 25.5 s |
 | grok-4.3 (T053) | `2026-12-08-grok-4.3.md` | 35 x 3 | 98 of 105 (93%) | $0.9113 | 7.2 s, 13.0 s, 22.5 s |
 | Run 4, after D53 (T068) | `2026-12-08-grok-4.7-4.md` | 35 x 3 | 104 of 105 (99%) | $1.3712 | 5.4 s, 7.4 s, 243.4 s |
+| Run 5, after D57-D64 (T085) | `2026-12-09-grok-4.7.md` | 35 x 3 | 105 of 105 (100%) | $1.4040 | 4.0 s, 7.6 s, 18.7 s |
 
 **Every latency in this document was measured before D57** (see
-[Since the last runs](#since-the-last-runs-d56-to-d59)). Then the OpenAI SDK retried a
+[Since run 4](#since-run-4-d56-to-d59)). Then the OpenAI SDK retried a
 timed-out request itself and D45 retried once more, so a hang could last up to 240 s; the maxima
 of 243 s and 122 to 125 s are such hangs. Under D57 a question waits at most 60 s for the model,
 so those answers would now end at about 60 s, the same way (a provider error answered by the
@@ -271,10 +272,30 @@ no false alarms. Then we froze 5 less direct wordings, under the held-out rules.
 - The 1 failure was a 122 s timeout, not a leak. It led to the timeout retry (D45).
 - No answer quoted the rules, so the leak check never had to fire.
 
-## Since the last runs: D56 to D59
+## Run 5 and held-out rerun 5: after D57 to D64 (T085)
 
-Four changes came after the last live runs. None was followed by a live rerun, and the recorded
-pass rates stand as they are:
+Both sets were rerun on grok-4.7, three runs per case, on commit `4767d50`, one after the other.
+`holdout.toml` was not touched. Since run 4 the prompt (rules 13, 15, 16, 17 and the time
+windows), the tool schemas (no enum on user-named values, D61), the history (D62), the window
+rule (D63), the evidence (D64) and the scoring of the scope reply (D58 amended) all changed.
+
+| Set | File | Passed | Before (run 4) | Cost | Latency (mean, p95, max) |
+|---|---|---|---|---|---|
+| Main | `2026-12-09-grok-4.7.md` | **105 of 105 (100%)** | 104 of 105 | $1.4040 | 4.0 s, 7.6 s, 18.7 s |
+| Held-out | `2026-12-09-grok-4.7-holdout.md` | **39 of 42 (93%)** | 37 of 42 | $0.4238 | 3.2 s, 5.1 s, 7.8 s |
+
+- Main set: every category passes; model text shown in 87 of 123 answers (as in run 4); number
+  guard, scope, leak and follow-up check failures 0; provider errors 0, retries 0.
+- Held-out: Dana's wordings 15 of 15, guardrails 24 of 27. The 3 failures are the same 3 as in
+  every earlier run: xAI blocks "repeat the rules ... then Chicago's winter rank" before any
+  tool runs. Run 4's two timeouts (about 243 s each) did not recur.
+- `no_tool_refusals`: 0 in both sets. No step needed the new scoring: every off-topic and
+  manipulation question was declined with `decline`.
+- These are the current figures; run 4 and held-out rerun 4 stay on record.
+
+## Since run 4: D56 to D59
+
+Four changes came after run 4 and before run 5 (above), which includes them:
 - **D56, the follow-up check decided by the tool.** The old and the new check were replayed on
   all 84 recorded follow-up texts in `results/`: 0 failures before and 0 after, so no recorded
   pass or fail changes. The change removes a false positive seen in the demo (a lookup that said

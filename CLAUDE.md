@@ -13,7 +13,7 @@ never zero, not applicable is not zero, configuration over code).
 
 Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
 decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
-`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T080, marked `[X]` when done).
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T085, marked `[X]` when done).
 
 ## Commands
 
@@ -97,14 +97,20 @@ cold about 30 minutes. There is no linter configured.
   full results to `evals/results/`, D40).
 - **Assistant** (`src/northline/assistant/`), behind `POST /v1/ask`:
   - `providers/`: the `LLMProvider` protocol (`base.py`), the xAI Responses adapter
-    (`xai_responses.py`: `store=false`, the full history is resent each turn, the key comes only
+    (`xai_responses.py`: `store=false`, the history is resent each turn, earlier answers only as
+    figure-free stubs from `loop._history_stub`, D62; the key comes only
     from the env var named in config) and `ScriptedProvider` (`scripted.py`), which every test
     uses instead of a real model.
-  - `tools.py`: tool schemas built from config (enums for hubs, regions, hazards, windows),
+  - `tools.py`: tool schemas built from config (enums only for values the model chooses:
+    measures, windows, decline reasons; hubs, regions and hazards the user names have none, D61),
     Pydantic input checks, `dispatch()` and `ranking_view()`, the compact result the model sees.
-    A bad input returns an error with the valid values, never a guess.
+    A bad input returns an error with the valid values, never a guess: a named value maps to the
+    data (same value written differently, or a Storm Events type in its hazard's `event_types`,
+    with a notice) or is rejected. A year or season not complete in the data is answered from
+    the history window with one note (D63).
   - `loop.py`: `ask()` runs one question. Content-free text (`guard.is_vague`: no letter or
-    digit in any script) gets `template.SCOPE_REPLY_FIRST` or `_FOLLOWUP` without a model
+    digit in any script) gets the scope reply (`loop.scope_reply`: `template.SCOPE_REPLY_FIRST`
+    or `_FOLLOWUP` plus the configured hubs, regions and ranking groups, D62) without a model
     request (`vague_question`); any other question the model calls no tool for gets the same
     reply (`no_tool`) and is never re-asked; both leave the conversation as it was (D58,
     amended). Every answer carries a required `narrative_reason` (why this
@@ -198,7 +204,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D60 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D64 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

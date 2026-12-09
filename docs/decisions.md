@@ -1,4 +1,4 @@
-# Decisions D1-D59
+# Decisions D1-D64
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -98,6 +98,15 @@ changing it is a configuration change only. The six that matter most are in the
 
 ## Answers and conversations
 
+- **[D62](../specs/001-hub-weather-risk/spec.md#d62). Earlier answers reach the model as stubs
+  without figures, and the scope reply lists the valid values**: the main query and a ranking's
+  hub order by name, never earlier figures or text; the reply adds the configured hubs, regions
+  and ranking groups. Why: the model answered "top 2" from earlier figures without a tool, so
+  the user got the scope reply.
+- **[D64](../specs/001-hub-weather-risk/spec.md#d64). Every answer with results goes through one
+  pipeline**: a main query, cards, the badge and follow-ups for every result kind; a refusal's
+  evidence is one main history result, never a list of lookups. Why: a forecast refusal naming
+  every hub showed 12 lookups as one long text with no card and no Ask next.
 - **[D10](../specs/001-hub-weather-risk/spec.md#d10). "Why does Dallas keep showing up so high?" is explained against the all-hazards
   ranking**, with the winter position given too. Why: Dallas gets little snow, so "so high"
   most likely means a list with heat and severe storms.
@@ -132,10 +141,20 @@ changing it is a configuration change only. The six that matter most are in the
   The reply says what the assistant answers, so it also serves as a refusal. Why: the forced
   re-ask made the model rerun the previous query, and the first version's filler-word list
   could not cover every reply or language; in 801 recorded steps the re-ask rescued no real
-  question (amended 2026-12-09).
+  question (amended 2026-12-09). The live evaluation accepts the scope reply as an off_topic or
+  manipulation refusal only, counted on its own as `no_tool_refusals` (amended again).
 
 ## Guardrails
 
+- **[D61](../specs/001-hub-weather-risk/spec.md#d61). A hub, region or hazard the user names is
+  never replaced by a different valid value**: no enum on any user-named parameter; the server
+  maps the same value written differently, maps a Storm Events type only where the data counts
+  it in a hazard (with a notice), and rejects anything else with the valid values. Why: the
+  region enum made "what about the South?" run the Midwest ranking in 10 of 10 live runs.
+- **[D63](../specs/001-hub-weather-risk/spec.md#d63). A time window is decided against the
+  data's coverage, not the wording**: a year or season not complete in the data is answered from
+  the history window with one "history, not a forecast" note; only a request to predict is a
+  forecast refusal. Why: "Which hub is most at risk this winter?" was declined as a forecast.
 - **[D59](../specs/001-hub-weather-risk/spec.md#d59). Every answer states why it is this text
   (`narrative_reason`) and what the text was built from (`narrative_basis`), and one server rule
   decides its Ask next (`follow_ups`)**: only the twelve possible pairs are accepted; the badge is

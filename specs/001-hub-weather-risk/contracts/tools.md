@@ -2,10 +2,14 @@
 
 The tools the LLM may call. All are read-only wrappers over the same engine functions as the
 structured API endpoints in [api.md](api.md). Each tool is defined with a JSON schema that sets
-`additionalProperties: false`, with enums for hubs, regions, hazards, measures and windows. xAI
+`additionalProperties: false`, with enums for the values the model chooses (measures, windows,
+decline reasons). Hubs, regions and hazards the user names have no enum (D61): the descriptions
+list the valid IDs, and the server maps the same value written differently, maps a Storm Events
+type only where the data counts it in a hazard (with a notice), and rejects anything else. xAI
 documents no strict-schema mode, so every input is validated with our own Pydantic models before
-running (types, enums, `year` within the configured history); an invalid input returns an error
-result listing valid values. There are no tools that write data, fetch URLs or run code.
+running (types, enums, `year`: a year before the history is an error, a year or season not
+complete in the data is answered from the history window with one note, D63); an invalid input
+returns an error result listing valid values. There are no tools that write data, fetch URLs or run code.
 
 The Output column names the structured result the server records in the answer's `results`
 (the same object the mapped endpoint returns). The model itself receives a compact view of it,
