@@ -551,7 +551,12 @@ AVAILABLE_KINDS: tuple[str, ...] = ("station", "events", "hurricane")
 
 
 class UnknownHub(KeyError):
-    pass
+    """`hubs`: the names that are not hubs (D59 amended: callers read this, never the message);
+    empty when the error is about something else, such as two hubs that must differ."""
+
+    def __init__(self, message: str, hubs: list[str] | tuple[str, ...] = ()):
+        super().__init__(message)
+        self.hubs = list(hubs)
 
 
 class UnknownMeasure(KeyError):
@@ -602,7 +607,7 @@ def lookup(
     """Figures for one hub over one window; with no measures, every available measure."""
     hub_ids = [h.id for h in cfg.hubs]
     if hub_id not in hub_ids:
-        raise UnknownHub(f"unknown hub {hub_id!r}; valid: {', '.join(hub_ids)}")
+        raise UnknownHub(f"unknown hub {hub_id!r}; valid: {', '.join(hub_ids)}", [hub_id])
     valid = available_measures(cfg)
     measure_ids = list(dict.fromkeys(measure_ids)) or valid
     unknown = [m for m in measure_ids if m not in valid]

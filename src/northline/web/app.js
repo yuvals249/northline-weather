@@ -544,35 +544,44 @@
     return a.narrative + "\n\nData as of " + a.data_as_of + ", snapshot " + a.snapshot_id;
   }
 
-  // D59: the API states where each answer's text came from (narrative_reason); the page maps each
-  // reason to one badge and never guesses. "model" says what the number guard did (D21, D25): each
-  // number in the text is found in the results; it does not claim more than that.
-  var BADGES = {
-    model: "",  // built from the guard fields in sourceBadge
-    guard_replaced: "This text was built from the results by fixed rules",
-    built_from_results: "This text was built by fixed rules from what the lookups returned; the model gave no text of its own.",
-    lookup_message: "A fixed reply: this is the lookup's own message, and there are no results to show.",
-    vague_question: "A fixed reply: this question had nothing to look up, so the model was not asked.",
-    no_tool: "A fixed reply: the model did not look anything up, so there are no results to show.",
-    tool_rejected: "A fixed reply: every lookup the model asked for was rejected, so there are no results to show.",
-    assistant_unavailable: "A fixed reply: the assistant could not answer this time, so there are no results to show.",
-    refused: "A fixed reply: this question is outside what the assistant answers.",
+  // D59 (amended): the API states two facts about each answer's text: why it is this text
+  // (narrative_reason) and what it was built from (narrative_basis). The badge is one sentence for
+  // each, so every pair the server can send reads true without listing pairs; the page infers
+  // nothing. The "model" basis says what the number guard did (D21, D25): each number in the text
+  // is found in the results; it does not claim more than that.
+  var REASON_TEXT = {
+    model: "",
+    guard_replaced: "The model's text was not used",  // the check that failed is added in sourceBadge
+    provider_failed: "The model gave no usable answer (a provider error, the time limit or no text).",
+    vague_question: "This question had nothing to look up, so the model was not asked.",
+    no_tool: "The model did not look anything up.",
+    tool_rejected: "Every lookup the model asked for was rejected.",
+    refused: "This question is outside what the assistant answers.",
+  };
+  var BASIS_TEXT = {
+    model: "",  // the number guard's sentence, from the guard fields in sourceBadge
+    results: "The text was written by fixed rules from the results.",
+    lookup_message: "The text is the lookup's own message; there are no results to show.",
+    nothing: "The text is a fixed reply; there are no results to show.",
   };
 
   function sourceBadge(a) {
     var g = a.guard || {};
-    if (a.narrative_reason === "model") {
-      var n = g.numbers_checked;
-      return n ? n + " number" + (n === 1 ? "" : "s") + " in this text, each found in the results" : "Written by the model; no numbers to check";
-    }
+    var reason = REASON_TEXT[a.narrative_reason] || "";
     if (a.narrative_reason === "guard_replaced") {
-      var why = " (the model's text named a number not found in the results)";
-      if (g.leak_check && g.leak_check.indexOf("failed") === 0) why = " (the model's text repeated its instructions)";
-      else if (g.scope_check && g.scope_check.indexOf("failed") === 0) why = " (the model's text read like an investment verdict or a forecast)";
-      else if (g.followup_check && g.followup_check.indexOf("failed") === 0) why = " (the model's text claimed a change the query does not contain)";
-      return BADGES.guard_replaced + why + ".";
+      // guard check results are a defined contract: "passed", or "failed: ..." (contracts/api.md)
+      var why = " (it named a number not found in the results).";
+      if (g.leak_check && g.leak_check.indexOf("failed") === 0) why = " (it repeated its instructions).";
+      else if (g.scope_check && g.scope_check.indexOf("failed") === 0) why = " (it read like an investment verdict or a forecast).";
+      else if (g.followup_check && g.followup_check.indexOf("failed") === 0) why = " (it claimed a change the query does not contain).";
+      reason += why;
     }
-    return BADGES[a.narrative_reason] || "";
+    var basis = BASIS_TEXT[a.narrative_basis] || "";
+    if (a.narrative_basis === "model") {
+      var n = g.numbers_checked;
+      basis = n ? n + " number" + (n === 1 ? "" : "s") + " in this text, each found in the results" : "Written by the model; no numbers to check";
+    }
+    return [reason, basis].filter(Boolean).join(" ");
   }
 
   function renderAnswer(a) {
@@ -582,14 +591,11 @@
     html += '<div class="narrative">' + a.narrative.split(/\n+/).map(function (p) {
       return "<p>" + esc(p) + "</p>";
     }).join("") + "</div>";
-    html += '<p class="meta source-note' + (a.narrative_reason === "model" ? " trust" : "") + '">' + esc(sourceBadge(a)) + "</p>";
+    html += '<p class="meta source-note' + (a.narrative_basis === "model" ? " trust" : "") + '">' + esc(sourceBadge(a)) + "</p>";
     // the page attaches copyText(a) to the button, so the text is not repeated in the markup
     html += '<button type="button" class="copy">Copy answer</button>';
-    // D54: the server puts the newer-snapshot sentence in the narrative too, so a notice the
-    // narrative already says is not printed again
-    (a.notices || []).forEach(function (n) {
-      if (a.narrative.indexOf(n) === -1) html += '<p class="note notice">' + esc(n) + "</p>";
-    });
+    // D54, D59 amended: the server puts every notice in the narrative by construction, so the page
+    // prints none separately and never searches the text for one
     // D32 as amended (fix round): the line compares two answers of the same kind; after a
     // different question type (a lookup after a ranking) every parameter differs, so it is noise
     if (a.changed && a.changed.length && a.changed.indexOf("tool") === -1) {
@@ -866,7 +872,7 @@
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, copyText: copyText, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, BADGES: BADGES, sourceBadge: sourceBadge, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, copyText: copyText, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, REASON_TEXT: REASON_TEXT, BASIS_TEXT: BASIS_TEXT, sourceBadge: sourceBadge, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

@@ -37,10 +37,14 @@ STATUS_WORDS = {
 
 
 class ToolInputError(ValueError):
-    def __init__(self, message: str, valid: list[str] | None = None):
+    """`unknown_hubs` (D59 amended): the names that are not hubs, when that is the error; the
+    template reads it to answer as for a place that is not a hub (D44), never the message."""
+
+    def __init__(self, message: str, valid: list[str] | None = None, unknown_hubs: list[str] | None = None):
         super().__init__(message)
         self.message = message
         self.valid = valid
+        self.unknown_hubs = unknown_hubs or []
 
 
 class _Input(BaseModel):
@@ -750,7 +754,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             try:
                 lk = lookup(cfg, snapshot, inp.hub_id, inp.measures, inp.window, inp.year)
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except UnknownMeasure as exc:
                 raise ToolInputError(exc.args[0], available_measures(cfg)) from exc
             except WindowError as exc:
@@ -772,7 +776,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             try:
                 comp = compare(cfg, snapshot, inp.hub_ids, inp.hazards, inp.window, inp.year)
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except UnknownHazard as exc:
                 raise ToolInputError(exc.args[0], list(cfg.hazards)) from exc
             except WindowError as exc:
@@ -792,7 +796,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             try:
                 rep = changes(cfg, snapshot.path.parent, snapshot.snapshot_id, None, inp.hub_id)
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except NoEarlierSnapshot as exc:
                 msg = exc.args[0]
                 return ToolResult(name, True, {"no_earlier_snapshot": True, "message": msg}, kind="info", summary=msg)
@@ -812,7 +816,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             try:
                 dmg = damage(cfg, snapshot, inp.hub_ids, inp.measures, inp.window, inp.year)
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except UnknownMeasure as exc:
                 raise ToolInputError(exc.args[0], list(cfg.settings.damage.measures)) from exc
             except WindowError as exc:
@@ -836,7 +840,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                     inp.window, inp.year,
                 )
             except UnknownHub as exc:
-                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs]) from exc
+                raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except HubNotInView as exc:
                 raise ToolInputError(exc.args[0], list(cfg.region(inp.region).hubs) if inp.region else None) from exc
             return ToolResult(
@@ -854,7 +858,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             hubs = [h.id for h in cfg.hubs]
             unknown = sorted(set(inp.offer_evidence) - set(hubs))
             if unknown:
-                raise ToolInputError(f"unknown hubs {unknown}", hubs)
+                raise ToolInputError(f"unknown hubs {unknown}", hubs, unknown)
             bad = sorted(set(inp.hazards) - set(cfg.hazards))
             if bad:
                 raise ToolInputError(f"unknown hazards {bad}", list(cfg.hazards))
@@ -877,5 +881,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
         output: dict[str, Any] = {"is_error": True, "error": exc.message}
         if exc.valid:
             output["valid"] = exc.valid
+        if exc.unknown_hubs:
+            output["unknown_hubs"] = exc.unknown_hubs
         output["instruction"] = "Do not guess. Use only the valid values, or ask the user."
         return ToolResult(name, False, output, validation=f"error: {exc.message}", summary="invalid input")

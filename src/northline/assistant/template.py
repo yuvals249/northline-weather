@@ -37,14 +37,14 @@ NO_RESULT_ANSWER = (
     "I could not answer this question with the assistant right now. The structured endpoints work "
     "without it: GET /v1/rankings/winter (add ?region=midwest for the Midwest) and GET /v1/meta."
 )
-_UNKNOWN_HUBS = re.compile(r"^unknown (?:or missing )?hubs? ")
 
 
 def tool_error_text(errors: list[dict[str, Any]], hub_names: list[str] | None = None, hub_ids: list[str] = ()) -> str:
     """D38: no tool call succeeded, so nothing in the data answers the question. If the calls
-    failed only on unknown hubs, the same sentence as a not_a_hub refusal (D44)."""
-    if errors and hub_names and all(_UNKNOWN_HUBS.match(e.get("error", "")) for e in errors):
-        named = [n for e in errors for n in re.findall(r"'([^']+)'", e["error"])]
+    failed only on unknown hubs, the same sentence as a not_a_hub refusal (D44). Which calls
+    those are comes from each error's `unknown_hubs`, never from its message (D59 amended)."""
+    if errors and hub_names and all(e.get("unknown_hubs") for e in errors):
+        named = [n for e in errors for n in e["unknown_hubs"]]
         return not_a_hub_text(clean_places(named, hub_names, hub_ids), hub_names)
     first = errors[0] if errors else {"error": "the request could not be matched to the data"}
     text = f"I could not match the question to the stored data: {first['error']}."
@@ -204,7 +204,7 @@ def _coverage(fig: dict[str, Any]) -> str:
         return ""
     if c["valid_days"] is not None:
         text = f"{c['valid_days']} of {c['expected_days']} days with data, {c['missing_days']} missing (not counted as 0)"
-    elif fig["source"]["dataset"].startswith("NHC HURDAT2"):
+    elif c.get("years_from") == "hurdat2":  # the engine says which dataset (D59 amended)
         text = f"HURDAT2 covers {c['years_loaded']} of {c['years_expected']} years"
     else:
         text = f"Storm Events loaded for {c['years_loaded']} of {c['years_expected']} years"

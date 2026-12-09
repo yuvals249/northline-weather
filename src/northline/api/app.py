@@ -306,6 +306,7 @@ def create_app(
                 "narrative": a.narrative,
                 "narrative_source": a.narrative_source,
                 "narrative_reason": a.narrative_reason,  # D59
+                "narrative_basis": a.narrative_basis,  # D59 amended
                 "tool_calls": outcome.tool_calls,
                 "guard": a.guard.model_dump(),
                 "refused": a.refused,

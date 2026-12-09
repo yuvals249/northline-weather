@@ -36,7 +36,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from northline.assistant import followups
 from northline.assistant import guard as guard_mod
@@ -50,29 +50,36 @@ from northline.snapshot import Snapshot
 
 RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage", "changes")
 
-# D59: where an answer's text came from, stated on every answer so the page never guesses:
-#   model                  the model's text, which passed every check
-#   guard_replaced         the model's text failed a check (number, scope, leak, follow-up) and
-#                          fixed rules wrote the text instead
-#   built_from_results     fixed rules wrote the text from the results, because the model gave no
-#                          text after its lookups (a provider error, a spent budget, empty text)
-#   lookup_message         the text is a lookup's own message and there are no results (no
-#                          earlier snapshot to compare with), in place of the model's text
-#   vague_question         the fixed reply to a question with nothing to look up; no model (D58)
-#   no_tool                the model looked nothing up, even after the re-ask
-#   tool_rejected          every lookup the model asked for was rejected (D38)
-#   assistant_unavailable  no model answer and nothing to build one from (no key, a provider
-#                          error first, or replaced model text with no results)
-# The three fixed-text reasons come from template.fallback()'s basis, never from the text (D59).
-#   refused                a fixed refusal, with any evidence or in-scope results (D36, D41, D44)
-NARRATIVE_REASONS = (
-    "model", "guard_replaced", "built_from_results", "lookup_message", "vague_question", "no_tool",
-    "tool_rejected", "assistant_unavailable", "refused",
-)
-NarrativeReason = Literal[
-    "model", "guard_replaced", "built_from_results", "lookup_message", "vague_question", "no_tool",
-    "tool_rejected", "assistant_unavailable", "refused",
-]
+# D59 (amended): two facts about every answer's text, each stated by the path that wrote it, so the
+# page never guesses. narrative_reason: why this text and not the model's.
+#   model             the model's text passed every check
+#   guard_replaced    the model answered, but its text failed a check (number, scope, leak,
+#                     follow-up), so fixed rules wrote the text
+#   provider_failed   the model gave no usable text: a provider error (no key included), a spent
+#                     budget, or empty text
+#   vague_question    a question with nothing to look up; the model was not asked (D58)
+#   no_tool           the model looked nothing up, even after the re-ask
+#   tool_rejected     every lookup the model asked for was rejected (D38)
+#   refused           a fixed refusal (D36, D41, D44)
+# narrative_basis: what the shown text was built from.
+#   model             the model's text
+#   results           fixed rules, from the results
+#   lookup_message    a lookup's own message, with no results (no earlier snapshot to compare with)
+#   nothing           fixed wording with no data behind it
+# Only the pairs below can happen; Answer rejects any other, so an impossible pair cannot be sent.
+NARRATIVE_REASONS = ("model", "guard_replaced", "provider_failed", "vague_question", "no_tool", "tool_rejected", "refused")
+NARRATIVE_BASES = ("model", "results", "lookup_message", "nothing")
+ALLOWED_PAIRS: dict[str, tuple[str, ...]] = {
+    "model": ("model",),
+    "guard_replaced": ("results", "lookup_message", "nothing"),
+    "provider_failed": ("results", "lookup_message", "nothing"),
+    "vague_question": ("nothing",),
+    "no_tool": ("nothing",),
+    "tool_rejected": ("nothing",),
+    "refused": ("results", "nothing"),
+}
+NarrativeReason = Literal["model", "guard_replaced", "provider_failed", "vague_question", "no_tool", "tool_rejected", "refused"]
+NarrativeBasis = Literal["model", "results", "lookup_message", "nothing"]
 
 # D57, from the recorded live latencies (evals/results, 751 clean answers): p95 13.7 s, p99 21 s;
 # only one took over 30 s in total (63.4 s), so no other clean answer can have had a request over
@@ -112,7 +119,8 @@ class Answer(BaseModel):
     conversation_id: str
     narrative: str
     narrative_source: Literal["model", "template"]
-    narrative_reason: NarrativeReason  # D59: required, so no path can leave it out
+    narrative_reason: NarrativeReason  # D59: why this text; required, so no path can leave it out
+    narrative_basis: NarrativeBasis  # D59 amended: what the text was built from; required
     results: list[ResultItem]  # the main result first (D30)
     query: dict[str, Any] | None  # the main query (D30)
     changed: list[str]  # parameters of the main query that differ from the previous answer's
@@ -129,6 +137,15 @@ class Answer(BaseModel):
     snapshot_id: str
     data_as_of: str
     config_version: str
+
+    @model_validator(mode="after")
+    def _a_possible_pair(self) -> Answer:
+        """D59 amended: only a pair a path can produce, and narrative_source agrees with the basis."""
+        if self.narrative_basis not in ALLOWED_PAIRS[self.narrative_reason]:
+            raise ValueError(f"impossible pair: {self.narrative_reason} with {self.narrative_basis}")
+        if (self.narrative_source == "model") != (self.narrative_basis == "model"):
+            raise ValueError("narrative_source must be 'model' exactly when narrative_basis is 'model'")
+        return self
 
 
 @dataclass
@@ -264,16 +281,16 @@ def _evidence_calls(cfg: Config, reason: str, hubs: list[str], hazards: list[str
     return []
 
 
-def _fixed_text(results: list[dict[str, Any]], model_views: list[dict[str, Any]], replaced: bool) -> tuple[str, str]:
-    """D59: the fixed narrative when the model's text is not used, and its reason, set from what
-    the template built (its basis), not from the text."""
+_BASIS = {"results": "results", "info": "lookup_message", "nothing": "nothing"}
+
+
+def _fixed_text(results: list[dict[str, Any]], model_views: list[dict[str, Any]]) -> tuple[str, str]:
+    """D59: the fixed narrative when the model's text is not used, and its basis, from what the
+    template built, never from the text. The caller sets the reason (why the model's text was
+    not used)."""
     infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
     built = template.fallback(results, infos)
-    if built.basis == "results":
-        return built.text, "guard_replaced" if replaced else "built_from_results"
-    if built.basis == "info":
-        return built.text, "lookup_message"
-    return built.text, "assistant_unavailable"
+    return built.text, _BASIS[built.basis]
 
 
 def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, current_snapshot_id: str | None) -> Outcome:
@@ -294,6 +311,7 @@ def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, curre
         narrative="\n".join([template.VAGUE_ANSWER_FOLLOWUP if conv.history else template.VAGUE_ANSWER_FIRST, *notices]),
         narrative_source="template",
         narrative_reason="vague_question",
+        narrative_basis="nothing",
         follow_ups=followups.for_vague(conv.last_follow_ups),
         results=[],
         query=None,
@@ -412,17 +430,18 @@ def ask(
         shown = template.clean_places(places, hub_names, [h.id for h in cfg.hubs])
         narrative = template.refused_answer_text(refusal_reason, results, evidence, hub_names, shown)
         source, reason = "template", "refused"
+        basis = "results" if results else "nothing"  # refused_answer_text adds the results when there are any
     elif not tool_log and not provider_error:
         # no tool ran even after the re-ask: the model's own text is never the answer
-        narrative, source, reason = template.NO_TOOL_ANSWER, "template", "no_tool"
+        narrative, source, reason, basis = template.NO_TOOL_ANSWER, "template", "no_tool", "nothing"
     elif tool_log and not any(t["validation"] == "ok" for t in tool_log):
         # D38: every call was rejected, so no data stands behind any text; say what failed
         errors = [v for v in model_views if v.get("is_error")]
         narrative = template.tool_error_text(errors, [h.name for h in cfg.hubs], [h.id for h in cfg.hubs])
-        source, reason = "template", "tool_rejected"
+        source, reason, basis = "template", "tool_rejected", "nothing"
     elif provider_error or not text:
-        narrative, reason = _fixed_text(results, model_views, replaced=False)
-        source = "template"
+        narrative, basis = _fixed_text(results, model_views)
+        source, reason = "template", "provider_failed"
     else:
         candidate = guard_mod.normalise_dashes(text)
         allowed = guard_mod.allowed_numbers(model_views, [c["query"] for c in calls])  # not the question (D25)
@@ -439,11 +458,11 @@ def ask(
             and guard.scope_check == "passed"
             and guard.leak_check == "passed"
         ):
-            narrative, source, reason = candidate, "model", "model"
+            narrative, source, reason, basis = candidate, "model", "model", "model"
         else:
             guard.replaced = True
-            narrative, reason = _fixed_text(results, model_views, replaced=True)
-            source = "template"
+            narrative, basis = _fixed_text(results, model_views)
+            source, reason = "template", "guard_replaced"
 
     snap = conv.snapshot
     newer = current_snapshot_id if current_snapshot_id and current_snapshot_id != snap.snapshot_id else None
@@ -452,10 +471,9 @@ def ask(
             f"This conversation stays on snapshot {snap.snapshot_id} (data as of {snap.data_as_of}) so its answers "
             f"stay comparable; a newer snapshot {newer} exists. Start a new conversation to use it."
         )
-    if source == "template":
-        narrative = "\n".join([narrative, *notices])
-    elif newer:
-        narrative = f"{narrative}\n{notices[-1]}"
+    # D54, D59 amended: every notice is in the narrative by construction, so the page never has to
+    # look for one in the text; `notices` repeats them for API clients
+    narrative = "\n".join([narrative, *notices])
     rank_changes = _rank_changes(cfg, snap, conv.last_result, main)
     conv.history = history
     changed = _changed(conv.last_query, query)
@@ -469,6 +487,7 @@ def ask(
         narrative=narrative,
         narrative_source=source,  # type: ignore[arg-type]
         narrative_reason=reason,  # type: ignore[arg-type]
+        narrative_basis=basis,  # type: ignore[arg-type]
         follow_ups=follow_ups,
         results=[ResultItem(**r) for r in results],
         query=query,

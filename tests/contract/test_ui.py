@@ -103,7 +103,8 @@ def test_rendered_template_answer_and_escaping(make_ask_client):
     html = render(answer)
     assert answer["narrative_source"] == "template"  # 99 is not in any result
     assert "<script>" not in html
-    assert "built from the results by fixed rules" in html
+    assert ("The model's text was not used (it named a number not found in the results). "
+            "The text was written by fixed rules from the results.") in html
     assert 'data-csv="/v1/rankings/winter.csv?region=midwest&amp;exclude=snow"' in html
 
 
@@ -706,7 +707,7 @@ def test_d55_trust_badge_says_what_the_guard_did(make_ask_client):
     replaced = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
     assert replaced["narrative_source"] == "template"
     html = render(replaced)
-    assert "This text was built from the results by fixed rules" in html and "trust" not in html
+    assert "The model's text was not used (it named a number not found in the results)." in html and "trust" not in html
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -1186,27 +1187,37 @@ def test_fix_round_2_one_new_conversation_control_on_phones(api_client):
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
-def test_d59_the_page_has_one_badge_for_every_narrative_reason():
-    """Browser review of 0914dc8: the page guessed an answer's badge, so a fixed answer without
-    results said "built from the results". Now every reason the API can return has its own badge,
-    shown once, and a fixed answer never claims results it does not have."""
-    from northline.assistant.loop import NARRATIVE_REASONS
+def test_d59_the_badge_is_one_true_sentence_per_reason_and_per_basis():
+    """Review of aba2bc5: one combined reason could not say both why the model's text was not
+    used and what the text was built from (replaced text with nothing to show said "the assistant
+    could not answer"). The page now has one sentence per reason and one per basis, and every
+    pair the server can send gets both, once; only a basis with results mentions results."""
+    from northline.assistant.loop import ALLOWED_PAIRS, NARRATIVE_BASES, NARRATIVE_REASONS
 
-    script = f"const ui = require({json.dumps(str(APP_JS))}); process.stdout.write(JSON.stringify(Object.keys(ui.BADGES)));"
-    keys = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
-    assert sorted(keys) == sorted(NARRATIVE_REASONS)
-    base = {"conversation_id": "c", "narrative": "Text.", "narrative_source": "template", "results": [], "notices": [],
-            "changed": [], "follow_ups": [], "guard": {"numbers_checked": 0, "replaced": False}}
+    script = (f"const ui = require({json.dumps(str(APP_JS))}); "
+              "process.stdout.write(JSON.stringify([ui.REASON_TEXT, ui.BASIS_TEXT]));")
+    reasons, bases = json.loads(subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True, timeout=30).stdout)
+    assert sorted(reasons) == sorted(NARRATIVE_REASONS) and sorted(bases) == sorted(NARRATIVE_BASES)
+    base = {"conversation_id": "c", "narrative": "Text.", "results": [], "notices": [], "changed": [], "follow_ups": [],
+            "guard": {"numbers_checked": 0, "replaced": False}}
     seen = set()
-    for reason in NARRATIVE_REASONS:
-        html = render(dict(base, narrative_reason=reason, narrative_source="model" if reason == "model" else "template",
-                           guard=dict(base["guard"], replaced=reason == "guard_replaced")))
-        badges = re.findall(r'<p class="meta source-note[^"]*">([^<]+)</p>', html)
-        assert len(badges) == 1 and badges[0].strip(), reason
-        seen.add(badges[0])
-        if reason not in ("model", "guard_replaced", "built_from_results"):
-            assert "from the results" not in badges[0] and "lookups returned" not in badges[0], reason
-    assert len(seen) == len(NARRATIVE_REASONS)  # no two reasons share a badge
+    for reason, allowed in ALLOWED_PAIRS.items():
+        for basis in allowed:
+            html = render(dict(base, narrative_reason=reason, narrative_basis=basis,
+                               narrative_source="model" if basis == "model" else "template",
+                               guard=dict(base["guard"], replaced=reason == "guard_replaced")))
+            badges = re.findall(r'<p class="meta source-note[^"]*">([^<]+)</p>', html)
+            assert len(badges) == 1 and badges[0].strip(), (reason, basis)
+            badge = badges[0]
+            if reasons[reason]:
+                assert badge.startswith(reasons[reason]), (reason, basis)
+            if bases[basis]:
+                assert badge.endswith(bases[basis]), (reason, basis)
+            if basis not in ("model", "results"):
+                assert "from the results" not in badge and "no results to show" in badge, (reason, basis)
+            assert "could not answer" not in badge  # the old untrue wording for replaced text
+            seen.add(badge)
+    assert len(seen) == sum(len(b) for b in ALLOWED_PAIRS.values())  # no two pairs share a badge
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -1231,8 +1242,20 @@ def test_d58_reply_has_its_own_badge_and_ask_next_buttons(make_ask_client):
     assert vague["narrative_reason"] == "vague_question" and not provider.requests
     html = render(vague)
     assert "from the results" not in html
-    assert '<p class="meta source-note">A fixed reply: this question had nothing to look up, so the model was not asked.</p>' in html
+    assert ('<p class="meta source-note">This question had nothing to look up, so the model was not asked. '
+            "The text is a fixed reply; there are no results to show.</p>") in html
     assert '<span class="followups-label">Ask next</span>' in html
     for q in EXAMPLE_QUESTIONS:
         assert f'<button type="button" class="chip" data-fill="{q}">{q}</button>' in html
     assert not any(q in vague["narrative"] for q in EXAMPLE_QUESTIONS)  # said once
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d59_amended_the_page_never_searches_the_narrative_for_a_notice():
+    """D54 as amended: the server puts every notice in the narrative by construction (loop.py), so
+    the page prints none on its own; it used to print one only if the narrative's text lacked it."""
+    a = {"conversation_id": "c", "narrative": "Text.", "narrative_source": "template", "narrative_reason": "provider_failed",
+         "narrative_basis": "nothing", "results": [], "notices": ["A newer snapshot exists."], "changed": [],
+         "follow_ups": [], "guard": {"replaced": False}}
+    html = render(a)
+    assert "A newer snapshot exists." not in html and 'class="note notice"' not in html
