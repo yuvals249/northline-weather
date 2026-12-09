@@ -63,8 +63,15 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   input:focus-visible { outline-offset: 0; border-color: var(--accent); }
 
-  /* question box */
-  main.wrap { padding-top: 24px; padding-bottom: 48px; }
+  /* question box: under the conversation; on a wide screen it stays at the bottom of the
+     viewport while the conversation scrolls above it (D55) */
+  main.wrap { padding-top: 8px; padding-bottom: 32px; }
+  .composer { margin-top: 24px; }
+  @media (min-width: 900px) {
+    .composer { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; padding: 12px 0 16px; background: var(--bg); }
+    /* keyboard focus and in-page scrolling keep clear of the pinned box */
+    html { scroll-padding-bottom: 112px; }
+  }
   .ask { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .ask input { flex: 1 1 280px; height: 40px; font-size: 15px; }
   .ask button { height: 40px; }
@@ -193,7 +200,7 @@
   .csv { height: 32px; font-size: 13px; }
 
   /* question chips: examples on the empty page, follow-ups under a ranking (D55) */
-  .empty { margin-top: 32px; padding: 32px; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .empty { margin-top: 24px; padding: 32px; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .empty-title { margin: 0 0 4px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
   .empty-sub { margin: 0 auto 16px; max-width: 60ch; color: var(--muted); font-size: 13px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -244,13 +251,15 @@
   </div>
 </header>
 <main class="wrap">
-  <form id="ask" class="ask">
-    <input id="question" type="text" maxlength="500" placeholder="Which Midwest hubs get hit worst in winter?" aria-label="Question" autocomplete="off">
-    <button type="submit" id="ask-button" class="primary">Ask</button>
-    <button type="button" id="new">New conversation</button>
-  </form>
   <section id="empty" class="empty" aria-label="Example questions"></section>
   <div id="log" aria-live="polite"></div>
+  <div class="composer">
+    <form id="ask" class="ask">
+      <input id="question" type="text" maxlength="500" placeholder="Which Midwest hubs get hit worst in winter?" aria-label="Question" autocomplete="off">
+      <button type="submit" id="ask-button" class="primary">Ask</button>
+      <button type="button" id="new">New conversation</button>
+    </form>
+  </div>
 </main>
 <script src="/app.js"></script>
 <script>

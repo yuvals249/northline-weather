@@ -753,3 +753,13 @@ def test_d55_summary_strip_comes_from_the_main_ranking(make_ask_client):
 
     client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("decline", {"reason": "investment", "offer_evidence": ["golf"]})])])
     assert "summary" not in render(client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json())
+
+
+def test_d55_question_box_is_pinned_on_wide_screens_only(api_client):
+    """The question box sits under the conversation; from 900 px it stays at the bottom of the
+    viewport, with scroll padding so a focused element is never hidden behind it."""
+    html = api_client.get("/").text
+    assert html.index('id="log"') < html.index('<div class="composer">') < html.index('id="ask"')
+    wide = html.split("@media (min-width: 900px) {", 1)[1].split("\n  }", 1)[0]
+    assert ".composer { position: sticky; bottom: 0;" in wide and "scroll-padding-bottom:" in wide
+    assert "position: sticky" not in html.split("@media (min-width: 900px) {", 1)[0]  # static below 900 px
