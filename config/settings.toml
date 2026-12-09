@@ -180,7 +180,8 @@ max_requests_per_question = 4
 # D65: a known change in how NOAA Storm Events reported a hub's records of one measure, found by a
 # check of the stored data (docs/design.md section 10). Shown with every figure of that hub and
 # measure whose window reaches start_year, in answers, cards, API results and the CSV; it changes
-# no count and no score, and it is not part of config.version (config.NOTE_TABLES).
+# no count and no score, but it is part of config.version, like damage.notes: two answers with the
+# same version never differ by a note. Adding or editing one restamps the snapshot manifest (D65).
 [[reporting_changes]]
 hub = "miami"
 measure = "floods"

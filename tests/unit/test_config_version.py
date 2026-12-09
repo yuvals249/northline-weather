@@ -77,9 +77,11 @@ def test_d60_data_tables_and_hubs_still_change_the_version(real_copy):
 
 
 def test_d60_the_committed_snapshot_was_built_with_the_same_data_config():
-    """The manifest was restamped from the old byte hash to the D60 version without a rebuild.
-    That is only right if the data and score tables are the same as when the snapshot was built:
-    the config files at the commit that added the snapshot must give today's D60 version."""
+    """The manifest was restamped without a rebuild: from the old byte hash to the D60 version,
+    then again when D65 added `[[reporting_changes]]` (notes only, no data or score change). That
+    is only right if everything else is the same as when the snapshot was built: the config files
+    at the commit that added the snapshot, plus today's reporting changes and nothing else, must
+    give today's version."""
     manifest = json.loads((SNAPSHOT / "manifest.json").read_text())
     assert manifest["config_version"] == load_config(ROOT / "config").version
     added = subprocess.run(
@@ -88,10 +90,25 @@ def test_d60_the_committed_snapshot_was_built_with_the_same_data_config():
     ).stdout.split()
     if not added:
         pytest.skip("no git history (for example in the container)")
-    from northline.config import config_version
+    import tomllib
+
+    from northline.config import version_of
 
     old = {
-        name: subprocess.run(["git", "show", f"{added[-1]}:config/{name}"], cwd=ROOT, capture_output=True, check=True).stdout
+        name: tomllib.loads(
+            subprocess.run(["git", "show", f"{added[-1]}:config/{name}"], cwd=ROOT, capture_output=True, check=True).stdout.decode()
+        )
         for name in ("settings.toml", "hubs.toml")
     }
-    assert config_version(old["settings.toml"], old["hubs.toml"]) == manifest["config_version"]
+    now = tomllib.loads((ROOT / "config" / "settings.toml").read_text(encoding="utf-8"))
+    assert "reporting_changes" not in old["settings.toml"]
+    old["settings.toml"]["reporting_changes"] = now["reporting_changes"]  # the D65 addition
+    assert version_of(old["settings.toml"], old["hubs.toml"]) == manifest["config_version"]
+
+
+def test_d65_reporting_changes_are_in_the_version(real_copy):
+    """A reporting change alters what an answer shows, so two answers with the same version
+    must never differ by a note (like damage.notes)."""
+    before = load_config(real_copy).version
+    edit(real_copy / "settings.toml", "start_year = 2015", "start_year = 2016")
+    assert load_config(real_copy).version != before

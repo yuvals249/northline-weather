@@ -67,9 +67,10 @@ defend.
 - The evaluation in detail: [evals/README.md](../evals/README.md).
 - How to run it: the [README](../README.md).
 
-Every number comes from the committed snapshot (config `42d1171f7573`; `09dc0e226fa7` in the
-recorded results, the same data and scores before D60 left the model settings out of the
-version), the code, or `evals/results/`.
+Every number comes from the committed snapshot (config `041a9672f263`; the recorded results
+show `09dc0e226fa7` or `42d1171f7573`, the same data and scores before D60 left the model
+settings out of the version and before D65 added the reporting-change notes), the code, or
+`evals/results/`.
 
 ---
 

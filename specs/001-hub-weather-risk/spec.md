@@ -1226,7 +1226,8 @@ is a configuration change only.
   the completeness rule, damage matching, source URLs, and `reasoning_effort`,
   `max_requests_per_question`, `max_question_chars`, the provider name and `api_key_env`. Both
   files are unchanged byte for byte, so `config.version` stays `09dc0e226fa7` (since D60 the
-  version leaves out `[llm]` and `[limits]` altogether and is `42d1171f7573`). Precedence:
+  version leaves out `[llm]` and `[limits]` altogether and was `42d1171f7573`; since D65 it is
+  `041a9672f263`). Precedence:
   command-line flag, then variable, then the TOML or code default. `config.version` describes the
   TOML files only and an override never changes it; the model actually used is in every audit
   line and every live eval results file. Offline tests check that `.env.example` lists exactly the
@@ -1691,7 +1692,8 @@ is a configuration change only.
   restamped from the old byte hash `09dc0e226fa7` to the new version `42d1171f7573` instead of a
   rebuild; a test recomputes the new version from the config files at that commit and checks
   it equals the manifest. Results recorded before this decision keep `09dc0e226fa7` in their
-  header; it names the same data and scores. Reason: the version was a hash of both files'
+  header; it names the same data and scores. [D65](#d65) added `[[reporting_changes]]` to the
+  version (now `041a9672f263`) and restamped the manifest again the same way. Reason: the version was a hash of both files'
   bytes, so moving the D57 limits into config ([D57](#d57), second amendment) would have forced
   a 33 MB snapshot rebuild for a timeout, though the snapshot does not depend on it; and
   environment overrides of the same settings already left the version unchanged
@@ -1809,9 +1811,15 @@ is a configuration change only.
   (`Figure.reporting_change`), so it reaches every API result, every card (ranking, comparison,
   lookup, explanation: "Reporting change: ..."), the ranking CSV (`reporting_change_since`,
   `reporting_change`) and every answer as a notice, whichever path wrote the text (the model's,
-  the template's, a refusal's evidence). It changes no count, status or score. The table is not
-  part of `config.version` (`config.NOTE_TABLES`, like the runtime tables in [D60](#d60)):
-  adding a note needs no snapshot rebuild. One entry today: Miami floods from 2015 (flood event
+  the template's, a refusal's evidence). It changes no count, status or score. The table is
+  part of `config.version`, like `damage.notes`: a reporting change alters what an answer shows,
+  so two answers with the same version never differ by a note. Adding it changed the version
+  from `42d1171f7573` to `041a9672f263`; as in [D60](#d60), the manifest of the committed
+  snapshot `20261208T185547Z` was restamped instead of rebuilt (no data or score table changed),
+  and the D60 test now checks that the config at the commit that built the snapshot, plus
+  today's `reporting_changes` and nothing else, gives the manifest's version. Results recorded
+  before this decision keep `42d1171f7573` (or `09dc0e226fa7`) in their header; they name the
+  same data and scores, without the note. One entry today: Miami floods from 2015 (flood event
   days 1.79 a year in 1996-2014 and 14.45 in 2015-2025 while days with 2 in or more of rain stayed
   at 6.47 and 6.64; Coastal Flood zone records from 2015 and many more county Flood records from
   2018; docs/design.md section 10). Chicago's flood records also rose while its heavy-rain days
@@ -1821,8 +1829,9 @@ is a configuration change only.
   brief's five questions, compared figures the check shows are not comparable over time without
   telling the analyst. Alternatives: correct or cut Miami's counts (a correction we cannot
   source, and D31 never alters records); a Miami-only sentence in the template (a patch, absent
-  from the API and the CSV); put the note in the versioned config (every note would force a 33 MB
-  snapshot rebuild or a restamp). Made 2026-12-09 (Yuval).
+  from the API and the CSV); keep the table out of the version (first version of this decision:
+  no restamp, but two answers with the same version could differ by a note). Made 2026-12-09
+  (Yuval); amended the same day to keep the table in the version.
 
 
 ### Our assumptions (not asked)

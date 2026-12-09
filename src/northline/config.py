@@ -329,23 +329,24 @@ class Config(_Frozen):
         )
 
 
-# D60: model and server settings; they change neither the data nor the scores, so they are not in
-# config.version and changing one never forces a snapshot rebuild. Every other table is.
+# D60: model and server settings; they change neither the data nor what an answer shows, so they
+# are not in config.version and changing one never forces a snapshot rebuild. Every other table
+# is, including notes shown with figures (damage.notes, reporting_changes, D65): two answers with
+# the same version never differ by a note.
 RUNTIME_TABLES = ("llm", "limits")
-# D65: notes about how the source reported a figure; they change no count and no score, so, like
-# the runtime tables, they are not in config.version and adding one never forces a rebuild
-NOTE_TABLES = ("reporting_changes",)
+
+
+def version_of(settings: dict, hubs: dict) -> str:
+    """D60: the version of parsed settings and hubs content, without RUNTIME_TABLES."""
+    kept = {k: v for k, v in settings.items() if k not in RUNTIME_TABLES}
+    canonical = json.dumps({"settings": kept, "hubs": hubs}, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
 
 
 def config_version(settings_bytes: bytes, hubs_bytes: bytes) -> str:
     """First 12 hex characters of SHA-256 over the parsed content of both files, without
     RUNTIME_TABLES, as canonical JSON (D60): comments and layout do not change it."""
-    settings = {
-        k: v for k, v in tomllib.loads(settings_bytes.decode("utf-8")).items() if k not in RUNTIME_TABLES + NOTE_TABLES
-    }
-    hubs = tomllib.loads(hubs_bytes.decode("utf-8"))
-    canonical = json.dumps({"settings": settings, "hubs": hubs}, sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
+    return version_of(tomllib.loads(settings_bytes.decode("utf-8")), tomllib.loads(hubs_bytes.decode("utf-8")))
 
 
 def load_config(config_dir: str | Path = "config") -> Config:

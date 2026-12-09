@@ -319,8 +319,9 @@ Four changes came after run 4 and before run 5 (above), which includes them:
   the 5 refusals would show `refused: false`, so the `refused` check would fail on them until
   its scoring is decided. Every other recorded answer is unchanged.
 - **D57 amended and D60:** the limits moved into config with the same values (30 s, 60 s), and
-  `config.version` no longer covers `[llm]` and `[limits]`; the results' `09dc0e226fa7` and the
-  current `42d1171f7573` name the same data and scores.
+  `config.version` no longer covers `[llm]` and `[limits]`; the results' `09dc0e226fa7` and
+  `42d1171f7573` name the same data and scores. The current `041a9672f263` adds only the D65
+  reporting-change notes, which the recorded answers did not show.
 - **D59, `narrative_reason`, `narrative_basis` and `follow_ups` on every answer.** New fields only: the text, the
   results and `narrative_source`, which the live evaluation reads, are unchanged.
 

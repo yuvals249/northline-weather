@@ -3,7 +3,8 @@
 that hub and measure whose window reaches the start year: as a notice on every answer (the
 model's, the template's and a refusal's evidence), on every card (ranking, comparison, lookup,
 explanation), in every API result and in the CSV. It changes no count and no score, and it is
-not part of config.version. Found by the design.md check: Miami's flood days jump about 8x from
+part of config.version, like damage.notes, so two answers with the same version never differ by
+a note. Found by the design.md check: Miami's flood days jump about 8x from
 2015 while heavy-rain days stay level, so "Miami vs Houston for hurricanes and flooding" compared
 biased figures without saying so."""
 
@@ -65,13 +66,13 @@ def test_d65_the_figure_carries_the_change_only_where_its_window_reaches_the_sta
     assert figure(rc_config, snapshot, "bravo", "severe_storms").reporting_change is None  # another measure
 
 
-def test_d65_no_count_score_or_version_changes(rc_config, config, snapshot):
-    assert rc_config.version == config.version  # a note table, not in config.version
+def test_d65_no_count_or_score_changes_but_the_version_does(rc_config, config, snapshot):
+    assert rc_config.version != config.version  # what an answer shows changed
     with_rc = rank(rc_config, snapshot, "all").model_dump(mode="json")
     plain = rank(config, snapshot, "all").model_dump(mode="json")
     assert [(r["hub_id"], r["score"]) for r in with_rc["rows"]] == [(r["hub_id"], r["score"]) for r in plain["rows"]]
     a, b = figure(rc_config, snapshot, "bravo", "floods"), figure(config, snapshot, "bravo", "floods")
-    assert a.model_dump(exclude={"reporting_change"}) == b.model_dump(exclude={"reporting_change"})
+    assert a.model_dump(exclude={"reporting_change", "config_version"}) == b.model_dump(exclude={"reporting_change", "config_version"})
 
 
 @pytest.mark.parametrize(

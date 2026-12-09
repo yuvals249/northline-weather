@@ -47,7 +47,9 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D65](../specs/001-hub-weather-risk/spec.md#d65). A known change in how a figure was
   reported is said wherever the figure is shown**: config `reporting_changes` (hub, measure,
   start year, sentence, source) puts a notice on every answer, card, API result and CSV row with
-  that figure; no count or score changes, and the table is not in `config.version`. Why: Miami's
+  that figure; no count or score changes, and the table is in `config.version` (now
+  `041a9672f263`, manifest restamped as in D60) so two answers with one version never differ by a
+  note. Why: Miami's
   flood days jump 8 times from 2015 while heavy rain stays level, and "Miami vs Houston for
   hurricanes and flooding" compared them without saying so.
 - **[D16](../specs/001-hub-weather-risk/spec.md#d16). Events are counted for the city's county, not the airport's**, and both counties are

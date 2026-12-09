@@ -45,10 +45,10 @@ cold about 30 minutes. There is no linter configured.
   changes (`[[reporting_changes]]`, D65: a notice on every figure of that hub and measure, no
   count or score changed). Frozen Pydantic
   models with cross-checks; a bad config fails at load. `config.version` is a hash of both files'
-  parsed content without `[llm]`, `[limits]` (`config.RUNTIME_TABLES`, D60) and
-  `[[reporting_changes]]` (`config.NOTE_TABLES`, D65), stamped on every
-  result: a data or score change (hub, threshold, weight, window, damage, source) changes it; a
-  model or server setting or a comment does not. `[llm].timeout_seconds` (30) and
+  parsed content without `[llm]` and `[limits]` (`config.RUNTIME_TABLES`, D60), stamped on every
+  result (currently `041a9672f263`): a data, score or shown-note change (hub, threshold, weight,
+  window, damage, source, `reporting_changes`, D65) changes it; a model or server setting or a
+  comment does not. `[llm].timeout_seconds` (30) and
   `[llm].question_budget_seconds` (60) are the D57 limits the loop uses; config rejects higher
   values (`MAX_REQUEST_SECONDS`, `MAX_QUESTION_SECONDS`), and env overrides are validated too.
 - **Snapshot** (`src/northline/snapshot.py`, `data/snapshots/<id>/weather.sqlite` +
