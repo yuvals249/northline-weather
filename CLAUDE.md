@@ -13,7 +13,7 @@ never zero, not applicable is not zero, configuration over code).
 
 Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
 decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
-`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T072, marked `[X]` when done).
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T074, marked `[X]` when done).
 
 ## Commands
 
@@ -99,7 +99,10 @@ cold about 30 minutes. There is no linter configured.
   - `tools.py`: tool schemas built from config (enums for hubs, regions, hazards, windows),
     Pydantic input checks, `dispatch()` and `ranking_view()`, the compact result the model sees.
     A bad input returns an error with the valid values, never a guess.
-  - `loop.py`: `ask()` runs one question: tool choice "auto", one re-ask with "required" if no
+  - `loop.py`: `ask()` runs one question. A question with nothing to look up (`guard.is_vague`:
+    no letter or digit in any script, or one filler word such as "hmm") gets
+    `template.VAGUE_ANSWER` without a model request and leaves the conversation as it was (D58).
+    Otherwise: tool choice "auto", one re-ask with "required" if no
     tool ran, at most `max_requests_per_question` requests. The model's text is the answer only
     if a tool ran and the number guard passed; otherwise `template.py` renders the results by
     fixed rules (also on provider errors and declines). The answer's main query is its first
@@ -115,7 +118,7 @@ cold about 30 minutes. There is no linter configured.
     list (D44). A timeout, a lost connection, HTTP 429 or a 5xx is retried once per question,
     recorded in `provider_retries` (D45, D57); the OpenAI client itself never retries
     (`max_retries=0`). Each question has a 60 s model budget (D57, constants in `loop.py`): a
-    request gets at most 40 s, the retry runs only with 15 s left, and a spent budget ends in the
+    request gets at most 30 s, the retry runs only with 15 s left, and a spent budget ends in the
     template. A refusal by xAI's own content policy (HTTP 403 permission-denied) is a refusal,
     not an outage (D41).
     Conversations live in memory, are pinned to one snapshot (the API switches new conversations to a newly published one and
@@ -185,7 +188,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D57 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D58 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.

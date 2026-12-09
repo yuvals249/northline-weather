@@ -1,4 +1,4 @@
-# Decisions D1-D57
+# Decisions D1-D58
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -125,6 +125,11 @@ changing it is a configuration change only. The six that matter most are in the
   kept in the audit line as `model_text`. Why: a demo review finding: a correct Denver lookup that said a missing day is "not a day
   without snow" fell back to the template. Replaying the check on the 84 recorded follow-up
   texts changes no outcome.
+- **[D58](../specs/001-hub-weather-risk/spec.md#d58). A question with nothing to look up ("?", "hmm", "more") gets a fixed
+  clarifying reply without the model**: content-free text (no letter or digit in any script) or
+  one of eight filler words; the previous main query stays for the next follow-up. Why: "?"
+  re-ran an earlier ranking without saying how it was read, because the re-ask forces a tool.
+  Questions in Hebrew or any other script are never caught.
 
 ## Guardrails
 
@@ -147,11 +152,11 @@ changing it is a configuration change only. The six that matter most are in the
   log and the eval. Why: there was about one xAI timeout per 100 live questions. Extended by
   D57 to a lost connection, 429 and 5xx, within a 60 s budget.
 - **[D57](../specs/001-hub-weather-risk/spec.md#d57). A question gets at most 60 s of model
-  time, with one recorded retry and no silent SDK retry.** Each request gets at most 40 s, the
-  retry runs only with 15 s left, and a spent budget ends in the template; the page stops
-  waiting at 75 s. Why: the SDK's hidden
-  retry plus D45 let one question wait 240 s (three recorded answers took 243 s), while the 751
-  clean recorded answers have a p95 of 13.7 s.
+  time, with one recorded retry and no silent SDK retry.** Each request gets at most 30 s
+  (amended from 40 s after a live hang held an answer 48.6 s), the retry runs only with 15 s
+  left, and a spent budget ends in the template; the page stops waiting at 75 s. Why: the SDK's
+  hidden retry plus D45 let one question wait 240 s (three recorded answers took 243 s), while
+  the 751 clean recorded answers have a p95 of 13.7 s.
 
 ## Display, export, evaluation and documents
 

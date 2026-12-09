@@ -43,7 +43,7 @@ configuration, so a typo cannot make a case pass or fail for nothing.
 uv run pytest            # or: uv run northline eval
 ```
 
-It runs 654 tests in about 13 seconds, with every non-local network connection blocked and a
+It runs 697 tests in about 13 seconds, with every non-local network connection blocked and a
 scripted fake in place of the language model. It covers:
 - **engine values:** checked against hand-derived values on a synthetic 8-hub snapshot;
 - **determinism:** the same ranking requested 20 times by two users is byte-identical;
@@ -81,7 +81,7 @@ every check of every step passes. Results go to `results/` unless `--no-save` is
 | Run 4, after D53 (T068) | `2026-12-08-grok-4.7-4.md` | 35 x 3 | 104 of 105 (99%) | $1.3712 | 5.4 s, 7.4 s, 243.4 s |
 
 **Every latency in this document was measured before D57** (see
-[Since the last runs](#since-the-last-runs-d56-and-d57)). Then the OpenAI SDK retried a
+[Since the last runs](#since-the-last-runs-d56-d57-and-d58)). Then the OpenAI SDK retried a
 timed-out request itself and D45 retried once more, so a hang could last up to 240 s; the maxima
 of 243 s and 122 to 125 s are such hangs. Under D57 a question waits at most 60 s for the model,
 so those answers would now end at about 60 s, the same way (a provider error answered by the
@@ -271,9 +271,9 @@ no false alarms. Then we froze 5 less direct wordings, under the held-out rules.
 - The 1 failure was a 122 s timeout, not a leak. It led to the timeout retry (D45).
 - No answer quoted the rules, so the leak check never had to fire.
 
-## Since the last runs: D56 and D57
+## Since the last runs: D56, D57 and D58
 
-Two changes came after the last live runs. Neither was followed by a live rerun, and the recorded
+Three changes came after the last live runs. None was followed by a live rerun, and the recorded
 pass rates stand as they are:
 - **D56, the follow-up check decided by the tool.** The old and the new check were replayed on
   all 84 recorded follow-up texts in `results/`: 0 failures before and 0 after, so no recorded
@@ -283,11 +283,15 @@ pass rates stand as they are:
 - **D57, a 60 s budget per question with one recorded retry.** It changes only the slow path:
   - the 5 recorded timeouts already ended as provider errors and would end the same way, at about
     60 s instead of 122 to 243 s;
-  - of the 751 clean answers, only one took over 30 s (63.4 s, `holdout-soft-forecast`); if its
-    first request alone took more than 40 s it would now be cut and retried, and would most
-    likely still pass;
+  - of the 751 clean answers, only one took over 30 s (63.4 s, `holdout-soft-forecast`). With 2
+    requests, at least one took over 30 s, so under the 30 s cap (amended from 40 s) it would now
+    be cut and retried, and would most likely still pass. A request is never longer than its
+    question, so no other clean answer can have had a request cut;
   - the retry now also covers a lost connection, HTTP 429 and a 5xx; none occurs in the recorded
     runs.
+- **D58, a fixed reply to a question with nothing to look up** ("?", "hmm", "more"), without
+  the model. None of the 61 questions in the three live sets, and none of the 56 distinct
+  questions in `results/`, is caught, so no recorded answer would change.
 
 So the latency maxima above, and the mean latencies they inflate (15.1 s in the held-out rerun,
 9.4 s in the extraction probe), predate D57.

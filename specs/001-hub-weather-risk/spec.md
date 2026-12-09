@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Demo page layout: D55. Follow-up check scope: D56. Time budget and retries: D57.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Demo page layout: D55. Follow-up check scope: D56. Time budget and retries: D57. Vague questions: D58.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -1482,8 +1482,8 @@ is a configuration change only.
   Decision:
   - The OpenAI client does not retry (`max_retries=0`); the only retry is the loop's recorded one
     ([D45](#d45)), at most one per question.
-  - Each question has a 60 s budget for the model. Each request gets at most 40 s (and never more
-    than `[llm].timeout_seconds`) and what is left of the budget; the retry runs only if at least
+  - Each question has a 60 s budget for the model. Each request gets at most 30 s (40 s until the
+    amendment below; never more than `[llm].timeout_seconds`) and what is left of the budget; the retry runs only if at least
     15 s remain. When the budget is spent, the template answers from the results so far, or the
     no-result message if no tool ran. The constants are in `loop.py`, not in config, so
     `config.version` did not change.
@@ -1507,6 +1507,39 @@ is a configuration change only.
   chose 60 s); keeping the SDK retry (unrecorded, and it doubles the worst case); putting the
   budget in config (a config change forces a snapshot rebuild for an operational value; the
   per-request `[llm].timeout_seconds` still caps a request). Made 2026-12-09 (Yuval); amends D45.
+
+  Amended 2026-12-09 (Yuval): the per-request cap is 30 s, not 40 s. In a live test the first
+  request of an answer hung, was cut at 40 s and the retry answered in about 8 s, so the answer
+  took 48.6 s; at 30 s it would have taken about 39 s, and the retry and any later turns get 30
+  s of the budget instead of 20. The recorded latencies are per question, and a request is never
+  longer than its question: only one clean answer took over 30 s in total (63.4 s, already at
+  risk under 40 s), so no other clean recorded answer can have had a request cut at 30 s. A cut
+  request is retried, not lost; only a second cut in the same question falls back to the
+  template. Alternative: 25 s (5 s sooner, but two 3-request explanations of 25.5 and 29.6 s
+  could in principle have had a request cut, which the recorded totals cannot rule out).
+- <a id="d58"></a>**D58. A question with nothing to look up gets a fixed clarifying reply, without
+  the model.** Decision: before the model is called, a question is answered with a fixed text
+  (`template.VAGUE_ANSWER`: what to ask, with an example question and two example follow-ups,
+  no numbers) when it is content-free, with no letter or digit in any script ("?", "...", an
+  emoji), or exactly one filler word, ignoring case and the punctuation around it: hmm (any
+  number of m's), huh, ok, okay, more, what, and, so (`guard.FILLER_WORDS`). Letters and digits
+  are tested with Unicode (`str.isalnum`), so a question in Hebrew, Arabic, Chinese or any other
+  script is never caught, and the filler words are English only. The answer has no results, no
+  main query and no changed parameters; it is not added to the history the model sees, and the
+  conversation's previous main query stays (D34), so the next real follow-up starts from the
+  answer before it. It counts toward the daily limit and is audited like any question, with 0
+  model requests. Reason: in a live test, "?" after four questions re-ran the first question's
+  ranking and returned the same answer without saying how it read "?". A model that answers a
+  vague question with text is asked again with a tool required, so it reruns a previous query
+  rather than asking what was meant. Alternatives: a new decline reason ("unclear") for the model
+  to choose (it changes the tool schema, so both live sets would be rerun, and it still depends
+  on the model); a stated assumption in the model's text ("Taking this as ...": not guaranteed,
+  and it spends a model call to repeat an answer already on screen); a server notice when a
+  follow-up repeats the previous query unchanged (not chosen for now). The list is kept short on
+  purpose: a word is added only when a real question can never be just that word, and anything
+  else, such as "tell me more" or "and without snow?", goes to the model. No question in
+  the three live sets (61) or the recorded results (56 distinct) is caught, so the recorded
+  results stand and no live rerun was needed. Made 2026-12-09 (Yuval).
 
 
 ### Our assumptions (not asked)

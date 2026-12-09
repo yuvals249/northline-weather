@@ -64,8 +64,12 @@ months; in a ranking or explanation it gives the office and the count as N of M 
 - Retries and time budget (D45, D57): a timeout, a lost connection, HTTP 429 or a 5xx is retried
   once per question with the same request, and only if at least 15 s of the question's 60 s
   budget remain; a policy refusal (D41) or any other 4xx is never retried. Each request gets at
-  most 40 s (never more than `[llm].timeout_seconds`) and what is left of the budget; a spent
+  most 30 s (never more than `[llm].timeout_seconds`) and what is left of the budget; a spent
   budget ends in the template, or the no-result message if no tool ran.
+- A question with nothing to look up (D58): content-free text (no letter or digit in any
+  script) or exactly one filler word (hmm, huh, ok, okay, more, what, and, so) gets a fixed
+  clarifying reply before the model is called. No tool runs, the model is not sent the
+  question, and the conversation's previous main query stays for the next follow-up.
 - If every tool call of an answer was rejected, the narrative is a fixed text naming the first
   error and its valid values, never the model's text (D38).
 - Tool results are the only source of figures. The UI renders them as tables; the narrative is

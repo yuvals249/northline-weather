@@ -17,7 +17,7 @@ answer that is the same every time, with every number traced to public NOAA data
 
 The design document, [docs/design.md](docs/design.md), explains what was built and why, the
 key assumptions and decisions, the architecture and the known limitations. Every decision
-(D1-D57) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
+(D1-D58) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
 ## Quick start with Docker (no xAI key needed)
@@ -118,7 +118,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 654 tests and runs in about 13 seconds. A fixture blocks every network
+The offline suite has 697 tests and runs in about 13 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -197,7 +197,7 @@ every audit line.
 | `NORTHLINE_CACHE_DIR` | download cache for `refresh` | `var/cache` |
 | `NORTHLINE_LLM_MODEL` | xAI model | `[llm].model` (`grok-4.7`) |
 | `NORTHLINE_LLM_BASE_URL` | provider API address | `[llm].base_url` (`https://api.x.ai/v1`) |
-| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds to wait for one model request; a request is also capped at 40 s and a question's model time at 60 s (D57) | `[llm].timeout_seconds` (`60`) |
+| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds to wait for one model request; a request is also capped at 30 s and a question's model time at 60 s (D57) | `[llm].timeout_seconds` (`60`) |
 | `NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY` | questions per user per day | `[limits].max_questions_per_user_per_day` (`100`) |
 
 An invalid value, or a placeholder left from `.env.example`, stops the command with an error that
@@ -207,10 +207,10 @@ startup, without secrets.
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
-- [docs/decisions.md](docs/decisions.md): every decision (D1-D57), one line each, and the follow-ups.
+- [docs/decisions.md](docs/decisions.md): every decision (D1-D58), one line each, and the follow-ups.
 - [evals/README.md](evals/README.md): the evaluation in detail.
 - [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
-  Northline's answers and the full text of decisions D1-D57.
+  Northline's answers and the full text of decisions D1-D58.
 - [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
   plan.
 - [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research
