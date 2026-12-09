@@ -38,6 +38,18 @@ SCOPE_REPLY_FOLLOWUP = (
     "I only answer questions about weather risk at Northline's hubs, from the stored NOAA data. "
     "Ask about a hub, a region or a hazard, or follow up on the last answer."
 )
+
+
+def scope_reply(followup: bool, hub_names: list[str], regions: list[tuple[str, list[str]]], groups: list[str]) -> str:
+    """D58 amended by D62: the scope reply, then the valid values from config, so a question the
+    model looked nothing up for ("what about Phoenix?") still shows what can be asked, without
+    guessing what it meant."""
+    lead = SCOPE_REPLY_FOLLOWUP if followup else SCOPE_REPLY_FIRST
+    region_text = "; ".join(f"{name} ({', '.join(hubs)})" for name, hubs in regions)
+    group_text = ", ".join("all hazards" if g == "all" else g.replace("_", " ") for g in groups)
+    return f"{lead}\nHubs: {', '.join(hub_names)}.\nRegions: {region_text}.\nHazard groups: {group_text}."
+
+
 NO_RESULT_ANSWER = (
     "I could not answer this question with the assistant right now. The structured endpoints work "
     "without it: GET /v1/rankings/winter (add ?region=midwest for the Midwest) and GET /v1/meta."

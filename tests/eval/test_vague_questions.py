@@ -11,6 +11,13 @@ import pytest
 
 from northline.assistant import guard, template
 from northline.assistant.providers.scripted import ScriptedTurn
+from northline.assistant.loop import scope_reply as _scope_reply
+from northline.config import load_config as _load_config
+from tests.fixtures.build_fixture import CONFIG_DIR as _CONFIG_DIR
+
+# D62: the scope reply lists the configured hubs, regions and ranking groups
+SCOPE_FIRST = _scope_reply(_load_config(_CONFIG_DIR), False)
+SCOPE_FOLLOWUP = _scope_reply(_load_config(_CONFIG_DIR), True)
 
 T1 = {"Authorization": "Bearer token-one"}
 RANK_ALL = ScriptedTurn(tool_calls=[("rank_hubs", {"group": "all"})])
@@ -56,7 +63,7 @@ def test_d58_a_vague_question_gets_the_fixed_reply_without_the_model(make_ask_cl
     requests_before = len(provider.requests)
     for q in ("?", "..."):
         a = ask(client, q, cid)
-        assert a["narrative"] == template.SCOPE_REPLY_FOLLOWUP and a["narrative_source"] == "template"
+        assert a["narrative"] == SCOPE_FOLLOWUP and a["narrative_source"] == "template"
         assert a["narrative_reason"] == "vague_question"
         assert a["results"] == [] and a["query"] is None and a["changed"] == [] and not a["refused"]
         assert "suggestions" not in a  # Ask next is the page's one rule (D59), not an API field
@@ -75,7 +82,7 @@ def test_d58_a_vague_question_gets_the_fixed_reply_without_the_model(make_ask_cl
 def test_d58_the_reply_mentions_the_last_answer_only_when_there_is_one(make_ask_client):
     client, _, _ = make_ask_client([])
     a = ask(client, "?")  # the first question of a conversation
-    assert a["narrative"] == template.SCOPE_REPLY_FIRST and "last answer" not in a["narrative"]
+    assert a["narrative"] == SCOPE_FIRST and "last answer" not in a["narrative"]
     assert "last answer" in template.SCOPE_REPLY_FOLLOWUP
 
 

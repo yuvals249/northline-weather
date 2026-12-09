@@ -46,6 +46,7 @@ from northline.assistant.prompt import build_instructions
 from northline.assistant.providers.base import LLMProvider, ProviderError, Usage
 from northline.assistant.tools import dispatch, tool_schemas
 from northline.config import Config
+from northline.engine.ranking import groups as ranking_groups
 from northline.engine.ranking import rank
 from northline.snapshot import Snapshot
 
@@ -285,6 +286,28 @@ def _evidence_calls(cfg: Config, reason: str, hubs: list[str], hazards: list[str
 _BASIS = {"results": "results", "info": "lookup_message", "nothing": "nothing"}
 
 
+def _history_stub(
+    cfg: Config, main: dict[str, Any] | None, refusal_reason: str | None, tool_log: list[dict[str, Any]]
+) -> str:
+    """D62: what the model is told about an earlier answer: the main query and, for a ranking, the
+    hub order by name; never figures or the earlier text. A refusal with evidence (D64) says both."""
+    if main is None:
+        if refusal_reason:
+            return f"(declined: {refusal_reason}; nothing to repeat)"
+        return "(no result: " + ("every lookup was rejected" if tool_log else "nothing was looked up") + ")"
+    query = {k: v for k, v in main["query"].items() if k != "tool" and v not in (None, [])}
+    parts = [f"declined: {refusal_reason}, with history shown instead"] if refusal_reason else []
+    parts.append(f"answered {main['query']['tool']} {json.dumps(query, sort_keys=True)}")
+    name = {h.id: h.name for h in cfg.hubs}
+    if main["kind"] == "ranking":
+        data = main["data"]
+        parts.append("order: " + ", ".join(name.get(r["hub_id"], r["hub_id"]) for r in data["rows"]))
+        if data.get("not_ranked"):
+            parts.append("not ranked: " + ", ".join(name.get(r["hub_id"], r["hub_id"]) for r in data["not_ranked"]))
+    parts.append("its figures were shown to the user and are not repeated here")
+    return "(" + "; ".join(parts) + ")"
+
+
 def _fixed_text(results: list[dict[str, Any]], model_views: list[dict[str, Any]]) -> tuple[str, str]:
     """D59: the fixed narrative when the model's text is not used, and its basis, from what the
     template built, never from the text. The caller sets the reason (why the model's text was
@@ -292,6 +315,12 @@ def _fixed_text(results: list[dict[str, Any]], model_views: list[dict[str, Any]]
     infos = [v["message"] for v in model_views if v.get("no_earlier_snapshot")]
     built = template.fallback(results, infos)
     return built.text, _BASIS[built.basis]
+
+
+def scope_reply(cfg: Config, followup: bool) -> str:
+    """The fixed scope reply with the configured hubs, regions and ranking groups (D62)."""
+    regions = [(r.name, [cfg.hub(h).name for h in r.hubs]) for r in cfg.regions]
+    return template.scope_reply(followup, [h.name for h in cfg.hubs], regions, ranking_groups(cfg))
 
 
 def _scope_outcome(
@@ -322,7 +351,7 @@ def _scope_outcome(
     )
     answer = Answer(
         conversation_id=conv.id,
-        narrative="\n".join([template.SCOPE_REPLY_FOLLOWUP if conv.history else template.SCOPE_REPLY_FIRST, *notices]),
+        narrative="\n".join([scope_reply(cfg, bool(conv.history)), *notices]),
         narrative_source="template",
         narrative_reason=reason,
         narrative_basis="nothing",
@@ -489,7 +518,13 @@ def ask(
     # look for one in the text; `notices` repeats them for API clients
     narrative = "\n".join([narrative, *notices])
     rank_changes = _rank_changes(cfg, snap, conv.last_result, main)
-    conv.history = history
+    # D62: the model sees earlier answers only as stubs: the main query and, for a ranking, the
+    # hub order by name, never figures or the earlier text. With the figures in the history the
+    # model answered follow-ups such as "top 2" from them without a tool, so nothing was checked.
+    conv.history = list(conv.history) + [
+        {"role": "user", "content": question},
+        {"role": "assistant", "content": _history_stub(cfg, main, refusal_reason, tool_log)},
+    ]
     changed = _changed(conv.last_query, query)
     if query is not None:
         conv.last_query = query

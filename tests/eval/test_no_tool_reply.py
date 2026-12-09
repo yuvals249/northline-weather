@@ -14,6 +14,13 @@ import pytest
 
 from northline.assistant import followups, guard, template
 from northline.assistant.providers.scripted import ScriptedTurn
+from northline.assistant.loop import scope_reply as _scope_reply
+from northline.config import load_config as _load_config
+from tests.fixtures.build_fixture import CONFIG_DIR as _CONFIG_DIR
+
+# D62: the scope reply lists the configured hubs, regions and ranking groups
+SCOPE_FIRST = _scope_reply(_load_config(_CONFIG_DIR), False)
+SCOPE_FOLLOWUP = _scope_reply(_load_config(_CONFIG_DIR), True)
 
 T1 = {"Authorization": "Bearer token-one"}
 RANK_ALL = ScriptedTurn(tool_calls=[("rank_hubs", {"group": "all"})])
@@ -59,7 +66,7 @@ def test_d58_amended_a_first_question_with_no_tool_call_gets_the_scope_reply_onc
     client, provider, audit = make_ask_client([ScriptedTurn(text=CHAT)])
     a = ask(client, question)
     assert [r["tool_choice"] for r in provider.requests] == ["auto"]  # no re-ask
-    assert a["narrative"] == template.SCOPE_REPLY_FIRST and CHAT not in a["narrative"]
+    assert a["narrative"] == SCOPE_FIRST and CHAT not in a["narrative"]
     assert (a["narrative_source"], a["narrative_reason"], a["narrative_basis"]) == ("template", "no_tool", "nothing")
     assert a["follow_ups"] == list(followups.EXAMPLE_QUESTIONS)
     assert a["results"] == [] and a["query"] is None and not a["refused"]
@@ -75,7 +82,7 @@ def test_d58_amended_after_a_ranking_no_tool_questions_leave_the_conversation_as
     assert first["follow_ups"]
     for q in NO_TOOL_QUESTIONS:
         a = ask(client, q, cid)
-        assert a["narrative"] == template.SCOPE_REPLY_FOLLOWUP, q
+        assert a["narrative"] == SCOPE_FOLLOWUP, q
         assert (a["narrative_reason"], a["narrative_basis"]) == ("no_tool", "nothing")
         assert a["follow_ups"] == first["follow_ups"]  # the previous answer's Ask next
         assert a["results"] == [] and a["query"] is None and a["changed"] == []
