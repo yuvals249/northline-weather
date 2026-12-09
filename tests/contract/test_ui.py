@@ -970,7 +970,7 @@ def test_fix_round_wide_tables_fade_and_say_they_scroll(api_client):
     page = api_client.get("/").text
     assert 'entry.querySelectorAll(".table-box").forEach(markTable);' in page and 'window.addEventListener("resize"' in page
     assert ".table-box.overflows:not(.at-end) .table-frame::after { opacity: 1; }" in page
-    assert ".table-box.overflows .scroll-hint { display: block; }" in page
+    assert ".table-box.overflows:not(.at-end) .scroll-hint { display: block; }" in page
 
 
 def test_fix_round_summary_strip_is_a_list_on_phones(api_client):
@@ -1024,3 +1024,11 @@ def test_fix_round_2_a_new_question_scrolls_to_the_top_above_the_box(api_client)
     assert 'document.documentElement.style.setProperty("--box-h", Math.ceil(composer.getBoundingClientRect().height) + "px");' in html
     assert "new ResizeObserver(measureBox).observe(composer);" in html
     assert 'div.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });' in html
+
+
+
+def test_fix_round_2_scroll_hint_goes_once_the_table_is_scrolled_to_its_end(api_client):
+    """Item 3: the hint stayed after the table was scrolled to its end; it now follows the fade."""
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    hint_rules = [line.strip() for line in style.splitlines() if ".scroll-hint" in line and "display: block" in line]
+    assert hint_rules == [".table-box.overflows:not(.at-end) .scroll-hint { display: block; }  /* gone once scrolled to the end, like the fade */"]
