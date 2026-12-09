@@ -20,16 +20,24 @@
       .replace(/"/g, "&quot;");
   }
 
+  // The value, then its coverage (n/m) in a smaller span so the value reads first (D55).
   function figureCell(f) {
+    var cov = f.coverage ? ' <span class="cov">' + esc("(" + f.coverage.seasons_used + "/" + f.coverage.seasons_total + ")") + "</span>" : "";
     if (f.value === null || f.value === undefined) {
-      var word = STATUS[f.status] || f.status;
-      var cov = f.coverage ? " (" + f.coverage.seasons_used + "/" + f.coverage.seasons_total + ")" : "";
-      return '<span class="status">' + esc(word) + "</span>" + esc(cov);
+      return '<span class="status">' + esc(STATUS[f.status] || f.status) + "</span>" + cov;
     }
     var text = Number(f.value).toFixed(2);
     if (f.status === "no_events_recorded") text += "*";
-    if (f.coverage) text += " (" + f.coverage.seasons_used + "/" + f.coverage.seasons_total + ")";
-    return esc(text);
+    return '<span class="val">' + esc(text) + "</span>" + cov;
+  }
+
+  // The score with a bar under it. Scores run from 0 to 1 (a weighted average of 0-1 scaled
+  // values), so the bar is the score itself, not stretched to the top hub; hidden from screen
+  // readers, which read the number (D55).
+  function scoreCell(score) {
+    var pct = Math.max(0, Math.min(1, Number(score))) * 100;
+    return '<div class="score">' + Number(score).toFixed(4) + '</div><div class="bar" aria-hidden="true"><span style="width:' +
+      pct.toFixed(1) + '%"></span></div>';
   }
 
   // Short column name from the measure ID ("cold_days" -> "Cold days"); the full label from
@@ -110,10 +118,11 @@
     (changes || []).forEach(function (c) { moved[c.hub_id] = c; });
     r.rows.forEach(function (row) {
       var mv = moved[row.hub_id];
-      table += '<tr data-hub="' + esc(row.hub_id) + '"' + (mv ? ' class="moved"' : "") + "><td>" + row.rank +
+      table += '<tr data-hub="' + esc(row.hub_id) + '"' + (mv ? ' class="moved"' : "") + '><td><span class="rank' +
+        (row.rank === 1 ? " first" : "") + '">' + row.rank + "</span>" +
         (mv ? ' <span class="was">(was ' + (mv.before === null ? "not ranked" : mv.before) + ")</span>" : "") +
         '</td><td><span class="hub">' + esc(row.hub_name) + "</span>" +
-        locationHtml(row.location) + "</td><td>" + Number(row.score).toFixed(4) + "</td>";
+        locationHtml(row.location) + "</td><td>" + scoreCell(row.score) + "</td>";
       row.figures.forEach(function (f) {
         table += "<td>" + figureCell(f) + "</td>";
       });

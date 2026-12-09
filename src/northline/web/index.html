@@ -117,7 +117,7 @@
   tbody tr:hover td { background: var(--subtle); }
   .hub { font-weight: 600; font-size: 14px; }
   td .where { max-width: 34ch; }
-  .rank-table td:first-child { font-weight: 600; white-space: nowrap; width: 1%; }
+  .rank-table td:first-child { white-space: nowrap; width: 1%; }
   .rank-table td:nth-child(n+3):not(:last-child), .explain-table td:not(:first-child),
   .changes-table td:nth-child(3), .changes-table td:nth-child(4), .damage-table td:nth-child(5), .damage-table td:nth-child(6) {
     text-align: right; white-space: nowrap;
@@ -125,11 +125,38 @@
   .rank-table th:nth-child(n+3):not(:last-child), .explain-table th:not(:first-child),
   .changes-table th:nth-child(3), .changes-table th:nth-child(4), .damage-table th:nth-child(5), .damage-table th:nth-child(6) { text-align: right; }
   .figures-table td:nth-child(2), .damage-table td:first-child { white-space: nowrap; }
-  .rank-table td:nth-child(2) { min-width: 15rem; }  /* on a narrow screen the table scrolls instead of squeezing the hub */
-  .rank-table td:last-child { min-width: 16rem; color: var(--fg-2); }
+  .rank-table td:nth-child(2) { min-width: 12rem; }  /* on a narrow screen the table scrolls instead of squeezing the hub */
+  .rank-table td:last-child { min-width: 13rem; color: var(--fg-2); }
+  .rank-table th, .rank-table td { padding: 10px 8px; }
+  .rank-table th:first-child, .rank-table td:first-child { padding-left: 12px; }
+  .rank-table th:last-child, .rank-table td:last-child { padding-right: 12px; }
+  .rank-table td:nth-child(n+4):not(:last-child) { white-space: normal; }
+  .rank-table .val { white-space: nowrap; }
+  /* in the ranking the coverage goes under the value and headers may wrap, so all seven
+     all-hazards measures and the notes fit a desktop width */
+  .rank-table th { white-space: normal; }
+  .rank-table th:nth-child(n+4):not(:last-child) { min-width: 3.5rem; }
+  .rank-table .cov { display: block; margin-top: 2px; }
   tr.moved td { background: var(--accent-tint); }
   tr.moved td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-  .was { display: inline-block; margin-left: 4px; font-weight: 400; }
+  .was { display: block; margin-top: 4px; font-weight: 400; white-space: nowrap; }
+  /* rank chips: the same neutral chip for every rank (rank 1 is the most risk, not a prize);
+     rank 1 filled */
+  .rank { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px;
+    border: 1px solid var(--border-strong); border-radius: 6px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
+  .rank.first { color: #fff; background: var(--fg); border-color: var(--fg); }
+  /* score with a bar: width is the score itself (0 to 1) */
+  .score { font-weight: 600; color: var(--fg); }
+  .bar { width: 72px; height: 4px; margin: 6px 0 0 auto; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  /* a value reads first; its coverage (n/m) is smaller */
+  .val { font-weight: 500; color: var(--fg); }
+  .cov { color: var(--muted); font-size: 11px; }
+  /* caveats: grey text with a small amber marker instead of amber paragraphs (same text) */
+  td .note, .not-ranked .note { position: relative; padding-left: 12px; color: var(--muted); }
+  td .note::before, .not-ranked .note::before { content: ""; position: absolute; left: 0; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+  td .note.office-gaps:first-child { margin-top: 0; }
+  td .note + .note { margin-top: 4px; }
   .footnote { margin: 4px 0 0; }
   details.evidence summary { cursor: pointer; }
   details.evidence { font-family: var(--mono); }

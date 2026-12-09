@@ -628,3 +628,22 @@ def test_d55_page_disables_ask_while_a_question_runs(api_client):
     assert 'class="pending" role="status">Working on it...' in html and 'entry.querySelector(".pending").remove();' in html
     assert "prefers-reduced-motion" in html and 'aria-live="polite"' in html
     assert "http://" not in html and "https://" not in html  # nothing loaded from the internet
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_rank_chips_score_bars_and_coverage(api_client):
+    """Every rank gets the same neutral chip (rank 1 filled); the score bar's width is the score
+    itself (0 to 1), hidden from screen readers; a figure's coverage (n/m) follows its value."""
+    data = api_client.get("/v1/rankings/winter", headers=T1).json()
+    html = render_ranking(data)
+    for row in data["rows"]:
+        cells = _row(html, row["hub_id"])
+        chip = '<span class="rank first">1</span>' if row["rank"] == 1 else f'<span class="rank">{row["rank"]}</span>'
+        assert chip in cells
+        width = max(0.0, min(1.0, row["score"])) * 100
+        assert f'<div class="score">{row["score"]:.4f}</div><div class="bar" aria-hidden="true"><span style="width:{width:.1f}%"></span></div>' in cells
+        for f in row["figures"]:
+            if f["value"] is not None and f.get("coverage"):
+                c = f["coverage"]
+                assert f'{f["value"]:.2f}' in cells and f'<span class="cov">({c["seasons_used"]}/{c["seasons_total"]})</span>' in cells
+    assert html.count('class="rank first"') == sum(1 for r in data["rows"] if r["rank"] == 1)
