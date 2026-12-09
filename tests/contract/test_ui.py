@@ -746,7 +746,7 @@ def test_d55_summary_strip_comes_from_the_main_ranking(make_ask_client):
     assert f'<dt>Rank 1</dt><dd>{first["hub_name"]}<span class="tile-sub">{first["score"]:.4f}</span></dd>' in strip
     assert f"<dt>Hubs ranked</dt><dd>{n_ranked} of {n_all}</dd>" in strip and n_ranked < n_all
     winter = data["parameters_used"]["time_windows"]["winter"]["label"]
-    assert f'<dt>Window</dt><dd>{winter}<span class="tile-sub">winters</span></dd>' in strip
+    assert f'<dt>Window</dt><dd><span class="win">{winter}<span class="tile-sub">winters</span></span></dd>' in strip
     assert f"<dt>Data as of</dt><dd>{data['data_as_of']}</dd>" in strip
 
     second = data["rows"][1]
@@ -1083,3 +1083,26 @@ def test_fix_round_2_new_conversation_stays_in_the_box_on_phones(api_client):
     assert "(phone.matches ? P.emptyPhone : P.empty)" in html and "(phone.matches ? P.followUpPhone : P.followUp)" in html
     assert "showEmpty();  // the placeholder for this width from the first view" in html
     assert html.index('id="ask-button"') < html.index('id="new"')  # the "+" follows Ask, as in the tab order
+
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_2_two_windows_sit_on_separate_lines_in_the_strip(api_client):
+    """An all-hazards ranking has two windows (calendar years and winters). On a phone the strip's
+    sub-labels are inline, and the two windows ran together: "1996 to 2025 calendar years1996-97
+    to 2025-26 winters". Each window is now its own block, so each starts on a new line at
+    every width; the phone rules do not make it inline again."""
+    data = api_client.get("/v1/rankings/all", headers=T1).json()
+    windows = data["parameters_used"]["time_windows"]
+    assert set(windows) == {"calendar_year", "winter"}
+    strip = node_eval(f"ui.summaryStrip({json.dumps(data)})")
+    tile = strip.split("<dt>Window</dt><dd>", 1)[1].split("</dd>", 1)[0]
+    expected = "".join(
+        f'<span class="win">{w["label"]}<span class="tile-sub">{"winters" if k == "winter" else "calendar years"}</span></span>'
+        for k, w in windows.items()
+    )
+    assert tile == expected and tile.count('<span class="win">') == 2
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert ".tile .win { display: block; }" in style
+    phone = "".join(b.split("\n  }", 1)[0] for b in style.split("@media (max-width: 640px) {")[1:])
+    assert ".tile .win" not in phone and "span.win" not in phone  # still a block on a phone

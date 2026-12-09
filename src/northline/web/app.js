@@ -511,7 +511,9 @@
       : "No hub ranked";
     var p = r.parameters_used;
     var windows = Object.keys(p.time_windows).map(function (k) {
-      return esc(p.time_windows[k].label) + '<span class="tile-sub">' + (k === "winter" ? "winters" : "calendar years") + "</span>";
+      // each window on its own line (block), so two windows never run together on a phone
+      return '<span class="win">' + esc(p.time_windows[k].label) + '<span class="tile-sub">' +
+        (k === "winter" ? "winters" : "calendar years") + "</span></span>";
     }).join("");
     var tiles = [
       ["Rank 1", top],
