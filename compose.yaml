@@ -1,0 +1,39 @@
+# Northline hub weather risk API with Docker Compose (D51): `docker compose up --build`.
+# Secrets and settings come from .env (copy .env.example); nothing secret is written here or
+# baked into the image. NORTHLINE_ENV_FILE points at another env file (the smoke test uses a
+# throwaway one); the default is .env.
+name: northline
+
+services:
+  app:
+    build: .
+    image: northline-weather:local
+    env_file:
+      - path: ${NORTHLINE_ENV_FILE:-.env}
+        required: true
+    # Inside the container these are fixed and override .env, whose path and host values are
+    # for local `uv run` only.
+    environment:
+      NORTHLINE_HOST: 0.0.0.0
+      NORTHLINE_PORT: "8000"
+      NORTHLINE_CONFIG: /app/config
+      NORTHLINE_SNAPSHOTS: /app/data/snapshots
+      NORTHLINE_AUDIT_DIR: /app/var/audit
+      NORTHLINE_CACHE_DIR: /app/var/cache
+    ports:
+      - "127.0.0.1:${NORTHLINE_PORT:-8000}:8000"   # this machine only
+    volumes:
+      - ./config:/app/config:ro
+      - ./data/snapshots:/app/data/snapshots:ro   # a snapshot published by `refresh` is picked up live
+      - audit:/app/var/audit
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+volumes:
+  audit:

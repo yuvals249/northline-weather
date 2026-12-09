@@ -19,9 +19,10 @@ venv/
 env/
 ENV/
 
-# Environment variables
+# Environment variables (.env.example is the committed template, with placeholders only)
 .env
 .env.*
+!.env.example
 
 # Testing / coverage
 .pytest_cache/
@@ -43,3 +44,6 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+
+# Local runtime data (audit log)
+var/

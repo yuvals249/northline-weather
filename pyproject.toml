@@ -1,0 +1,31 @@
+[project]
+name = "northline-weather"
+version = "0.1.0"
+description = "Hub weather risk assistant for Northline Freight: deterministic, sourced rankings from public NOAA data"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pydantic>=2",
+    "openai",
+    "httpx",
+]
+
+[project.scripts]
+northline = "northline.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/northline"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["docker: builds and starts the Docker Compose stack (needs Docker); run with -m docker"]
+addopts = "-m 'not docker'"

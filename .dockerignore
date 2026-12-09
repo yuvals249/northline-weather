@@ -1,0 +1,23 @@
+# Only pyproject.toml, uv.lock, .python-version, README.md and src/ are needed to build (D50).
+# Secrets, data, the audit log and the repository history never enter the build context.
+.env
+.env.*
+.git
+.gitignore
+.venv
+.pytest_cache
+**/__pycache__
+**/*.pyc
+.claude
+.specify
+data
+var
+config
+docs
+evals
+specs
+tests
+Dockerfile
+.dockerignore
+compose.yaml
+CLAUDE.md

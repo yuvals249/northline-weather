@@ -1,0 +1,319 @@
+# Northline hubs (12, confirmed by Northline on 2026-12-08: the 11 from the brief plus Atlanta).
+#
+# Station: the city's main airport GHCN-Daily station (research.md R8), except Denver, Memphis
+# and Los Angeles, which use a nearby station that passes the completeness rule (decision D17;
+# the replaced airport station is noted in a comment). lat/lon are the station's coordinates
+# from NCEI ghcnd-stations.txt, and station_name must match NCEI exactly.
+# station_county_*: the county the station lies in (Census geocoder, 2026-12-08). It differs
+# from the event county for Chicago, Kansas City and Atlanta; answers show both (D16).
+# Event area (decision D16): the county containing the city center (county_fips, state + county
+# FIPS) for county records, and the NWS forecast zones in that county (zones, by name, as
+# written in NOAA Storm Events) for zone records. Zone names change over the years; each list
+# holds every name Storm Events used for that county's zones in 1996-2026 (surveyed 2026-12-08)
+# plus the current NWS names from the zone-county correlation file bp16ap26
+# (https://www.weather.gov/gis/ZoneCounty). Some are NOAA's own spellings, for example
+# "CENRTRAL COOK COUNTY" and "EST SAN GABRIEL MOUNTAINS". Not included: "HARRISON" (Harrison
+# County, not Harris). For Los Angeles and Seattle the county's zones include mountains and
+# valleys far from the city; this matches the county records, which cover the whole county.
+# hazards_not_applicable: hurricanes apply only to Miami and Houston (decision D7); snow does
+# not apply to Miami (decision D29, reason in not_applicable_reasons).
+# wfo: the NWS forecast office that writes the hub's Storm Events records (decision D31), checked
+# at refresh against the records found; months in which that office has no records at all are
+# flagged on every Storm Events figure and damage block.
+# backup_station: fills only the days the hub's station has no valid value (decision D29).
+
+[[hubs]]
+id = "chicago"
+name = "Chicago"
+state = "IL"
+lat = 41.9603
+lon = -87.9317
+station_id = "USW00094846"
+station_name = "CHICAGO OHARE INTL AP"
+station_county_fips = "17043"
+station_county_name = "DuPage County, IL"
+county_fips = "17031"
+county_name = "Cook County, IL"
+zones = [
+    "COOK",
+    "NORTHERN COOK COUNTY",
+    "CENTRAL COOK COUNTY",
+    "CENRTRAL COOK COUNTY",
+    "SOUTHERN COOK COUNTY",
+    "NORTHERN COOK",
+    "CENTRAL COOK",
+    "SOUTHERN COOK",
+]
+wfo = "LOT"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "minneapolis"
+name = "Minneapolis"
+state = "MN"
+lat = 44.8853
+lon = -93.2314
+station_id = "USW00014922"
+station_name = "MINNEAPOLIS-ST PAUL INTL AP"
+station_county_fips = "27053"
+station_county_name = "Hennepin County, MN"
+county_fips = "27053"
+county_name = "Hennepin County, MN"
+zones = ["HENNEPIN"]
+wfo = "MPX"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "kansas_city"
+name = "Kansas City"
+state = "MO"
+lat = 39.2975
+lon = -94.7308
+station_id = "USW00003947"
+station_name = "KANSAS CITY INTL AP"
+station_county_fips = "29165"
+station_county_name = "Platte County, MO"
+county_fips = "29095"
+county_name = "Jackson County, MO"
+zones = ["JACKSON"]
+wfo = "EAX"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "columbus"
+name = "Columbus"
+state = "OH"
+lat = 39.9906
+lon = -82.8769
+station_id = "USW00014821"
+station_name = "JOHN GLENN INTL AP"
+station_county_fips = "39049"
+station_county_name = "Franklin County, OH"
+county_fips = "39049"
+county_name = "Franklin County, OH"
+zones = ["FRANKLIN"]
+wfo = "ILN"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "denver"
+name = "Denver"
+state = "CO"
+lat = 39.7633
+lon = -104.8694
+# Station chosen by decision D17 (2026-12-08): Denver Intl USW00003017 (DENVER INTL AP) had snowfall for only 19 of 30 winters (none 1996-2005); Denver-Stapleton passes for 30 of 30, is in Denver, and passes for cold and heat too.
+station_id = "USW00023062"
+station_name = "DENVER-STAPLETON"
+station_county_fips = "08031"
+station_county_name = "Denver County, CO"
+county_fips = "08031"
+county_name = "Denver County, CO"
+zones = [
+    "N DOUGLAS COUNTY BELOW 6000 FEET / DENVER / W ADAMS & ARAPAHOE COUNTIES / E BROOMFIELD COUNTY",
+    "N DOUGLAS COUNTY BELOW 6000 FEET / DENVER / W ADAMS & ARAPAHOE COUNTIES",
+    "DENVER METROPOLITAN AREA / E JEFFERSON / W ADAMS / DENVER / W ARAPAHOE / N DOUGLAS",
+    "DENVER METROPOLITAN AREA",
+    "NORTH DOUGLAS COUNTY BELOW 6000 FEET/DENVER/WEST ADAMS AND ARAPAHOE COUNTIES/EAST BROOMFIELD COUNTY",
+]
+wfo = "BOU"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "dallas"
+name = "Dallas"
+state = "TX"
+lat = 32.8975
+lon = -97.0219
+station_id = "USW00003927"
+station_name = "DAL-FTW WSCMO AP"
+station_county_fips = "48113"
+station_county_name = "Dallas County, TX"
+county_fips = "48113"
+county_name = "Dallas County, TX"
+zones = ["DALLAS"]
+wfo = "FWD"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "houston"
+name = "Houston"
+state = "TX"
+lat = 29.9844
+lon = -95.3608
+station_id = "USW00012960"
+station_name = "HOUSTON INTERCONTINENTAL AP"
+station_county_fips = "48201"
+station_county_name = "Harris County, TX"
+county_fips = "48201"
+county_name = "Harris County, TX"
+zones = [
+    "HARRIS",
+    "INLAND HARRIS",
+    "COASTAL HARRIS",
+]
+wfo = "HGX"
+hazards_not_applicable = []
+
+[[hubs]]
+id = "miami"
+name = "Miami"
+state = "FL"
+lat = 25.7881
+lon = -80.3169
+station_id = "USW00012839"
+station_name = "MIAMI INTL AP"
+station_county_fips = "12086"
+station_county_name = "Miami-Dade County, FL"
+county_fips = "12086"
+county_name = "Miami-Dade County, FL"
+zones = [
+    "MIAMI-DADE",
+    "METROPOLITAN MIAMI-DADE",
+    "INLAND MIAMI-DADE",
+    "COASTAL MIAMI-DADE COUNTY",
+    "FAR SOUTH MIAMI-DADE COUNTY",
+    "COASTAL DADE",
+    "INLAND DADE",
+    "INLAND MIAMI-DADE COUNTY",
+    "METROPOLITAN MIAMI DADE",
+    "COASTAL MIAMI DADE COUNTY",
+]
+wfo = "MFL"
+hazards_not_applicable = ["snow"]
+# Decision D29: snow does not apply to Miami. The airport's GHCN-Daily record has 20,589 days of
+# snowfall reports from 1948 to 2026 and every one is 0; the station leaves snowfall blank in
+# most winters because none falls, not because a measurement was lost.
+not_applicable_reasons = { snow = "Miami Intl AP (USW00012839) has reported snowfall on 20,589 days from 1948 to 2026, and every report is 0; days with 1 inch or more do not occur in Miami's climate." }
+
+[[hubs]]
+id = "memphis"
+name = "Memphis"
+state = "TN"
+lat = 35.1297
+lon = -89.8039
+# Station chosen by decision D17 (2026-12-08): Memphis Intl USW00013893 (MEMPHIS INTL AP) had snowfall for only 22 of 30 winters (none 1999-2006); Memphis WFO passes for 28 of 30, is in Memphis, and passes for cold and heat too.
+station_id = "USC00405956"
+station_name = "MEMPHIS WFO"
+station_county_fips = "47157"
+station_county_name = "Shelby County, TN"
+county_fips = "47157"
+county_name = "Shelby County, TN"
+zones = ["SHELBY"]
+wfo = "MEG"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "los_angeles"
+name = "Los Angeles"
+state = "CA"
+lat = 34.0697
+lon = -118.4428
+# Station chosen by decision D17 (2026-12-08): Los Angeles Intl USW00023174 (LOS ANGELES INTL AP) reported snowfall for 0 of 30 winters; UCLA passes for 30 of 30, is in Los Angeles, and passes for cold and heat too.
+station_id = "USC00049152"
+station_name = "U C L A"
+station_county_fips = "06037"
+station_county_name = "Los Angeles County, CA"
+county_fips = "06037"
+county_name = "Los Angeles County, CA"
+zones = [
+    "LOS ANGELES COUNTY COASTS INCLUDING DOWNTOWN LOS ANGELES",
+    "LOS ANGELES COUNTY VALLEYS",
+    "LOS ANGELES COUNTY MOUNTAINS EXCLUDING THE SANTA MONICA RANGE",
+    "LOS ANGELES COUNTY MOUNTAINS",
+    "SANTA MONICA MOUNTAINS RECREATION AREA",
+    "SANTA MONICA MOUNTAINS",
+    "ANTELOPE VALLEY",
+    "X SW LOS ANGELES",
+    "C LOS ANGELES",
+    "X N LOS ANGELES",
+    "X SE LOS ANGELES",
+    "N LOS ANGELES T X N",
+    "SANTA CLARITA VALLEY",
+    "CATALINA ISLAND",
+    "CATALINA AND SANTA BARBARA ISLANDS",
+    "LOS ANGELES COUNTY SAN FERNANDO VALLEY",
+    "LOS ANGELES COUNTY SAN GABRIEL VALLEY",
+    "MALIBU COAST",
+    "LOS ANGELES COUNTY BEACHES",
+    "PALOS VERDES HILLS",
+    "LOS ANGELES COUNTY INLAND COAST INCLUDING DOWNTOWN LOS ANGELES",
+    "WESTERN SANTA MONICA MOUNTAINS",
+    "EASTERN SANTA MONICA MOUNTAINS",
+    "EST SANTA MONICA MOUNTAINS",
+    "CALABASAS AND AGOURA HILLS",
+    "WESTERN SAN FERNANDO VALLEY",
+    "EASTERN SAN FERNANDO VALLEY",
+    "EST SAN FERNANDO VALLEY",
+    "SANTA SUSANA MOUNTAINS",
+    "NORTHWESTERN LOS ANGELES COUNTY MOUNTAINS INCLUDING THE INTERSTATE 5 CORRIDOR",
+    "WESTERN SAN GABRIEL MOUNTAINS INCLUDING THE HIGHWAY 14 CORRIDOR",
+    "EASTERN SAN GABRIEL MOUNTAINS",
+    "EST SAN GABRIEL MOUNTAINS",
+    "WESTERN ANTELOPE VALLEY FOOTHILLS",
+    "EASTERN ANTELOPE VALLEY FOOTHILLS",
+    "EST ANTELOPE VALLEY FOOTHILLS",
+]
+wfo = "LOX"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "seattle"
+name = "Seattle"
+state = "WA"
+lat = 47.4447
+lon = -122.3144
+station_id = "USW00024233"
+station_name = "SEATTLE TACOMA AP"
+station_county_fips = "53033"
+station_county_name = "King County, WA"
+county_fips = "53033"
+county_name = "King County, WA"
+zones = [
+    "SEATTLE METROPOLITAN AREA",
+    "W KING/X SE KITSAP",
+    "E KING/E PIERCE/E LEWIS",
+    "C KING/C PIERCE/X NE THURSTON/C LEWIS",
+    "SEATTLE/BREMERTON AREA",
+    "SEATTLE AND VICINITY",
+    "EAST PUGET SOUND LOWLANDS",
+    "CASCADES OF SNOHOMISH AND KING COUNTIES",
+    "CITY OF SEATTLE",
+    "CASCADES OF SNOHOMISH AND NORTHERN KING COUNTIES",
+    "CASCADES OF SOUTHERN KING COUNTY",
+    "FOOTHILLS AND VALLEYS OF SNOHOMISH AND NORTHERN KING COUNTIES",
+    "FOOTHILLS AND VALLEYS OF CENTRAL KING COUNTY",
+    "FOOTHILLS AND VALLEYS OF PIERCE AND SOUTHERN KING COUNTIES",
+    "SHORELINE / LYNNWOOD / SOUTH EVERETT AREA",
+    "EASTSIDE",
+    "LOWLANDS OF PIERCE AND SOUTHERN KING COUNTIES",
+]
+wfo = "SEW"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "atlanta"
+name = "Atlanta"
+state = "GA"
+lat = 33.6297
+lon = -84.4422
+station_id = "USW00013874"
+station_name = "ATLANTA HARTSFIELD-JACKSON INT"
+station_county_fips = "13063"
+station_county_name = "Clayton County, GA"
+county_fips = "13121"
+county_name = "Fulton County, GA"
+zones = ["NORTH FULTON", "SOUTH FULTON"]
+wfo = "FFC"
+hazards_not_applicable = ["hurricane"]
+# Decision D29: the airport has snowfall for 21 of 30 winters (blank in most of 1996-2005).
+# Jonesboro, 13.7 km away in the same county, fills only the days the airport has no valid
+# snowfall value; together they pass for 30 of 30 winters. On the 6,096 days both report, they
+# agree on whether 1 inch or more fell on 6,085.
+backup_station = { station_id = "USC00094700", station_name = "JONESBORO", station_county_fips = "13063", station_county_name = "Clayton County, GA", lat = 33.5311, lon = -84.3544, distance_km = 13.7, elements = ["SNOW"] }
+
+# Northline's own Midwest list (confirmed 2026-12-08), not the Census states.
+[[regions]]
+id = "midwest"
+name = "Midwest"
+source = "Northline (Ofek), 2026-12-08"
+hubs = ["chicago", "minneapolis", "kansas_city", "columbus"]

@@ -1,0 +1,458 @@
+{
+  "config_version": "041a9672f263",
+  "coverage_summary": {
+    "atlanta": {
+      "SNOW": 0.7557,
+      "TMAX": 1.0,
+      "TMIN": 1.0
+    },
+    "chicago": {
+      "SNOW": 0.9832,
+      "TMAX": 1.0,
+      "TMIN": 1.0
+    },
+    "columbus": {
+      "SNOW": 1.0,
+      "TMAX": 1.0,
+      "TMIN": 1.0
+    },
+    "dallas": {
+      "SNOW": 0.9991,
+      "TMAX": 1.0,
+      "TMIN": 1.0
+    },
+    "denver": {
+      "SNOW": 0.9942,
+      "TMAX": 0.9926,
+      "TMIN": 0.9908
+    },
+    "houston": {
+      "SNOW": 0.9999,
+      "TMAX": 1.0,
+      "TMIN": 1.0
+    },
+    "kansas_city": {
+      "SNOW": 0.9882,
+      "TMAX": 1.0,
+      "TMIN": 1.0
+    },
+    "los_angeles": {
+      "SNOW": 0.9996,
+      "TMAX": 0.9991,
+      "TMIN": 0.9995
+    },
+    "memphis": {
+      "SNOW": 0.9379,
+      "TMAX": 0.9797,
+      "TMIN": 0.9787
+    },
+    "miami": {
+      "SNOW": 0.2707,
+      "TMAX": 0.9999,
+      "TMIN": 0.9999
+    },
+    "minneapolis": {
+      "SNOW": 0.8815,
+      "TMAX": 1.0,
+      "TMIN": 1.0
+    },
+    "seattle": {
+      "SNOW": 0.6065,
+      "TMAX": 1.0,
+      "TMIN": 0.9999
+    }
+  },
+  "created_utc": "2026-12-08T18:56:38Z",
+  "data_as_of": "2026-08-31",
+  "event_years": {
+    "1996": true,
+    "1997": true,
+    "1998": true,
+    "1999": true,
+    "2000": true,
+    "2001": true,
+    "2002": true,
+    "2003": true,
+    "2004": true,
+    "2005": true,
+    "2006": true,
+    "2007": true,
+    "2008": true,
+    "2009": true,
+    "2010": true,
+    "2011": true,
+    "2012": true,
+    "2013": true,
+    "2014": true,
+    "2015": true,
+    "2016": true,
+    "2017": true,
+    "2018": true,
+    "2019": true,
+    "2020": true,
+    "2021": true,
+    "2022": true,
+    "2023": true,
+    "2024": true,
+    "2025": true,
+    "2026": true
+  },
+  "snapshot_id": "20261208T185547Z",
+  "sources": {
+    "ghcn_daily": {
+      "first_date": "1996-01-01",
+      "last_date": "2026-11-30",
+      "station_list": {
+        "sha256": "c0269123866a93632092b211a78aa8263a48ebcf8636e361b80351d1b6822056",
+        "url": "https://www.ncei.noaa.gov/pub/data/ghcn/daily/ghcnd-stations.txt"
+      },
+      "stations": {
+        "USC00049152": {
+          "downloaded_utc": "2026-12-08T17:23:44Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-04",
+          "rows": 33888,
+          "sha256": "13ae5c5cd440688b484197079c2e5a25bba7e237276196e2459a5dba0252fb6d",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USC00049152.csv"
+        },
+        "USC00094700": {
+          "backup_for": {
+            "elements": [
+              "SNOW"
+            ],
+            "hub": "atlanta"
+          },
+          "downloaded_utc": "2026-12-08T18:56:26Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-05",
+          "rows": 11297,
+          "sha256": "985c1a9a5ed1f31fc339be0cc72b8adb9ccdf565b8484c5d11f61797027999e2",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USC00094700.csv"
+        },
+        "USC00405956": {
+          "downloaded_utc": "2026-12-08T17:23:39Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-05",
+          "rows": 33891,
+          "sha256": "7a0fc21ddd4fee72bb6c5bf1e48ba1f14d4a2850828245a3e7dac999af22b635",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USC00405956.csv"
+        },
+        "USW00003927": {
+          "downloaded_utc": "2026-12-08T16:32:30Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "5211a0a6c3037045fbe72575a0326fd707da58052b38785aadbe0ad12e810f58",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00003927.csv"
+        },
+        "USW00003947": {
+          "downloaded_utc": "2026-12-08T16:31:41Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "f7c4fd2ad48502862f79c1c0802a3971ef95f40df45f4d60b995869a86a00a83",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00003947.csv"
+        },
+        "USW00012839": {
+          "downloaded_utc": "2026-12-08T16:33:15Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "10e646ef61419798c41860c16857824dc33a468c614e623b1f4d377b4420219d",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00012839.csv"
+        },
+        "USW00012960": {
+          "downloaded_utc": "2026-12-08T16:32:49Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "6f0eb97f6d25de6e0b662278c44c0002ff1c69892af57222c7037aaef5f52f09",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00012960.csv"
+        },
+        "USW00013874": {
+          "downloaded_utc": "2026-12-08T16:35:59Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "4bcef4b522c95d437fd7f8fbfc9c076c98c12ee715a2ed015f2b72117922fab0",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00013874.csv"
+        },
+        "USW00014821": {
+          "downloaded_utc": "2026-12-08T16:31:59Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "e067555e656f35d35dc34fa95cd560f12d140839970818708cf1d7b0b379596a",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00014821.csv"
+        },
+        "USW00014922": {
+          "downloaded_utc": "2026-12-08T16:31:06Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "2ed64715c90d47b1ebeac3433bb1e2d234283d193f1923fe0d1f0835b218792a",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00014922.csv"
+        },
+        "USW00023062": {
+          "downloaded_utc": "2026-12-08T17:23:31Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-11-30",
+          "rows": 33876,
+          "sha256": "c2621afabcbc0c609f4bc2294e9873dab47bb7aaf440702a2d84b0a794488bb0",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00023062.csv"
+        },
+        "USW00024233": {
+          "downloaded_utc": "2026-12-08T16:35:16Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "36274356c087afac1281f64d5ea1b15c68977f629230e92da9df2f3977c6b6fd",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00024233.csv"
+        },
+        "USW00094846": {
+          "downloaded_utc": "2026-12-08T16:30:23Z",
+          "first_date": "1996-01-01",
+          "last_date": "2026-12-02",
+          "rows": 33882,
+          "sha256": "c38642c443a4719d9c4d3837103a5a650f31b1dfac7fc2258a15865e9f9e4e20",
+          "url": "https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/USW00094846.csv"
+        }
+      }
+    },
+    "hurdat2": {
+      "downloaded_utc": "2026-12-08T18:26:47Z",
+      "first_year": 1851,
+      "hits": 5,
+      "last_year": 2025,
+      "rule": "center within 50 nmi of the hub's station at 64 kt or more",
+      "sha256": "75202780ce56c8458f16fbef5fb8a026b99b00878dbb95c458211b3e6ef125b4",
+      "storms": 1988,
+      "url": "https://www.nhc.noaa.gov/data/hurdat/hurdat2-1851-2025-092326.txt"
+    },
+    "storm_events": {
+      "files": {
+        "1996": {
+          "downloaded_utc": "2026-12-08T16:36:35Z",
+          "records_read": 48534,
+          "rows": 321,
+          "sha256": "518c43aadbffbf7509a2ab20cfa6b54f1d63f196b3d8aedb9ffd7d032968eb45",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d1996_c20260323.csv.gz"
+        },
+        "1997": {
+          "downloaded_utc": "2026-12-08T16:36:47Z",
+          "records_read": 41991,
+          "rows": 341,
+          "sha256": "3fdcaa0a839d8b619161188d7d01b8e24e2688fcfc227ea15a73d7da876b36bc",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d1997_c20260323.csv.gz"
+        },
+        "1998": {
+          "downloaded_utc": "2026-12-08T16:37:37Z",
+          "records_read": 50973,
+          "rows": 379,
+          "sha256": "21e4b8d8a88437a25f441ef453ab2ef96ef98f479f2d0f51d0f72b559176699b",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d1998_c20260323.csv.gz"
+        },
+        "1999": {
+          "downloaded_utc": "2026-12-08T16:38:26Z",
+          "records_read": 46383,
+          "rows": 272,
+          "sha256": "c407d09273bc91d645f0f119bfd7128c153f1acb62c239f34572f483b09aacfb",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d1999_c20260323.csv.gz"
+        },
+        "2000": {
+          "downloaded_utc": "2026-12-08T16:39:04Z",
+          "records_read": 52007,
+          "rows": 331,
+          "sha256": "a4ca5b02ad766bf50db2b192c127b625018f66bb9fb4d9746677d39ba2e392ab",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2000_c20260323.csv.gz"
+        },
+        "2001": {
+          "downloaded_utc": "2026-12-08T16:39:34Z",
+          "records_read": 48875,
+          "rows": 359,
+          "sha256": "77a84aa66aaa9f7f95a15ecb2d18451bc05be801ea10f606d2e83fb44f737e51",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2001_c20260323.csv.gz"
+        },
+        "2002": {
+          "downloaded_utc": "2026-12-08T16:39:40Z",
+          "records_read": 50936,
+          "rows": 269,
+          "sha256": "6f941b2ea120245e2e924093032c91c3377e7d1ea2c9163593456facb9ebe185",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2002_c20260323.csv.gz"
+        },
+        "2003": {
+          "downloaded_utc": "2026-12-08T16:39:48Z",
+          "records_read": 52956,
+          "rows": 408,
+          "sha256": "f6d23ba4043394a517c8c6b0db8346f940a1de3fb8cac76eee773c5797243e3c",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2003_c20260323.csv.gz"
+        },
+        "2004": {
+          "downloaded_utc": "2026-12-08T16:40:25Z",
+          "records_read": 52409,
+          "rows": 336,
+          "sha256": "b0827cd69b8d0ddc1446d8a322132502a05af19b1193c15eae118f13396844e3",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2004_c20260323.csv.gz"
+        },
+        "2005": {
+          "downloaded_utc": "2026-12-08T16:40:34Z",
+          "records_read": 53976,
+          "rows": 363,
+          "sha256": "d68e3cbfbe5fb79f720eccea372c53585614bab618f3c2a4433e47767f54e55f",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2005_c20260323.csv.gz"
+        },
+        "2006": {
+          "downloaded_utc": "2026-12-08T16:40:50Z",
+          "records_read": 56400,
+          "rows": 380,
+          "sha256": "54b52624b79bc29bc39888570f3cfdc7874f2f9d6fbe7740fe6cd34eea940827",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2006_c20261119.csv.gz"
+        },
+        "2007": {
+          "downloaded_utc": "2026-12-08T16:41:12Z",
+          "records_read": 59011,
+          "rows": 464,
+          "sha256": "a0b3d8e793554ffd93cf75715c9b035dc5a3d7021f436cc3ac272f13a82e4e0d",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2007_c20261119.csv.gz"
+        },
+        "2008": {
+          "downloaded_utc": "2026-12-08T16:42:00Z",
+          "records_read": 71190,
+          "rows": 488,
+          "sha256": "c97260e82760b17bc571d55e1ca1f5073ccc0558b774313d46dddc3e1ef39b37",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2008_c20260323.csv.gz"
+        },
+        "2009": {
+          "downloaded_utc": "2026-12-08T16:42:05Z",
+          "records_read": 57398,
+          "rows": 386,
+          "sha256": "88b3cfe2abe118b357e1ccb1921ffa131459d9366b476b851212756893e453c2",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2009_c20261119.csv.gz"
+        },
+        "2010": {
+          "downloaded_utc": "2026-12-08T16:42:47Z",
+          "records_read": 62809,
+          "rows": 445,
+          "sha256": "7877ae748a28b977d0a9c823417b617b5e2be4381d40973f7fa83650769c2fcd",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2010_c20261119.csv.gz"
+        },
+        "2011": {
+          "downloaded_utc": "2026-12-08T16:43:51Z",
+          "records_read": 79091,
+          "rows": 565,
+          "sha256": "4d6802bd04e04a8dad0474e601ea4de311c09504ce461bfab41fcbfa50c2c873",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2011_c20261119.csv.gz"
+        },
+        "2012": {
+          "downloaded_utc": "2026-12-08T16:45:00Z",
+          "records_read": 64504,
+          "rows": 458,
+          "sha256": "37758b9110746dac884c5c6a66353039874949ffd01f82de2f5b884b46164f5e",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2012_c20261119.csv.gz"
+        },
+        "2013": {
+          "downloaded_utc": "2026-12-08T16:45:07Z",
+          "records_read": 59986,
+          "rows": 349,
+          "sha256": "4fa4036ed1c7ea9a779d5a5841d18de08596c423920189a9e6173488d1a98260",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2013_c20260323.csv.gz"
+        },
+        "2014": {
+          "downloaded_utc": "2026-12-08T16:46:02Z",
+          "records_read": 59475,
+          "rows": 342,
+          "sha256": "410b457b1b9628cfd63292848a626482a88714c8bd8c45d56a0469f9de05d078",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2014_c20260323.csv.gz"
+        },
+        "2015": {
+          "downloaded_utc": "2026-12-08T16:46:42Z",
+          "records_read": 57907,
+          "rows": 451,
+          "sha256": "c4a5a24b8c69ad2b6b867790ce298f5b642a60516c9fce5550a8d2f67cd7bf2e",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2015_c20260323.csv.gz"
+        },
+        "2016": {
+          "downloaded_utc": "2026-12-08T16:47:58Z",
+          "records_read": 56005,
+          "rows": 338,
+          "sha256": "dfbc09a108a6b25e6bd70439521ad908337c6a93d8f0dd90f19bf9d233e38817",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2016_c20261119.csv.gz"
+        },
+        "2017": {
+          "downloaded_utc": "2026-12-08T16:49:12Z",
+          "records_read": 57045,
+          "rows": 434,
+          "sha256": "d52889d1a7c2d7ed735b8cd9822ea5799b7de1b16e3c32b2afdc32ecc0e8ff74",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2017_c20261119.csv.gz"
+        },
+        "2018": {
+          "downloaded_utc": "2026-12-08T16:49:32Z",
+          "records_read": 62713,
+          "rows": 320,
+          "sha256": "a78e6af4c2d1d611668ba91a184ada57bc0bd3198a85e7401ce483069105fca4",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2018_c20261119.csv.gz"
+        },
+        "2019": {
+          "downloaded_utc": "2026-12-08T16:50:42Z",
+          "records_read": 67867,
+          "rows": 491,
+          "sha256": "35ae6ee519ff19e057ada1f55e42e3e86a7faaeebee3e48390c82a36f639f939",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2019_c20261119.csv.gz"
+        },
+        "2020": {
+          "downloaded_utc": "2026-12-08T16:51:58Z",
+          "records_read": 61281,
+          "rows": 488,
+          "sha256": "7f154656d057a24e37fb4d67d1825b5ba6357387fa0b8057e0cc9e2335647738",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2020_c20261119.csv.gz"
+        },
+        "2021": {
+          "downloaded_utc": "2026-12-08T16:52:30Z",
+          "records_read": 61389,
+          "rows": 390,
+          "sha256": "152e89ea4fae613ebe7a572451fc147da4f996d4956118f6d5b9f5044d6b06c8",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2021_c20261119.csv.gz"
+        },
+        "2022": {
+          "downloaded_utc": "2026-12-08T16:53:30Z",
+          "records_read": 69887,
+          "rows": 505,
+          "sha256": "9dc456141499b46593c2598c05cf95bf4d4c19d24066368aacff61005bb2bdd1",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2022_c20261119.csv.gz"
+        },
+        "2023": {
+          "downloaded_utc": "2026-12-08T16:55:00Z",
+          "records_read": 75593,
+          "rows": 737,
+          "sha256": "731b7c9e73900a815f0352f65c469903976f1c971614963eb5cd37196d0b47a4",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2023_c20261119.csv.gz"
+        },
+        "2024": {
+          "downloaded_utc": "2026-12-08T16:55:25Z",
+          "records_read": 69802,
+          "rows": 720,
+          "sha256": "c8cd847ae2e0feaf6966b531e2d221cc0649f76393953ca3ba2d1443ff7a1cfb",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2024_c20261119.csv.gz"
+        },
+        "2025": {
+          "downloaded_utc": "2026-12-08T16:56:56Z",
+          "records_read": 73505,
+          "rows": 731,
+          "sha256": "dfa4627401446932774886035c4921f339ca74fe69d505bed319751553d739b9",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2025_c20261119.csv.gz"
+        },
+        "2026": {
+          "downloaded_utc": "2026-12-08T16:57:07Z",
+          "records_read": 63151,
+          "rows": 745,
+          "sha256": "dc9f5ada3c40a567a3035a01617c400135fbc4fa64ed79ab9f00aeff1169a237",
+          "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2026_c20261119.csv.gz"
+        }
+      },
+      "first_date": "1996-01-01",
+      "index_url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/",
+      "last_date": "2026-08-31",
+      "unparseable_damage_values": 0
+    }
+  }
+}

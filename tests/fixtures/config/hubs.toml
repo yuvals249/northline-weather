@@ -1,0 +1,139 @@
+# TEST FIXTURE hubs: 8 synthetic hubs with designed values (see tests/fixtures/build_fixture.py).
+# alpha to delta: Midwest; echo: LA-like (snowfall never reported); foxtrot: Dallas-like (little
+# winter, much heat and severe weather); golf: Houston-like (coastal, hurricanes apply, snow data);
+# hotel: Miami-like (hurricanes apply, snowfall never reported, so not ranked in winter views).
+# alpha's station lies outside its event county (like O'Hare in DuPage, D16).
+
+[[hubs]]
+id = "alpha"
+name = "Alpha"
+state = "IL"
+lat = 41.0
+lon = -88.0
+station_id = "FX000000001"
+station_name = "ALPHA TEST AP"
+station_county_fips = "17043"
+station_county_name = "Alpha West County, IL"
+county_fips = "17001"
+county_name = "Alpha County, IL"
+zones = ["ALPHA NORTH", "ALPHA SOUTH"]
+wfo = "FXA"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "bravo"
+name = "Bravo"
+state = "MN"
+lat = 45.0
+lon = -93.0
+station_id = "FX000000002"
+station_name = "BRAVO TEST AP"
+station_county_fips = "27001"
+station_county_name = "Bravo County, MN"
+county_fips = "27001"
+county_name = "Bravo County, MN"
+zones = ["BRAVO"]
+wfo = "FXA"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "charlie"
+name = "Charlie"
+state = "MO"
+lat = 39.0
+lon = -94.0
+station_id = "FX000000003"
+station_name = "CHARLIE TEST AP"
+station_county_fips = "29001"
+station_county_name = "Charlie County, MO"
+county_fips = "29001"
+county_name = "Charlie County, MO"
+zones = ["CHARLIE"]
+wfo = "FXC"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "delta"
+name = "Delta"
+state = "OH"
+lat = 40.0
+lon = -83.0
+station_id = "FX000000004"
+station_name = "DELTA TEST AP"
+station_county_fips = "39001"
+station_county_name = "Delta County, OH"
+county_fips = "39001"
+county_name = "Delta County, OH"
+zones = ["DELTA"]
+wfo = "FXC"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "echo"
+name = "Echo"
+state = "CA"
+lat = 34.0
+lon = -118.0
+station_id = "FX000000005"
+station_name = "ECHO TEST AP"
+station_county_fips = "06001"
+station_county_name = "Echo County, CA"
+county_fips = "06001"
+county_name = "Echo County, CA"
+zones = ["ECHO BEACHES"]
+wfo = "FXE"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "foxtrot"
+name = "Foxtrot"
+state = "TX"
+lat = 33.0
+lon = -97.0
+station_id = "FX000000006"
+station_name = "FOXTROT TEST AP"
+station_county_fips = "48001"
+station_county_name = "Foxtrot County, TX"
+county_fips = "48001"
+county_name = "Foxtrot County, TX"
+zones = ["FOXTROT"]
+wfo = "FXF"
+hazards_not_applicable = ["hurricane"]
+
+[[hubs]]
+id = "golf"
+name = "Golf"
+state = "FL"
+lat = 26.0
+lon = -80.0
+station_id = "FX000000007"
+station_name = "GOLF TEST AP"
+station_county_fips = "12001"
+station_county_name = "Golf County, FL"
+county_fips = "12001"
+county_name = "Golf County, FL"
+zones = ["COASTAL GOLF", "INLAND GOLF"]
+wfo = "FXG"
+hazards_not_applicable = []
+
+[[hubs]]
+id = "hotel"
+name = "Hotel"
+state = "FL"
+lat = 25.8
+lon = -80.3
+station_id = "FX000000008"
+station_name = "HOTEL TEST AP"
+station_county_fips = "12003"
+station_county_name = "Hotel County, FL"
+county_fips = "12003"
+county_name = "Hotel County, FL"
+zones = ["COASTAL HOTEL", "INLAND HOTEL"]
+wfo = "FXH"
+hazards_not_applicable = []
+
+[[regions]]
+id = "midwest"
+name = "Midwest"
+source = "Test fixture"
+hubs = ["alpha", "bravo", "charlie", "delta"]
