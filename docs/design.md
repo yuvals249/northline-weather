@@ -2,23 +2,47 @@
 
 ## Summary for reviewers
 
-**The problem.** Northline's hub-hardening budget "goes to whoever shouts loudest", and two
-analysts spend October building a weather spreadsheet nobody trusts. Last spring's pilot gave
-two people different top threes on the same afternoon and quoted a flood figure nobody could
-find. Dana wants the analysts to "just ask", from public data only. Marcus wants a list he can
-defend.
+**This summary is the short design document. The numbered sections are the detail.** It follows
+the brief's six items in the brief's order, and each links to its section.
 
-**The approach.**
-- **Data:** NOAA data for 12 hubs (1996-2026) sits in a read-only SQLite snapshot in the
-  repository, so no answer depends on NOAA being up.
-- **Numbers:** a deterministic engine computes every count, score and ranking, each with its
-  source.
-- **Language model:** xAI grok-4.7 only picks read-only lookups and writes a few sentences.
-  Code checks those sentences, and a fixed template replaces them when a check fails.
-- **Interfaces:** an HTTP API for the planning portal, a thin demo page on it, and a command
-  line that ranks without the model.
+1. **What the customer needs** ([section 1](#1-what-the-customer-needs)). A hub ranking by
+   weather risk, winter first, that can be defended (every number has a source), is the same
+   every time, is honest about gaps (a blank is never zero) and does not depend on NOAA's site
+   being up. Analysts want to "just ask" in plain words and follow up (Dana); the committee
+   wants a list it can defend (Marcus); IT wants it in the planning portal eventually, safe from
+   misuse and provably working after a change (Sam).
+2. **What we built, what we did not, and why** ([section 2](#2-what-was-built-and-what-was-not)).
+   - **Built:** a deterministic engine over a committed NOAA snapshot (12 hubs, 1996-2026); an
+     HTTP API with sign-in, limits and an audit log; an analyst page and a CSV export on that
+     API; a command line that ranks without the model; an assistant where xAI grok-4.7 only
+     picks read-only lookups and writes a few sentences, checked by code; the evaluation;
+     Docker Compose packaging.
+   - **Not built:** forecasts, investment verdicts, voice, live warnings, paid data, the FEMA
+     index, single sign-on, a hosted URL (still open), persistent conversations and
+     inflation-adjusted damage. Each has its reason in the section.
+3. **Assumptions, and what we would ask the customer** ([section 3](#3-assumptions-and-questions-for-the-customer)).
+   - **Northline's answers (Ofek, 2026-12-08):** Atlanta is the 12th hub; the Midwest is
+     Chicago, Minneapolis, Kansas City and Columbus (Ohio); rank on frequency; show losses
+     separately; document our own choices.
+   - **Our choices:** thresholds, weights, the completeness rule and the loss rules, each with a
+     D number and the question we would still ask.
+4. **Architecture** ([section 4](#4-architecture); the model in [section 5](#5-language-model)).
+   Refresh (the only network code) builds a read-only SQLite snapshot; a pure engine computes
+   every count, score and ranking from it and the config; a FastAPI service exposes the engine
+   directly and through the assistant, whose text is shown only if a tool ran and four code
+   checks pass, with a fixed template otherwise.
+5. **Repository structure** ([section 6](#6-repository-structure)). `config/` (hubs, settings),
+   `data/snapshots/` (committed), `src/northline/` (refresh, engine, assistant, api, web, cli),
+   `tests/`, `evals/`, `specs/` and `docs/`.
+6. **Data storage choice** ([section 7](#7-data-storage-choice)). One SQLite file and a manifest
+   per snapshot, committed to git and opened read-only: no server, works offline, one snapshot
+   ID names the data behind every answer. The cost is about 33 MB of git history per snapshot.
 
-**The decisions that matter most** (all 58 are in [decisions.md](decisions.md)):
+Beyond the six items: reported losses ([section 8](#8-reported-losses)), how we know it works
+([section 9](#9-how-we-know-it-still-works)), limitations ([section 10](#10-limitations)) and
+future directions ([section 11](#11-future-directions)).
+
+**The decisions that matter most** (all 65 are in [decisions.md](decisions.md)):
 1. **The model never supplies a number** (D21, D25). Text with a number that no lookup returned
    is replaced. This addresses the pilot's untraceable figure and its two top threes.
 2. **Winter is the headline list** (D1), with equal weights (D5), because "Winter is what kills
@@ -35,9 +59,10 @@ defend.
 **Key results** (snapshot `20261208T185547Z`, data as of 2026-08-31):
 - **Winter:** Minneapolis, Kansas City, Chicago, Denver and Columbus lead. Seattle is not ranked
   (17 of 30 winters have snowfall data, and 24 are needed).
-- **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
-  to 7th without it.
-- **Offline tests:** 917 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
+- **All hazards:** Chicago, Dallas and Kansas City lead (0.4652, 0.4505, 0.4472). Dallas is 2nd
+  because of heat and drops to 7th without it.
+- **Offline tests:** 918 pass in about 17 s with the network blocked; the Docker Compose smoke
+  test (6 tests) is skipped by default.
 - **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
@@ -58,6 +83,8 @@ defend.
 - Months with no Storm Events records from a hub's NWS office may be lost or quiet, and we
   cannot tell which; Houston's July 2024 (Beryl) is certainly lost. They are flagged, never
   corrected.
+- Miami's flood days jump in 2015, which looks like a reporting change; it is flagged on every
+  answer, not corrected (D65).
 - The thresholds and the completeness rule are our own choices.
 - The live sets are small (35, 14 and 5 cases), and only two models, both from xAI, have run.
 
@@ -104,17 +131,17 @@ In the table below, quotes are from the assignment brief.
 | Rob | "If this depends on it [NOAA] being up while I'm asking, I'm back in my spreadsheet" | A committed snapshot; a failed refresh keeps it | Every test runs with the network blocked |
 | Rob | "Counted blanks as zero and Los Angeles came out as our safest hub for snow" | A blank is never 0 (D18); a station with a full record (D17) | The Los Angeles airport passes 0 of 30 winters for snowfall; UCLA passes 30 of 30, and its 0.00 is recorded zeros |
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
-| Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
+| Sam | "Inside the planning portal eventually, not another website" | API first; the analyst page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 917 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 918 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
-layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
-an audit log, a demo page (D55), a CSV export, a command line, the evaluation (917 offline tests
-and three live sets), and Docker Compose packaging with settings from environment variables
-(D48-D51). Section 4 shows how they fit.
+layer with 8 tools (7 read-only lookups and a decline) and four text checks, a FastAPI service
+with sign-in, limits and an audit log, the analyst page (D55), a CSV export, a command line, the
+evaluation (918 offline tests and three live sets), and Docker Compose packaging with settings
+from environment variables (D48-D51). Section 4 shows how they fit.
 
 **Not built:**
 
@@ -128,26 +155,49 @@ and three live sets), and Docker Compose packaging with settings from environmen
 | The FEMA National Risk Index | Ofek: "If there is a public source for losses, show it separately." NOAA Storm Events traces to events; the Risk Index is modelled (D11) |
 | Single sign-on, portal integration | Brief: "inside the planning portal eventually". The portal is unknown, so the API is the integration point |
 | A hosted URL | Brief: "Deploying it to a URL is preferred, but not mandatory." Still open (T055); the container it needs is built (D50, D51) |
-| Persistent conversations, inflation-adjusted damage, a quiet-or-missing month rule | Our choices for a one-day scope ([section 11](#11-future-directions)) |
+| Persistent conversations | Our choice for a one-day scope: conversations live in memory. A direction in [section 11](#11-future-directions) |
+| Inflation-adjusted damage | Our choice: amounts are shown as NOAA recorded them, labelled nominal (D11). A direction in [section 11](#11-future-directions) |
+| A rule for quiet or missing Storm Events months | Our choice: such months are flagged, never filled (D35). A direction in [section 11](#11-future-directions) |
 
 ## 3. Assumptions and questions for the customer
 
 **Northline's answers (Ofek, 2026-12-08).** We sent six topics in one email, and Ofek answered
-the same day:
+the same day. These are Northline's answers, not our choices:
 
-| Topic | Answer | Effect |
+| Topic | Northline's answer | Where it shows |
 |---|---|---|
-| Ranking basis | Start from frequency. Show a public loss source separately if one exists. Whether winter dominates is our choice. No closure or delay records | Frequency, winter headline (D1), losses separate (D11-D15) |
-| Winter thresholds | None formally; our choice | D2-D5 |
-| Hubs and Midwest | The 12th hub is Atlanta. City level is fine. Columbus, Ohio. Midwest: Chicago, Minneapolis, Kansas City, Columbus | 12 hubs; the Midwest is a hub list in config |
-| Other hazards, Dallas | No formal thresholds or type lists. Dana did not say which list she meant for Dallas | D6-D10 |
-| Security | No restrictions on LLM providers; question text may be sent | xAI, with `store=false` and read-only tools as defence in depth |
-| Existing material | Nothing to share | The pilot's failures are regression tests built from the brief |
-| Anything open | Choose a direction and document it | The decisions below |
+| Ranking basis | "Frequency": rank on how often days and events cross thresholds | Every score; D14 (event days) |
+| Losses | Show a public loss source separately, if one exists. Northline has no closure or delay records | Reported losses ([section 8](#8-reported-losses)), D11-D13, D15 |
+| Hubs | The 12th hub is Atlanta. City level is fine. Columbus means Columbus, Ohio | 12 hubs in config; city-level stations and counties (D16, D17); Atlanta's snowfall backup (D29) |
+| Midwest | Chicago, Minneapolis, Kansas City and Columbus | A hub list in config (`regions`), no code |
+| Security | No restrictions on LLM providers; question text may be sent | xAI is allowed; we still send only the question, the conversation and tool results, with `store=false` |
+| Existing material | Nothing to share | The pilot's three failures are regression tests built from the brief |
+| Anything open | Choose a direction and document it | The table below, and [decisions.md](decisions.md) |
 
-**Our decisions.** We made 59 decisions (D1-D59) where Northline left the choice to us or the
-build raised a question. The six that matter most are in the summary; all 58, with reasons, are
-in [decisions.md](decisions.md).
+**Where Ofek left the choice to us.** Winter thresholds ("none formally"), the other hazards'
+thresholds and event types, whether winter dominates, and which list Dana meant for Dallas
+(she did not say) were all returned to us. The table below is every such choice, each marked as
+ours, with the question we would still ask Northline. Each value is in configuration, so a
+different answer is a configuration change.
+
+| Our choice (not Northline's) | D | The question we would still ask |
+|---|---|---|
+| Winter is the headline list, other hazards ranked separately | D1 | Should winter stay the headline, or do you want one combined list? |
+| Snow day is 1.0 in or more; cold day a low of 0 F or below; heat day a high of 100 F or more | D2, D3, D6 | Are these the levels that disrupt your hubs? |
+| Equal weights within a view | D5 | Should any measure weigh more than the others? |
+| Ice storm is an NWS "Ice Storm" record; floods and severe storms are lists of NWS event types | D4, D8, D9 | Which event types do you count as ice, flood and severe storm? |
+| A hurricane hit is a storm center within 50 nautical miles at 64 kt or more (Miami and Houston only) | D7 | Is that your definition of a hit? (Section 10 shows how much it moves the result.) |
+| "Why does Dallas keep showing up so high?" is explained against the all-hazards ranking | D10 | Which list did Dana mean? |
+| Station and county per hub, nearby stations where an airport has gaps | D16, D17 | Do you have hub addresses? A closer station might rank Seattle. |
+| A hub is ranked only with 90% of days per season and 80% of seasons; otherwise "not ranked" | D18, D19 | Is "not ranked" acceptable for Seattle, and is 90% and 80% the right bar? |
+| Damage from NOAA Storm Events, matched by rule, in nominal dollars, shown only when asked | D11-D13, D15 | Should damage be adjusted for inflation? |
+| Months with no Storm Events records are flagged, never filled or dropped | D31, D35 | Do you have closure or cost records to tell a quiet month from a lost one? |
+| A known reporting change (Miami's floods from 2015) is flagged, not corrected | D65 | Should such changes be corrected, or kept as recorded? |
+| The assistant refuses investment verdicts and forecasts, and attaches the figures | D36, D37 | Does Northline want verdicts or forecasts once it has its own cost data? |
+| xAI grok-4.7, with `store=false` | R19, D47 | Should xAI's Zero Data Retention be enabled? By default xAI keeps requests for 30 days. |
+
+The other decisions are about how the system answers and runs. They follow from the brief and
+the constitution. All 65 (D1-D65) are listed, with reasons, in [decisions.md](decisions.md).
 
 **Other assumptions:**
 - **Windows:** "last year" is calendar 2025, and "winter" is November-March (call notes).
@@ -155,23 +205,19 @@ in [decisions.md](decisions.md).
   winter is excluded.
 - **Scoring:** each measure is divided by the highest hub's figure, then weighted and averaged.
   This is our method, labelled as such.
-- **Limits and access:** 100 questions per user per day and 500 characters per question. Demo
-  tokens. No personal data in the audit beyond a user ID. A free hosting tier is enough.
+- **Limits and access:** 100 questions per user per day and 500 characters per question.
+  Sign-in tokens are set by the operator. No personal data in the audit beyond a user ID. A free
+  hosting tier is enough.
 
-**What we would still ask Northline** (each has a working default):
-1. Are 1.0 in of snow, a low of 0 F and a high of 100 F the levels that disrupt your hubs?
-2. Should any measure weigh more than the others?
-3. Is "not ranked" acceptable for Seattle? A hub address might reveal a closer station.
-4. Which technology and login does the planning portal use, and when is it needed?
-5. Should the committee view be frozen at one snapshot for the December review?
-6. Should xAI's Zero Data Retention be enabled? By default xAI keeps requests for 30 days.
-7. Should damage be adjusted for inflation?
+**Questions about use, not data:**
+1. Which technology and login does the planning portal use, and when is it needed?
+2. Should the committee view be frozen at one snapshot for the December review?
 
 ## 4. Architecture
 
 ```mermaid
 flowchart LR
-    analysts["Analysts<br/>demo page"] -->|HTTPS + token| api
+    analysts["Analysts<br/>analyst page"] -->|HTTPS + token| api
     portal["Planning portal<br/>later"] -.->|same API| api
 
     subgraph service["FastAPI service"]
@@ -198,7 +244,9 @@ flowchart LR
   Events narratives are dropped, which closes an injection path.
 - **Engine:** pure functions over the snapshot and config. It does not depend on the model.
 - **Assistant:**
-  1. The model gets 8 tools whose schemas list every valid hub, region and hazard.
+  1. The model gets 8 tools (7 read-only lookups and a decline). Their schemas list every valid
+     measure, window and decline reason; hubs, regions and hazards the user names are matched by
+     the server (D61).
   2. Our Pydantic models validate each call, and a bad input returns the valid values.
   3. The model's text is shown only if a tool ran and the text passes the number guard, scope
      check, leak check and follow-up check (rankings and explanations only, D56).
@@ -213,7 +261,7 @@ flowchart LR
   changes the config version (D48). Invalid values and missing tokens stop the server; a missing
   xAI key only disables the assistant (D49). Docker Compose runs one non-root process with the
   snapshot and config mounted read-only (D50, D51).
-- **Demo page (D55):** presentation only, over the same API. Each answer comes first, then its
+- **Analyst page (D55):** presentation only, over the same API. Each answer comes first, then its
   table, then parameters and sources; on a phone each table becomes one card per hub or measure.
   Decision references read as plain words with a small grey "D3"; the API and CSV keep the
   original wording.
@@ -271,7 +319,28 @@ question. No configuration was changed.
 - **xAI's terms:** its API FAQ says it does not train on API data without permission, and it
   keeps requests 30 days for abuse auditing unless Zero Data Retention is enabled.
 
-## 6. Data storage choice
+## 6. Repository structure
+
+```
+config/                 hubs.toml, settings.toml
+data/snapshots/<id>/    weather.sqlite + manifest.json (committed, read-only)
+src/northline/
+  refresh/              ghcn.py, storm_events.py, hurdat2.py, build.py (the only network code)
+  engine/               seasons, measures, ranking, explain, compare, damage, changes, meta
+  assistant/            loop.py, tools.py, prompt.py, guard.py, template.py, followups.py, providers/
+  api/                  app.py, auth.py, models.py, csv_export.py
+  web/                  index.html, app.js, favicon.svg (the analyst page)
+  cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
+tests/                  unit/ (485), eval/ (329), contract/ (76), integration/ (18),
+                        regression/ (8), top level (2: fixture and network block),
+                        docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
+evals/                  live/ (question sets), results/ (every live run), README.md
+specs/001-hub-weather-risk/   spec, plan, research, data model, contracts, quickstart, tasks
+docs/                   design.md (this document), decisions.md (D1-D65)
+Dockerfile, compose.yaml, .env.example   the container and its settings (D48-D51)
+```
+
+## 7. Data storage choice
 
 Each snapshot is one SQLite file plus a `manifest.json`.
 - **Contents:** 417,890 daily station rows, 13,606 Storm Events records, monthly record counts
@@ -291,27 +360,6 @@ rows, and CSV has no indexes and is easy to change by accident.
 **The cost:** each committed snapshot adds about 33 MB to git history, so one is rebuilt only
 when data or configuration really changes. The audit log is JSON Lines (under Docker, on a
 named volume that survives restarts, D51); conversations live in memory.
-
-## 7. Repository structure
-
-```
-config/                 hubs.toml, settings.toml
-data/snapshots/<id>/    weather.sqlite + manifest.json (committed, read-only)
-src/northline/
-  refresh/              ghcn.py, storm_events.py, hurdat2.py, build.py (the only network code)
-  engine/               seasons, measures, ranking, explain, compare, damage, changes, meta
-  assistant/            loop.py, tools.py, prompt.py, guard.py, template.py, followups.py, providers/
-  api/                  app.py, auth.py, models.py, csv_export.py
-  web/                  index.html, app.js, favicon.svg (demo page)
-  cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (450), eval/ (304), contract/ (76), integration/ (17),
-                        regression/ (8), top level (2: fixture and network block),
-                        docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
-evals/                  live/ (question sets), results/ (every live run), README.md
-specs/001-hub-weather-risk/   spec, plan, research, data model, contracts, quickstart, tasks
-docs/                   design.md (this document), decisions.md (D1-D65)
-Dockerfile, compose.yaml, .env.example   the container and its settings (D48-D51)
-```
 
 ## 8. Reported losses
 
@@ -347,7 +395,7 @@ detailed in
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 13 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 917 tests pass |
+| Offline suite, every change, about 17 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 918 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |
@@ -496,7 +544,7 @@ whatever the model writes is enforced in code and tested offline.
   far (D57).
 
 **Operations**
-- Demo tokens.
+- Sign-in uses tokens set by the operator, not a real login.
 - In-memory conversations.
 - Per-process limits, so one server process (D50).
 - `env_file` secrets are visible to `docker inspect` on the host (D51).
@@ -505,6 +553,21 @@ whatever the model writes is enforced in code and tested offline.
 
 ## 11. Future directions
 
+Each item is a direction, not a gap: the current version does what it says, and these are the
+next steps with the reason for each.
+
+### Product
+
+- **A live deploy with real sign-in for the planning portal.** Today sign-in is a list of
+  tokens in an environment variable (D49, D52). Behind the portal's own login, the same API
+  would serve the portal directly. The container is built (D50, D51); a host and the portal's
+  identity provider are the missing pieces (T055).
+- **Persistent conversations.** They live in memory, so a restart ends them and a second server
+  process cannot share them (D50). Storing each conversation's turns with its pinned snapshot
+  would let an analyst resume one later.
+- **Inflation-adjusted damage.** Amounts are shown as NOAA recorded them, labelled nominal
+  (D11). An adjusted figure, shown beside the nominal one, would make 1996 and 2025 amounts
+  comparable.
 - **Saying when scores are too close to matter.** Scores are averages of scaled figures, and the
   hurricane and flood checks in [section 10](#10-limitations) show that one storm or a change in
   reporting can move a hub by 0.03. Today the ranking shows Chicago 0.4652, Dallas 0.4505 and
@@ -516,17 +579,46 @@ whatever the model writes is enforced in code and tested offline.
   stores those (not the text) would let an analyst or the committee reopen exactly the figures
   behind an answer months later, even after newer snapshots exist, as long as the snapshot is
   kept.
+
+### Data
+
+- **Northline's own closure and cost records.** Northline has none today (Ofek). With them, the
+  weights (D5) and the quiet-or-missing rule could be calibrated against what actually
+  disrupted hubs, instead of being our choices.
 - **A quiet-or-missing classifier for empty office months (D35).** A few months confirmed either
-  way (by NWS offices, or by Northline's closure records) could calibrate a rule from the usual
-  count, the neighbouring months and nearby years. Clearly quiet months could then stop being
-  flagged.
+  way (by NWS offices, or by Northline's records) could calibrate a rule from the usual count,
+  the neighbouring months and nearby years. Clearly quiet months could then stop being flagged.
 - **Cross-checks against neighbouring NWS offices or SPC reports (D35).**
   - An empty month in one office while its neighbours report active weather is a stronger sign
     of loss.
   - SPC reports help mainly for recent months, before Storm Data is final.
+- **A scheduled snapshot refresh that publishes the change report.** Refresh is manual today.
+  A scheduled job could build a snapshot, run the change report (D39) against the current one,
+  and publish both, so Rob is told when something changes for a hub without asking.
+- **Counting freezing rain filed under Winter Storm as ice (D4).** Minneapolis and Denver show 0
+  ice-storm days although many Winter Storm records mention freezing rain or glaze. Counting
+  those records, with the rule stated and tested, would stop understating them.
+- **Correcting or splitting the flood reporting change instead of only flagging it (D65).**
+  Miami's flood days rise from 1.79 to 14.45 a year in 2015 while heavy-rain days stay level.
+  A split of coastal-flood from rain flood, or a rate before and after the change, could be
+  shown as its own figure; today the change is only flagged.
+- **A configurable hurricane definition with the sensitivity shown (D7).** The radius and wind
+  are in config, but a change needs a snapshot rebuild, and the choice moves Houston between
+  4th and 2nd ([section 10](#10-limitations)). Computing several settings at refresh would let
+  an answer show how much its hurricane figure depends on the definition.
+
+### Engineering
+
+- **CI on every push and live sets nightly.** Run the offline suite (918 tests, about 17 s) on
+  every push, and the main and held-out live sets nightly, recording pass rate, cost and latency
+  per run so a drift in a model or the prompt shows as a trend. The results format already
+  saves these (D40).
+- **More models and providers in the live eval.** Only grok-4.7 and grok-4.3 have run, both
+  from xAI. The provider is behind a one-method interface and the live eval takes `--model`,
+  so another provider is one adapter and a rerun of the same sets.
 - **Decision wording at its source (D55, option A).** The page already shows "our choice" with a
   small reference; rewriting the config and engine strings would make the API and CSV read the
   same, at the cost of a new config version, a snapshot rebuild and a rerun of both live sets.
 - **A CSV sidecar or notes section (D33).** The coverage notes are now extra columns on each row,
-  which makes the file 36 columns wide. A notes file or zip could carry longer explanations, and
-  the per-row columns would stay.
+  which makes the file wide. A notes file or zip could carry longer explanations, and the
+  per-row columns would stay.

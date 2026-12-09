@@ -227,7 +227,7 @@ changing it is a configuration change only. The six that matter most are in the
   ranking. Why: a demo review finding, not an eval result: the page showed the sentence twice,
   and the parameters line nearly a third time. Nothing the model sees changed (prompt, tool
   schemas, tool output, `holdout.toml`).
-- **[D55](../specs/001-hub-weather-risk/spec.md#d55). The demo page puts the answer first and
+- **[D55](../specs/001-hub-weather-risk/spec.md#d55). The analyst page puts the answer first and
   stacks on phones; presentation only, nothing hidden or removed.** One card per question (answer, table, then parameters and
   sources), one question at a time, a summary strip, score bars, example questions, a box pinned
   at every width, decision numbers in plain words with small grey references (option B, page
@@ -254,7 +254,7 @@ changing it is a configuration change only. The six that matter most are in the
   file, mounts the data and config read-only, keeps the audit log on a named volume and publishes
   on 127.0.0.1 only.** Why: data, config and secrets change without the code, and a demo with
   token sign-in should not be exposed by default.
-- **[D52](../specs/001-hub-weather-risk/spec.md#d52). The demo page signs in through a sign-in
+- **[D52](../specs/001-hub-weather-risk/spec.md#d52). The analyst page signs in through a sign-in
   bar, tokens are visible ASCII only, and a 401 clears the token.** Why: a token with a
   non-ASCII character showed "The server could not be reached." and stayed stored until a new
   tab was opened.

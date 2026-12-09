@@ -12,7 +12,7 @@ answer that is the same every time, with every number traced to public NOAA data
 - **Data:** NOAA station data (GHCN-Daily), NOAA Storm Events and NHC hurricane tracks
   (HURDAT2) for 1996-2026. They are downloaded ahead of time into a snapshot committed to this
   repository, so no question depends on NOAA being up.
-- **Interfaces:** an HTTP API (for Northline's planning portal later); a demo web page that
+- **Interfaces:** an HTTP API (for Northline's planning portal later); the analyst page, a web page that
   uses only that API (sign-in, answers with ranking, comparison and figure cards, sources and
   coverage notes, suggested follow-ups and the CSV export); and a command line that ranks hubs
   without the language model.
@@ -22,23 +22,46 @@ key assumptions and decisions, the architecture and the known limitations. Every
 (D1-D65) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
-## Quick start with Docker (no xAI key needed)
+## Run it in a few minutes
 
-You need Docker with Compose v2.
+Pick Docker or uv. Neither needs a key to start: without one, everything works except the
+assistant, which shows as unavailable. The commands below are the whole procedure, and both
+paths use the sign-in token `demo-token-1`.
 
-1. Copy the template: `cp .env.example .env`.
-2. In `.env`, replace the `NORTHLINE_TOKENS` placeholder with your sign-in tokens, for example
-   `NORTHLINE_TOKENS=analyst1:demo-token-1`. It is the only active line. To use the assistant,
-   uncomment `XAI_API_KEY` and add your key; every other line is optional and commented out
-   ([Environment variables](#environment-variables)).
-3. Run `docker compose up --build`, open http://127.0.0.1:8000 (or the port you set in
-   `NORTHLINE_PORT`) and enter one of your tokens in the sign-in bar at the top.
+**With Docker** (Docker with Compose v2):
 
-Without a key, everything except the assistant works: every structured endpoint (rankings,
-figures, explanations, comparisons, damage, changes), the CSV export and the command line. The
-question box and `POST /v1/ask` reply that the assistant is unavailable. To evaluate the
-assistant itself (`/v1/ask`) with a live model, contact me at yuvals249@gmail.com and I will
-provide a temporary xAI key for the review period, which I will revoke afterwards.
+```bash
+cp .env.example .env
+sed -i.bak 's|^NORTHLINE_TOKENS=.*|NORTHLINE_TOKENS=analyst1:demo-token-1|' .env && rm .env.bak
+docker compose up --build
+```
+
+Open http://127.0.0.1:8000 (or the port in `NORTHLINE_PORT`) and enter `demo-token-1` in the
+sign-in bar at the top. The first build takes a few minutes.
+
+**With uv** (Python 3.12 or later and [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv sync
+NORTHLINE_TOKENS="analyst1:demo-token-1" uv run northline serve
+```
+
+Open http://127.0.0.1:8000 and enter `demo-token-1`. No `.env` file is needed.
+
+**Without a key,** the analyst page, every structured endpoint (rankings, figures,
+explanations, comparisons, damage, changes), the CSV export and the command line all work. The
+question box and `POST /v1/ask` reply that the assistant is unavailable.
+
+**With a temporary key.** To evaluate the assistant itself (`/v1/ask`) with a live model,
+contact me at yuvals249@gmail.com and I will provide a temporary xAI key for the review period,
+which I will revoke afterwards. Put it in `.env` and restart:
+- Docker: in `.env`, change the line `# XAI_API_KEY=<your-xai-api-key>` to
+  `XAI_API_KEY=` followed by the key, then run `docker compose up --build` again.
+- uv: create `.env` the same way (`cp .env.example .env`, replace the `NORTHLINE_TOKENS` line,
+  add the `XAI_API_KEY=` line), then run `uv run --env-file .env northline serve`.
+
+Then ask "Which Midwest hubs get hit worst in winter?" and "ok, and without heat?". Every other
+line in `.env` is optional ([Environment variables](#environment-variables)).
 
 - **What runs:** the image holds only the code and its locked dependencies and runs as a
   non-root user (D50). The snapshot and config are mounted read-only from this checkout, the
@@ -61,7 +84,7 @@ No NOAA access is needed: the data snapshot is in `data/snapshots/`.
 
 Settings come from environment variables (D48). Copy `.env.example` to `.env` at the
 repository root and replace the `NORTHLINE_TOKENS` placeholder; `.env` is gitignored. Only plain-English questions
-(`POST /v1/ask` and the demo page's question box) need a language model, so `XAI_API_KEY` is
+(`POST /v1/ask` and the analyst page's question box) need a language model, so `XAI_API_KEY` is
 optional: everything else works without a key, every test included.
 
 ## Run
@@ -70,10 +93,10 @@ The API needs at least one sign-in token, given as `user:token` pairs in `NORTHL
 (in `.env`, or exported); without one, `serve` stops with an error (D49).
 
 ```bash
-uv run --env-file .env northline serve        # API and demo page on http://127.0.0.1:8000
+uv run --env-file .env northline serve        # API and analyst page on http://127.0.0.1:8000
 ```
 
-- **Demo page:** open http://127.0.0.1:8000 and enter a token (for example `demo-token-1`) in
+- **Analyst page:** open http://127.0.0.1:8000 and enter a token (for example `demo-token-1`) in
   the sign-in bar at the top. The page checks it with the server before showing "Signed in.",
   and again when the page reloads; it is kept for the browser session. A wrong token gets
   "Invalid sign-in token. Please enter it again.", and "Change token" switches to another (D52).
@@ -102,7 +125,7 @@ uv run northline rank winter --json             # the full result, with every so
 
 ### Main API endpoints
 
-Every `/v1` endpoint takes `Authorization: Bearer <token>`; `GET /healthz` and the demo page
+Every `/v1` endpoint takes `Authorization: Bearer <token>`; `GET /healthz` and the analyst page
 (`GET /`) do not. The full contract is in
 [contracts/api.md](specs/001-hub-weather-risk/contracts/api.md).
 
@@ -135,7 +158,7 @@ curl -H "Authorization: Bearer demo-token" http://127.0.0.1:8000/v1/changes
 ```
 
 The report lists the changed figures and positions from `20261130T000000Z` to
-`20261207T000000Z`. On the demo page (with the xAI key in `.env` and `--env-file .env`), ask
+`20261207T000000Z`. On the analyst page (with the xAI key in `.env` and `--env-file .env`), ask
 "What changed for Charlie?" to see it as a table. `var/` is gitignored, and pytest replaces
 `var/changes` on each run.
 
@@ -145,8 +168,8 @@ The report lists the changed figures and positions from `20261130T000000Z` to
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 917 tests and runs in about 30 seconds on a first run (about 17 s once
-Python's caches are warm). The demo page's tests run its JavaScript in Node.js, so Node must be
+The offline suite has 918 tests and runs in about 30 seconds on a first run (about 17 s once
+Python's caches are warm). The analyst page's tests run its JavaScript in Node.js, so Node must be
 on the `PATH` (we used v26); without it those 56 tests are skipped, not run. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
@@ -155,7 +178,7 @@ covers:
 - sources (provenance);
 - the guardrails;
 - follow-up questions;
-- the API, and the demo page in Node;
+- the API, and the analyst page in Node;
 - the three failures Northline described from last spring's pilot;
 - the environment variables and the Docker files, without starting Docker.
 
@@ -242,10 +265,10 @@ startup, without secrets.
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
-- [docs/decisions.md](docs/decisions.md): every decision (D1-D59), one line each, and the follow-ups.
+- [docs/decisions.md](docs/decisions.md): every decision (D1-D65), one line each, and the follow-ups.
 - [evals/README.md](evals/README.md): the evaluation in detail.
 - [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
-  Northline's answers and the full text of decisions D1-D59.
+  Northline's answers and the full text of decisions D1-D65.
 - [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
   plan.
 - [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research

@@ -108,7 +108,7 @@ N of M months. The change came from that review, not from an eval result, and wa
 improve the held-out score. The prompt, the tool schemas and `holdout.toml` were not touched.
 Because the model now sees a different tool output, both live sets were rerun on grok-4.7, three
 runs per case, on commit `631f31f`, the two sets in parallel. (The later commits on that branch,
-for D54, change only the demo page, not what the model sees.)
+for D54, change only the analyst page, not what the model sees.)
 
 **Result:** **104 of 105 (99%)**, $1.3712. These are the current figures for the main set; run 3's
 105 of 105 stays on record.
