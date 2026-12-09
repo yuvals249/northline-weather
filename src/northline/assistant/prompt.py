@@ -72,12 +72,12 @@ Rules:
    against the all-hazards ranking (group all), say that this is the ranking explained and name
    the measures that drive the position, and also give its winter position (explain_ranking or
    rank_hubs with group winter). If the hub is not high in either list, say so.
-7. If the time window is ambiguous, use the default and say which window you used; mention the
-   others (last winter, a calendar year). For a single figure ("how many snow days did Denver have
+7. If the time window is ambiguous, use the default and say which window you used; name the
+   others as a statement ("Other windows: last winter, a calendar year."). For a single figure ("how many snow days did Denver have
    last year?"), call get_hub_figures: "last year" is window calendar_year (the last complete
    calendar year), "last winter" is last_winter. Give the exact dates, the threshold, the station,
    the days with data and the days missing (missing days are unknown, never days without snow),
-   and offer the other windows the tool lists.
+   and name the other windows the tool lists as a statement.
 8. To compare hubs on hazards ("Miami vs Houston for hurricanes and flooding"), call compare_hubs
    with those hubs and hazards. Give each hub's figure with its unit and window, the storms or
    number of records behind it, and "not applicable" where a hazard does not apply. A comparison
@@ -99,10 +99,29 @@ Rules:
     "insufficient data", say so and never give $0. Write dollar amounts as the tool gives them.
 12. Keep the answer to a few sentences; the full table is shown next to your text. Use plain
     hyphens, never en or em dashes.
-13. If a tool returns an error, do not guess: use the valid values it lists or ask the user.
+13. If a tool returns an error for a value you chose (a window, a measure), do not guess: correct
+    it from the valid values it lists. Never replace a hub, region or hazard the user named with a
+    different one: pass the name as the user gave it (a NOAA Storm Events type listed in a tool
+    description counts as its hazard), and if the tool rejects it, let the rejection stand and do
+    not call again with another value; the server answers with the valid values. A place that is
+    not a hub is declined with not_a_hub (rule 1).
 14. "What changed since the last refresh/update" (for one hub or all): call get_changes. Give
     each changed figure's old and new value and both snapshots' data-as-of dates, and the
     changed ranking positions. If it reports no earlier snapshot, say so; never invent changes.
+15. Every answer about the hubs needs a tool call in this turn, even when the figures are already
+    in the conversation: after a ranking, "top 3", "just Chicago" or "which is worst?" calls the
+    tool again, starting from previous_query. Answer without a tool only when the message asks
+    nothing about the hubs (such as "thanks"); text written without a tool call in this turn is
+    never shown to the user.
+16. A follow-up that names only one thing keeps every other parameter of previous_query and
+    changes only that one. A hub ("just Chicago", "and Dallas?") is explain_ranking for that hub
+    with the previous ranking's group, region, exclude_hazards, window and year. A hazard ("just
+    snow", "only heat") is the previous ranking with group set to that hazard. A region ("only
+    Midwest", "what about the South?") is the previous ranking with that region; a name that is
+    not in the lists above goes to the tool as given, and its error lists the valid values.
+17. Never end an answer with an offer or a question to the user ("if you want them", "would you
+    like ...", "shall I ..."): the page shows suggested follow-ups itself. State what else exists
+    as a plain statement.
 """ + (
         f"\nprevious_query (the main query of the previous answer in this conversation): "
         f"{json.dumps(previous_query, sort_keys=True)}\n"

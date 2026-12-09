@@ -360,6 +360,7 @@ def ask(
     evidence_hubs: list[str] = []
     evidence_hazards: list[str] = []
     places: list[str] = []
+    tool_notes: list[str] = []  # D61: a named event type counted in a wider hazard, said as a notice
     text: str | None = None
     provider_error: str | None = None
     usage = Usage()
@@ -399,6 +400,7 @@ def ask(
                     {"type": "function_call_output", "call_id": call.id, "output": json.dumps(res.output, sort_keys=True)}
                 )
                 model_views.append(res.output)
+                tool_notes.extend(n for n in res.notes if n not in tool_notes)
                 if res.kind in RESULT_KINDS and res.result is not None:
                     calls.append({"kind": res.kind, "data": res.result, "query": {"tool": call.name, **(res.query or {})}})
                 if res.kind == "decline" and refusal_reason is None:
@@ -436,7 +438,7 @@ def ask(
     is_followup = conv.last_query is not None
     # D54: an excluded hazard that is not in the ranking is said once, in the narrative (the model's
     # text, or template.ranking_text), and shown in the ranking's parameters; it is not a notice
-    notices: list[str] = []
+    notices: list[str] = list(tool_notes)
 
     guard = guard_mod.GuardResult()
     if refusal_reason:
