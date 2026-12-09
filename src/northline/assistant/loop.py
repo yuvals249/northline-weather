@@ -457,6 +457,7 @@ def ask(
             tool_log.append(
                 {"name": name, "input": args, "validation": res.validation, "result": res.summary, "by": "server"}
             )
+            tool_notes.extend(n for n in res.notes if n not in tool_notes)  # D63, D65: evidence notes too
             if res.kind in RESULT_KINDS and res.result is not None:
                 calls.append({"kind": res.kind, "data": res.result, "query": {"tool": name, **(res.query or {})}})
                 evidence = True

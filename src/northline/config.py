@@ -192,6 +192,18 @@ class Sources(_Frozen):
     hurdat2_base_url: str
 
 
+class ReportingChange(_Frozen):
+    """D65: a known change in how a hub's records of one measure were reported, from a check of
+    the data (docs/design.md section 10). Shown with every figure of that hub and measure whose
+    window reaches `start_year`; it changes no count and no score."""
+
+    hub: str
+    measure: str
+    start_year: int
+    note: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+
+
 class SettingsFile(_Frozen):
     windows: Windows
     completeness: Completeness
@@ -201,6 +213,7 @@ class SettingsFile(_Frozen):
     limits: Limits
     llm: LLM
     sources: Sources
+    reporting_changes: tuple[ReportingChange, ...] = ()
 
 
 # ------------------------------------------------------------------ Config
@@ -299,18 +312,37 @@ class Config(_Frozen):
                 raise ValueError(f"damage.station_days.{mid} is empty")
             if by_id[mid].kind != "station":
                 raise ValueError(f"damage.station_days.{mid} must name a station measure")
+        seen_changes = set()
+        for rc in self.settings.reporting_changes:
+            if rc.hub not in hub_ids:
+                raise ValueError(f"reporting_changes names unknown hub {rc.hub!r}")
+            if rc.measure not in by_id:
+                raise ValueError(f"reporting_changes names unknown measure {rc.measure!r}")
+            if (rc.hub, rc.measure) in seen_changes:
+                raise ValueError(f"reporting_changes has two entries for {rc.hub} {rc.measure}")
+            seen_changes.add((rc.hub, rc.measure))
         return self
+
+    def reporting_change(self, hub_id: str, measure_id: str) -> "ReportingChange | None":
+        return next(
+            (rc for rc in self.settings.reporting_changes if rc.hub == hub_id and rc.measure == measure_id), None
+        )
 
 
 # D60: model and server settings; they change neither the data nor the scores, so they are not in
 # config.version and changing one never forces a snapshot rebuild. Every other table is.
 RUNTIME_TABLES = ("llm", "limits")
+# D65: notes about how the source reported a figure; they change no count and no score, so, like
+# the runtime tables, they are not in config.version and adding one never forces a rebuild
+NOTE_TABLES = ("reporting_changes",)
 
 
 def config_version(settings_bytes: bytes, hubs_bytes: bytes) -> str:
     """First 12 hex characters of SHA-256 over the parsed content of both files, without
     RUNTIME_TABLES, as canonical JSON (D60): comments and layout do not change it."""
-    settings = {k: v for k, v in tomllib.loads(settings_bytes.decode("utf-8")).items() if k not in RUNTIME_TABLES}
+    settings = {
+        k: v for k, v in tomllib.loads(settings_bytes.decode("utf-8")).items() if k not in RUNTIME_TABLES + NOTE_TABLES
+    }
     hubs = tomllib.loads(hubs_bytes.decode("utf-8"))
     canonical = json.dumps({"settings": settings, "hubs": hubs}, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]

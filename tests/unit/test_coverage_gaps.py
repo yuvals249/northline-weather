@@ -246,7 +246,7 @@ def test_d33_csv_carries_the_coverage_columns(api_client, snapshots_root, tmp_pa
 
     from northline.api.csv_export import COLUMNS
 
-    assert COLUMNS[-7:] == [
+    assert COLUMNS[-9:-2] == [  # D65 appended the two reporting-change columns after these
         "not_applicable_reason", "backup_station", "backup_days_filled",
         "nws_office", "office_months_without_records", "office_months_in_window", "office_gap_months",
     ]

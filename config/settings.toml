@@ -175,6 +175,19 @@ timeout_seconds = 30                # one model request; at most 30 (D57)
 question_budget_seconds = 60        # all requests of one question; at most 60 (D57)
 max_requests_per_question = 4
 
+# ------------------------------------------------------------------------ reporting changes
+
+# D65: a known change in how NOAA Storm Events reported a hub's records of one measure, found by a
+# check of the stored data (docs/design.md section 10). Shown with every figure of that hub and
+# measure whose window reaches start_year, in answers, cards, API results and the CSV; it changes
+# no count and no score, and it is not part of config.version (config.NOTE_TABLES).
+[[reporting_changes]]
+hub = "miami"
+measure = "floods"
+start_year = 2015
+note = "Miami's flood records changed from 2015: NOAA Storm Events has Coastal Flood records for the coastal Miami-Dade zone from 2015 and many more county Flood records from 2018, while days with 2 in or more of rain at Miami International Airport stayed level, so much of the rise in Miami's flood days looks like a change in reporting rather than in the weather; the counts are shown as recorded."
+source = "Our check of the stored data, 2026-12-09: flood event days 1.79 a year in 1996-2014 and 14.45 in 2015-2025; days with 2 in or more of rain (GHCN-Daily PRCP) 6.47 and 6.64 (docs/design.md section 10)"
+
 # ------------------------------------------------------------------------ sources
 
 [sources]

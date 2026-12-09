@@ -288,6 +288,9 @@
       table += "</tr>";
     });
     html += tableWrap("Explanation table", table + "</tbody></table>");
+    html += changeNotes(e.measures.reduce(function (all, m) {
+      return all.concat([m.hub_a.figure]).concat(m.hub_b ? [m.hub_b.figure] : []);
+    }, []));
     if (e.tie_break) html += '<p class="tie">' + esc(e.tie_break) + "</p>";
     html += '<div class="secondary"><div class="details"><div class="sources"><h3>Sources</h3><ul>';
     e.measures.forEach(function (m) {
@@ -309,7 +312,19 @@
     if (f.period.seasons > 1) text += "; " + c.seasons_used + "/" + c.seasons_total + " seasons";
     var b = f.source.backup_station;
     if (b) text += "; " + b.days_filled + " blank days filled from " + b.station_id + " " + b.station_name + " (" + b.distance_km + " km)";
-    return esc(text) + gapsHtml(c.office_gaps);
+    return esc(text) + gapsHtml(c.office_gaps) + changeNotes([f]);
+  }
+
+  // D65: a known change in how the source reported this hub's records of this measure (config
+  // reporting_changes), on every card that shows the figure; once per card, whatever the rows.
+  function changeNotes(figures) {
+    var seen = {};
+    return figures.map(function (f) {
+      var rc = f && f.reporting_change;
+      if (!rc || seen[rc.note]) return "";
+      seen[rc.note] = true;
+      return '<div class="note reporting-change" data-since="' + esc(rc.start_year) + '">Reporting change: ' + esc(rc.note) + "</div>";
+    }).join("");
   }
 
   // D53: one short line per figure whose NWS office has months with no records, for the ranking
@@ -321,7 +336,7 @@
       return '<div class="note office-gaps" data-wfo="' + esc(g.wfo) + '">' + esc(measureName(f.measure_id)) +
         ": NWS office " + esc(g.wfo) + " has no records in " + g.months.length + " of " + g.months_in_window +
         " months; a 0 there is not confirmed</div>";
-    }).join("");
+    }).join("") + changeNotes(figures);
   }
 
   // D31: months with no Storm Events records at all from the hub's NWS office. Fix round, item 7:
@@ -872,7 +887,7 @@
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, copyText: copyText, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, REASON_TEXT: REASON_TEXT, BASIS_TEXT: BASIS_TEXT, sourceBadge: sourceBadge, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, plainRefs: plainRefs, SLOW_AFTER_MS: SLOW_AFTER_MS, ASK_TIMEOUT_MS: ASK_TIMEOUT_MS, createAskLock: createAskLock, tableState: tableState, copyText: copyText, DISCLOSURE: DISCLOSURE, PLACEHOLDERS: PLACEHOLDERS, EXAMPLES: EXAMPLES, REASON_TEXT: REASON_TEXT, BASIS_TEXT: BASIS_TEXT, sourceBadge: sourceBadge, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, changeNotes: changeNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

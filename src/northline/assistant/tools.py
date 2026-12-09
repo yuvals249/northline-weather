@@ -409,6 +409,27 @@ def _parse(model: type[_Input], arguments: dict[str, Any] | str, cfg: Config | N
     return inp
 
 
+def reporting_notes(result: Any) -> list[str]:
+    """D65: one notice per known reporting change on any figure in a result, in order, once."""
+    out: list[str] = []
+
+    def walk(x: Any) -> None:
+        if isinstance(x, dict):
+            rc = x.get("reporting_change")
+            if isinstance(rc, dict) and rc.get("note"):
+                text = f"Reporting change: {rc['note']}"
+                if text not in out:
+                    out.append(text)
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+
+    walk(result)
+    return out
+
+
 def _with_notes(view: dict[str, Any], notes: list[str]) -> dict[str, Any]:
     """D61: the notes go to the model too, marked as already shown, so it does not repeat them."""
     if notes:
@@ -867,6 +888,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
             notes = _check_rank(cfg, inp)
             result = rank(cfg, snapshot, inp.group, inp.region, inp.exclude_hazards, inp.window, inp.year)
             query = inp.model_dump()
+            notes += reporting_notes(result.model_dump(mode="json"))
             return ToolResult(
                 name,
                 True,
@@ -892,6 +914,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 raise ToolInputError(exc.args[0], available_measures(cfg)) from exc
             except WindowError as exc:
                 raise ToolInputError(str(exc)) from exc
+            notes += reporting_notes(lk.model_dump(mode="json"))
             return ToolResult(
                 name,
                 True,
@@ -916,6 +939,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 raise ToolInputError(exc.args[0], list(cfg.hazards)) from exc
             except WindowError as exc:
                 raise ToolInputError(str(exc)) from exc
+            notes += reporting_notes(comp.model_dump(mode="json"))
             return ToolResult(
                 name,
                 True,
@@ -980,6 +1004,7 @@ def dispatch(cfg: Config, snapshot: Snapshot, name: str, arguments: dict[str, An
                 raise ToolInputError(exc.args[0], [h.id for h in cfg.hubs], exc.hubs) from exc
             except HubNotInView as exc:
                 raise ToolInputError(exc.args[0], list(cfg.region(inp.region).hubs) if inp.region else None) from exc
+            notes += reporting_notes(expl.model_dump(mode="json"))
             return ToolResult(
                 name,
                 True,

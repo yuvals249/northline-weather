@@ -166,6 +166,15 @@ class Figure(BaseModel):
     snapshot_id: str
     data_as_of: str
     config_version: str
+    # D65: a known change in how this hub's records of this measure were reported, when the
+    # figure's window reaches its start year; the value, status and every count are unchanged
+    reporting_change: ReportingChangeNote | None = None
+
+
+class ReportingChangeNote(BaseModel):
+    start_year: int
+    note: str
+    source: str
 
 
 # ------------------------------------------------------------------ snapshot reads (cached)
@@ -530,10 +539,15 @@ def figure(cfg: Config, snapshot: Snapshot, hub_id: str, measure_id: str, window
     if measure.hazard in hub.hazards_not_applicable:
         return not_applicable_figure(cfg, snapshot, hub, measure, periods)
     if measure.kind == "station":
-        return station_figure(cfg, snapshot, hub, measure, periods)
-    if measure.kind == "events":
-        return event_figure(cfg, snapshot, hub, measure, periods)
-    return hurricane_figure(cfg, snapshot, hub, measure, periods)
+        fig = station_figure(cfg, snapshot, hub, measure, periods)
+    elif measure.kind == "events":
+        fig = event_figure(cfg, snapshot, hub, measure, periods)
+    else:
+        fig = hurricane_figure(cfg, snapshot, hub, measure, periods)
+    rc = cfg.reporting_change(hub_id, measure_id)
+    if rc is not None and periods[-1].end.year >= rc.start_year:
+        fig = fig.model_copy(update={"reporting_change": ReportingChangeNote(start_year=rc.start_year, note=rc.note, source=rc.source)})
+    return fig
 
 
 def figures_by_hub(cfg: Config, snapshot: Snapshot, measure_ids: list[str], window: str = "history", year: int | None = None) -> dict[str, dict[str, Figure]]:
