@@ -47,6 +47,12 @@
     return html;
   }
 
+  // A table in a labelled region that scrolls sideways on a narrow screen; tabindex lets the
+  // keyboard scroll it (presentation only, D55).
+  function tableWrap(label, table) {
+    return '<div class="table-wrap" role="region" aria-label="' + esc(label) + '" tabindex="0">' + table + "</div>";
+  }
+
   function csvUrl(q) {
     var parts = [];
     if (q.region) parts.push("region=" + encodeURIComponent(q.region));
@@ -69,48 +75,55 @@
       var w = p.time_windows[k];
       return esc(w.label) + " (" + (k === "winter" ? "winters" : "calendar years") + ")";
     });
-    var html = '<section class="ranking">';
-    html += '<div class="params"><h3>Parameters used</h3><ul>';
-    html += "<li>Ranking: " + esc(p.ranking) + "</li>";
-    html += "<li>Region: " + esc(p.region.name) + " (" + esc(p.region.hubs.join(", ")) + ")" +
+    var params = '<div class="params"><h3>Parameters used</h3><ul>';
+    params += "<li>Ranking: " + esc(p.ranking) + "</li>";
+    params += "<li>Region: " + esc(p.region.name) + " (" + esc(p.region.hubs.join(", ")) + ")" +
       (p.region.source ? ", source: " + esc(p.region.source) : "") + "</li>";
-    html += "<li>Window: " + windows.join("; ") + "</li>";
-    html += "<li>Measures and weights: " + p.measures.map(function (m) {
+    params += "<li>Window: " + windows.join("; ") + "</li>";
+    params += "<li>Measures and weights: " + p.measures.map(function (m) {
       return esc(m.label) + " (" + Number(m.weight).toFixed(4) + ")";
     }).join(", ") + "</li>";
     // D54: one line; only a hazard that is not part of this ranking gets the mark, so the
     // parameters show the query without repeating the narrative's "changes nothing" sentence
     if (p.excluded_hazards.length) {
       var notInView = p.excluded_not_in_view || [];
-      html += "<li>Excluded hazards: " + p.excluded_hazards.map(function (h) {
+      params += "<li>Excluded hazards: " + p.excluded_hazards.map(function (h) {
         return esc(h) + (notInView.indexOf(h) >= 0 ? " (not part of this ranking)" : "");
       }).join(", ") + "</li>";
     }
-    html += "<li>Completeness rule (" + esc(p.completeness_rule.source) + "): a season counts with at least " +
+    params += "<li>Completeness rule (" + esc(p.completeness_rule.source) + "): a season counts with at least " +
       Math.round(p.completeness_rule.min_day_share_per_season * 100) + "% of days; a hub needs at least " +
       Math.round(p.completeness_rule.min_season_share * 100) + "% of seasons</li>";
-    html += "</ul></div>";
+    params += "</ul></div>";
 
-    html += '<table class="rank-table"><thead><tr><th>#</th><th>Hub</th><th>Score</th>';
+    // D55: the table first, then what it was computed with; nothing is hidden
+    var html = '<section class="ranking">';
+    html += '<div class="section-head"><h3>Ranking <span class="sub">' + esc(p.region.name) + "</span></h3>" +
+      '<button type="button" class="csv" data-csv="' + esc(csvUrl(r.query)) + '">Download CSV</button></div>';
+
+    var table = '<table class="rank-table"><thead><tr><th>#</th><th>Hub</th><th>Score</th>';
     measures.forEach(function (m) {
-      html += '<th title="' + esc(labels[m] || m) + '">' + esc(measureName(m)) + "</th>";
+      table += '<th title="' + esc(labels[m] || m) + '">' + esc(measureName(m)) + "</th>";
     });
-    html += "<th>Notes</th></tr></thead><tbody>";
+    table += "<th>Notes</th></tr></thead><tbody>";
     var moved = {};
     (changes || []).forEach(function (c) { moved[c.hub_id] = c; });
     r.rows.forEach(function (row) {
       var mv = moved[row.hub_id];
-      html += '<tr data-hub="' + esc(row.hub_id) + '"' + (mv ? ' class="moved"' : "") + "><td>" + row.rank +
+      table += '<tr data-hub="' + esc(row.hub_id) + '"' + (mv ? ' class="moved"' : "") + "><td>" + row.rank +
         (mv ? ' <span class="was">(was ' + (mv.before === null ? "not ranked" : mv.before) + ")</span>" : "") +
-        "</td><td>" + esc(row.hub_name) +
+        '</td><td><span class="hub">' + esc(row.hub_name) + "</span>" +
         locationHtml(row.location) + "</td><td>" + Number(row.score).toFixed(4) + "</td>";
       row.figures.forEach(function (f) {
-        html += "<td>" + figureCell(f) + "</td>";
+        table += "<td>" + figureCell(f) + "</td>";
       });
       var notes = row.tied_with.length ? "tied with " + row.tied_with.join(", ") : "";
-      html += "<td>" + esc(notes) + gapsNotes(row.figures) + "</td></tr>";
+      table += "<td>" + esc(notes) + gapsNotes(row.figures) + "</td></tr>";
     });
-    html += "</tbody></table>";
+    table += "</tbody></table>";
+    html += tableWrap("Ranking table", table);
+    html += '<p class="footnote">* no events recorded in the window; a missing event report cannot be detected. ' +
+      "(n/m) = seasons meeting the completeness rule / seasons in the window.</p>";
 
     if (r.not_ranked.length) {
       html += '<div class="not-ranked"><h3>Not ranked</h3><p>A hub is ranked only when every measure has ' +
@@ -124,16 +137,14 @@
       html += "</ul></div>";
     }
 
-    html += '<div class="sources"><h3>Sources</h3><ul>';
+    html += '<div class="details">' + params + '<div class="sources"><h3>Sources</h3><ul>';
     p.measures.forEach(function (m) {
       html += "<li>" + esc(measureName(m.id)) + ": " + esc(m.source) + "</li>";
     });
-    html += "</ul><p>* no events recorded in the window; a missing event report cannot be detected. " +
-      "(n/m) = seasons meeting the completeness rule / seasons in the window.</p>";
-    html += '<p class="asof">Data as of ' + esc(r.data_as_of) + ", snapshot " + esc(r.snapshot_id) +
+    html += "</ul></div></div>";
+    html += '<div class="provenance"><p class="asof">Data as of ' + esc(r.data_as_of) + ", snapshot " + esc(r.snapshot_id) +
       ", config " + esc(r.config_version) + "</p>";
     html += '<p class="method">' + esc(r.method) + "</p></div>";
-    html += '<button type="button" class="csv" data-csv="' + esc(csvUrl(r.query)) + '">Download CSV</button>';
     html += "</section>";
     return html;
   }
@@ -165,30 +176,30 @@
       return '<li data-hub="' + esc(h.hub_id) + '"><strong>' + esc(h.hub_name) + "</strong>: " + positionText(h) +
         locationHtml(h.location) + "</li>";
     }).join("") + "</ul>";
-    html += '<table class="explain-table"><thead><tr><th>Measure</th><th>Weight</th>';
+    var table = '<table class="explain-table"><thead><tr><th>Measure</th><th>Weight</th>';
     hubs.forEach(function (h) {
-      html += "<th>" + esc(h.hub_name) + "</th><th>Scaled</th><th>Contribution</th>";
+      table += "<th>" + esc(h.hub_name) + "</th><th>Scaled</th><th>Contribution</th>";
     });
-    if (e.hub_b) html += "<th>Difference</th>";
-    html += "</tr></thead><tbody>";
+    if (e.hub_b) table += "<th>Difference</th>";
+    table += "</tr></thead><tbody>";
     e.measures.forEach(function (m) {
       var sides = [m.hub_a].concat(m.hub_b ? [m.hub_b] : []);
-      html += '<tr data-measure="' + esc(m.measure_id) + '"><td title="' + esc(m.label) + '">' + esc(measureName(m.measure_id)) +
+      table += '<tr data-measure="' + esc(m.measure_id) + '"><td title="' + esc(m.label) + '">' + esc(measureName(m.measure_id)) +
         "</td><td>" + Number(m.weight).toFixed(4) + "</td>";
       sides.forEach(function (s) {
-        html += "<td>" + figureCell(s.figure) + "</td><td>" + scaledText(s) + "</td><td>" +
+        table += "<td>" + figureCell(s.figure) + "</td><td>" + scaledText(s) + "</td><td>" +
           (s.contribution === null || s.contribution === undefined ? "-" : Number(s.contribution).toFixed(4)) + "</td>";
       });
-      if (e.hub_b) html += "<td>" + (m.difference === null ? "-" : (m.difference > 0 ? "+" : "") + Number(m.difference).toFixed(4)) + "</td>";
-      html += "</tr>";
+      if (e.hub_b) table += "<td>" + (m.difference === null ? "-" : (m.difference > 0 ? "+" : "") + Number(m.difference).toFixed(4)) + "</td>";
+      table += "</tr>";
     });
-    html += "</tbody></table>";
+    html += tableWrap("Explanation table", table + "</tbody></table>");
     if (e.tie_break) html += '<p class="tie">' + esc(e.tie_break) + "</p>";
-    html += '<div class="sources"><h3>Sources</h3><ul>';
+    html += '<div class="details"><div class="sources"><h3>Sources</h3><ul>';
     e.measures.forEach(function (m) {
       html += "<li>" + esc(measureName(m.measure_id)) + ": " + esc(m.source) + "</li>";
     });
-    html += '</ul><p class="asof">Data as of ' + esc(e.data_as_of) + ", snapshot " + esc(e.snapshot_id) +
+    html += '</ul></div></div><div class="provenance"><p class="asof">Data as of ' + esc(e.data_as_of) + ", snapshot " + esc(e.snapshot_id) +
       ", config " + esc(e.config_version) + "</p>";
     html += '<p class="method">' + esc(e.method) + "</p></div></section>";
     return html;
@@ -258,23 +269,24 @@
     c.hubs.forEach(function (h) {
       html += '<li data-hub="' + esc(h.hub_id) + '"><strong>' + esc(h.hub_name) + "</strong>" + locationHtml(h.location) + "</li>";
     });
-    html += '</ul><table class="compare-table"><thead><tr><th>Measure</th><th>Window</th>';
-    c.hubs.forEach(function (h) { html += "<th>" + esc(h.hub_name) + "</th>"; });
-    html += "<th>Highest</th></tr></thead><tbody>";
+    html += "</ul>";
+    var table = '<table class="compare-table"><thead><tr><th>Measure</th><th>Window</th>';
+    c.hubs.forEach(function (h) { table += "<th>" + esc(h.hub_name) + "</th>"; });
+    table += "<th>Highest</th></tr></thead><tbody>";
     c.measures.forEach(function (m) {
-      html += '<tr data-measure="' + esc(m.measure_id) + '"><td title="' + esc(m.label) + '">' + esc(measureName(m.measure_id)) +
+      table += '<tr data-measure="' + esc(m.measure_id) + '"><td title="' + esc(m.label) + '">' + esc(measureName(m.measure_id)) +
         "</td><td>" + esc(m.figures[0].period.description) + "</td>";
       m.figures.forEach(function (f) {
-        html += '<td data-hub="' + esc(f.hub_id) + '">' + figureCell(f) + " " + esc(f.value === null ? "" : f.unit) +
+        table += '<td data-hub="' + esc(f.hub_id) + '">' + figureCell(f) + " " + esc(f.value === null ? "" : f.unit) +
           '<div class="coverage">' + coverageText(f) + "</div>" + evidenceHtml(f) + "</td>";
       });
-      html += "<td>" + esc(m.highest.map(function (h) { return names[h]; }).join(", ") || "-") + "</td></tr>";
+      table += "<td>" + esc(m.highest.map(function (h) { return names[h]; }).join(", ") || "-") + "</td></tr>";
     });
-    html += '</tbody></table><div class="sources"><h3>Sources</h3><ul>';
+    html += tableWrap("Comparison table", table + "</tbody></table>") + '<div class="details"><div class="sources"><h3>Sources</h3><ul>';
     c.measures.forEach(function (m) {
       html += "<li>" + esc(measureName(m.measure_id)) + ": " + esc(m.source) + "</li>";
     });
-    html += '</ul><p class="asof">Data as of ' + esc(c.data_as_of) + ", snapshot " + esc(c.snapshot_id) +
+    html += '</ul></div></div><div class="provenance"><p class="asof">Data as of ' + esc(c.data_as_of) + ", snapshot " + esc(c.snapshot_id) +
       ", config " + esc(c.config_version) + "</p>";
     html += '<p class="method">' + esc(c.method) + "</p></div></section>";
     return html;
@@ -303,19 +315,19 @@
     if (!c.hubs.length) {
       html += "<p>No figure or ranking position changed.</p>";
     } else {
-      html += '<table class="changes-table"><thead><tr><th>Hub</th><th>What</th><th>Old</th><th>New</th><th>Window</th></tr></thead><tbody>';
+      var table = '<table class="changes-table"><thead><tr><th>Hub</th><th>What</th><th>Old</th><th>New</th><th>Window</th></tr></thead><tbody>';
       c.hubs.forEach(function (h) {
         h.figures.forEach(function (f) {
-          html += '<tr data-hub="' + esc(h.hub_id) + '"><td>' + esc(h.hub_name) + "</td><td>" + esc(f.label) + "</td><td>" +
+          table += '<tr data-hub="' + esc(h.hub_id) + '"><td>' + esc(h.hub_name) + "</td><td>" + esc(f.label) + "</td><td>" +
             esc(v(f.old)) + "</td><td>" + esc(v(f.new)) + "</td><td>" + esc(f.window) + "</td></tr>";
         });
         h.ranks.forEach(function (x) {
-          html += '<tr data-hub="' + esc(h.hub_id) + '"><td>' + esc(h.hub_name) + "</td><td>" +
+          table += '<tr data-hub="' + esc(h.hub_id) + '"><td>' + esc(h.hub_name) + "</td><td>" +
             esc((x.ranking === "all" ? "All-hazards" : "Winter") + " rank") + "</td><td>" + esc(r(x.old_rank)) +
             "</td><td>" + esc(r(x.new_rank)) + "</td><td></td></tr>";
         });
       });
-      html += "</tbody></table>";
+      html += tableWrap("Changes table", table + "</tbody></table>");
     }
     html += '<p class="note">' + esc(c.note) + "</p></section>";
     return html;
@@ -333,16 +345,16 @@
       } else {
         html += "<p>Property " + money(r.property.reported_total_usd) + " (" + r.property.events_reported + " of " +
           r.events_matched + " records with an amount); crops " + money(r.crops.reported_total_usd) + "</p>";
-        html += '<table class="damage-table"><thead><tr><th>Event ID</th><th>Date</th><th>Type</th><th>Area</th>' +
+        var table = '<table class="damage-table"><thead><tr><th>Event ID</th><th>Date</th><th>Type</th><th>Area</th>' +
           "<th>Property</th><th>Crops</th><th>Matched to</th></tr></thead><tbody>";
         r.events.forEach(function (e) {
           var matched = e.storm_id ? e.storm_name + " (" + e.storm_id + ", hit " + e.hit_date + ")" : (e.matched_day ? "station day " + e.matched_day : "");
           if (e.flags && e.flags.length) matched += " [" + e.flags.join(", ") + "]";
-          html += '<tr data-event="' + e.event_id + '"><td>' + e.event_id + "</td><td>" + esc(e.date) + "</td><td>" +
+          table += '<tr data-event="' + e.event_id + '"><td>' + e.event_id + "</td><td>" + esc(e.date) + "</td><td>" +
             esc(e.event_type) + "</td><td>" + esc(e.area) + "</td><td>" + money(e.property_usd) + "</td><td>" +
             money(e.crops_usd) + "</td><td>" + esc(matched) + "</td></tr>";
         });
-        html += "</tbody></table>";
+        html += tableWrap("Damage records", table + "</tbody></table>");
       }
       if (r.storms && r.storms.length) {
         html += "<p>Storms counted as hits: " + r.storms.map(function (s) {
@@ -367,17 +379,17 @@
   // are shown, never counted as 0) and the other windows that can be asked for.
   function renderFigures(lk) {
     var html = '<section class="figures"><h3>' + esc(lk.hub_name) + "</h3>" + locationHtml(lk.location);
-    html += '<table class="figures-table"><thead><tr><th>Measure</th><th>Value</th><th>Window</th><th>Coverage</th>' +
+    var table = '<table class="figures-table"><thead><tr><th>Measure</th><th>Value</th><th>Window</th><th>Coverage</th>' +
       "<th>Source</th></tr></thead><tbody>";
     lk.figures.forEach(function (f) {
       var value = f.value === null || f.value === undefined
         ? '<span class="status">' + esc(STATUS[f.status] || f.status) + "</span>"
         : esc(Number(f.value).toFixed(2) + " " + f.unit + (f.status === "no_events_recorded" ? "*" : ""));
-      html += '<tr data-measure="' + esc(f.measure_id) + '"><td title="' + esc(f.definition.label) + '">' +
+      table += '<tr data-measure="' + esc(f.measure_id) + '"><td title="' + esc(f.definition.label) + '">' +
         esc(measureName(f.measure_id)) + "</td><td>" + value + "</td><td>" + esc(f.period.description) + "</td><td>" +
         coverageText(f) + "</td><td>" + sourceText(f) + evidenceHtml(f) + "</td></tr>";
     });
-    html += "</tbody></table>";
+    html += tableWrap("Figures table", table + "</tbody></table>");
     if (lk.alternatives.length) {
       html += '<p class="alternatives">Also available: ' + lk.alternatives.map(function (o) {
         return esc(o.description);
@@ -412,7 +424,7 @@
           why = " (the model's text named a number not found in the results)";
         }
       }
-      html += '<p class="meta">This text was built from the results by fixed rules' + why + ".</p>";
+      html += '<p class="meta source-note">This text was built from the results by fixed rules' + why + ".</p>";
     }
     // D54: the server puts the newer-snapshot sentence in the narrative too, so a notice the
     // narrative already says is not printed again
