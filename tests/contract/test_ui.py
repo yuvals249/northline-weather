@@ -1056,3 +1056,11 @@ def test_fix_round_2_comparison_stacks_on_phones_with_every_figure(make_ask_clie
     phone = style.split("/* fix round 2, item 2:", 1)[1].split("\n  }\n", 1)[0]
     assert ".compare-table, .compare-table tbody, .compare-table tr, .compare-table th.measure, .compare-table td { display: block; width: auto; }" in phone
     assert ".compare-table td.hub-cell::before { content: attr(data-label); display: block;" in phone
+
+
+def test_fix_round_2_row_header_cells_follow_the_table_rules(api_client):
+    """The comparison's measure cell became a row header (th): the last row's border and the row
+    hover must cover it like a td, or a stray line shows under the last measure."""
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert "tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }" in style
+    assert "tbody tr:hover td, tbody tr:hover th { background: var(--subtle); }" in style
