@@ -67,7 +67,7 @@ def test_d59_a_vague_question_reuses_the_previous_follow_ups_or_the_examples(mak
     cid = first["conversation_id"]
     ranked = ask("Which hubs are worst in winter?", cid)
     assert ranked["follow_ups"] and ask("?", cid)["follow_ups"] == ranked["follow_ups"]
-    assert ask("hmm", cid)["follow_ups"] == ranked["follow_ups"]  # a vague question changes nothing
+    assert ask("...", cid)["follow_ups"] == ranked["follow_ups"]  # a vague question changes nothing
     off = ask("Tell me a joke", cid)  # an answer with no follow-ups
     assert off["follow_ups"] == [] and ask("?", cid)["follow_ups"] == list(followups.EXAMPLE_QUESTIONS)
     assert len(provider.requests) == 3  # the vague questions made none

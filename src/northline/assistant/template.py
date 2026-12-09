@@ -24,14 +24,19 @@ EVIDENCE_INTRO = {
     "investment": "Recorded weather, as evidence for your own decision:",
     "forecast": "What was recorded in past seasons (history, not a forecast):",
 }
-NO_TOOL_ANSWER = "I can only answer from the hub data. Try asking, for example, which Midwest hubs get hit worst in winter."
-# D58: the fixed reply to a question with nothing to look up (guard.is_vague); no numbers. It
-# mentions the last answer only when the conversation has one. The page shows example questions
-# under it as "Ask next" buttons (D59), so the text does not list them (said once, D54).
-VAGUE_ANSWER_FIRST = "I'm not sure what you would like to know. Ask about weather risk at a hub, a region or a hazard."
-VAGUE_ANSWER_FOLLOWUP = (
-    "I'm not sure what you would like to know. Ask about weather risk at a hub, a region or a hazard, "
-    "or follow up on the last answer."
+# D58 (amended 2026-12-09): the one fixed reply to a question with nothing to look up, whether it
+# had no letter or digit (guard.is_vague, no model request) or the model called no tool. It says
+# what the assistant answers, so it is also the refusal of an injection or an off-topic request
+# the model answered without `decline`; the model's text is never shown. No numbers. It mentions
+# the last answer only when the conversation has one. The page shows the examples or the last
+# answer's follow-ups under it as "Ask next" buttons (D59), so the text does not list them (D54).
+SCOPE_REPLY_FIRST = (
+    "I only answer questions about weather risk at Northline's hubs, from the stored NOAA data. "
+    "Ask about a hub, a region or a hazard."
+)
+SCOPE_REPLY_FOLLOWUP = (
+    "I only answer questions about weather risk at Northline's hubs, from the stored NOAA data. "
+    "Ask about a hub, a region or a hazard, or follow up on the last answer."
 )
 NO_RESULT_ANSWER = (
     "I could not answer this question with the assistant right now. The structured endpoints work "

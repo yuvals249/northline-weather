@@ -1,8 +1,9 @@
-"""D58: a question with nothing to look up ("?", "hmm", "more") gets a fixed clarifying reply.
-The model is not called, the conversation's history and previous main query are untouched
-(D34), so the next real follow-up still changes the previous answer. Only content-free text (no
-letter or digit in any script) and a short list of single filler words are caught; everything
-else, including any question in Hebrew or another non-Latin script, goes to the model."""
+"""D58: a question with nothing to look up ("?", "...") gets the fixed scope reply. The model is
+not called, the conversation's history and previous main query are untouched (D34), so the next
+real follow-up still changes the previous answer. Only content-free text (no letter or digit in
+any script) is caught here (amended 2026-12-09: the filler-word list is gone); everything else,
+including any question in Hebrew or another non-Latin script, goes to the model, and a question
+it looks nothing up for gets the same reply (tests/eval/test_no_tool_reply.py)."""
 
 import json
 
@@ -19,10 +20,9 @@ TEXT = ScriptedTurn(text="Here is the ranking.")
 
 @pytest.mark.parametrize(
     "question",
-    ["?", "??", "...", " ? ", "!?", "-", "\U0001f914", "hmm", "Hmm?", "hmmm", "hm", "huh?", "ok", "OK.",
-     "okay", "more", "More?", "what?", "WHAT", "and?", "so?"],
+    ["?", "??", "...", " ? ", "!?", "-", "\U0001f914"],
 )
-def test_d58_content_free_questions_and_single_fillers_are_vague(question):
+def test_d58_content_free_questions_are_vague(question):
     assert guard.is_vague(question)
 
 
@@ -30,7 +30,7 @@ def test_d58_content_free_questions_and_single_fillers_are_vague(question):
     "question",
     [
         "ok, and without heat?", "without heat?", "Denver?", "more about Denver", "what about Miami?", "2025?",
-        "hmm, Denver?", "why?", "Chicago", "again", "and without snow?",
+        "hmm, Denver?", "why?", "Chicago", "again", "and without snow?", "hmm", "ok", "more", "what?",
         "מה?",  # Hebrew "what?"
         "ומה בלי חום?",  # Hebrew "and without heat?"
         "עוד",  # Hebrew "more"
@@ -41,10 +41,6 @@ def test_d58_content_free_questions_and_single_fillers_are_vague(question):
 )
 def test_d58_real_questions_and_non_latin_text_are_never_vague(question):
     assert not guard.is_vague(question)
-
-
-def test_d58_the_filler_list_is_short_and_ascii():
-    assert len(guard.FILLER_WORDS) <= 10 and all(w.isascii() and w.isalpha() for w in guard.FILLER_WORDS)
 
 
 def ask(client, question, conversation_id=None):
@@ -58,9 +54,9 @@ def test_d58_a_vague_question_gets_the_fixed_reply_without_the_model(make_ask_cl
     first = ask(client, "Which hubs carry the most weather risk overall?")
     cid = first["conversation_id"]
     requests_before = len(provider.requests)
-    for q in ("?", "hmm"):
+    for q in ("?", "..."):
         a = ask(client, q, cid)
-        assert a["narrative"] == template.VAGUE_ANSWER_FOLLOWUP and a["narrative_source"] == "template"
+        assert a["narrative"] == template.SCOPE_REPLY_FOLLOWUP and a["narrative_source"] == "template"
         assert a["narrative_reason"] == "vague_question"
         assert a["results"] == [] and a["query"] is None and a["changed"] == [] and not a["refused"]
         assert "suggestions" not in a  # Ask next is the page's one rule (D59), not an API field
@@ -72,18 +68,18 @@ def test_d58_a_vague_question_gets_the_fixed_reply_without_the_model(make_ask_cl
     users = [m["content"] for m in provider.requests[-1]["history"] if m.get("role") == "user"]
     assert users == ["Which hubs carry the most weather risk overall?", "without heat?"]
     lines = [json.loads(x) for x in next(audit.glob("*.jsonl")).read_text().splitlines()]
-    vague = [x for x in lines if x["question"] in ("?", "hmm")]
+    vague = [x for x in lines if x["question"] in ("?", "...")]
     assert len(vague) == 2 and all(x["usage"]["model_requests"] == 0 and x["tool_calls"] == [] for x in vague)
 
 
 def test_d58_the_reply_mentions_the_last_answer_only_when_there_is_one(make_ask_client):
     client, _, _ = make_ask_client([])
     a = ask(client, "?")  # the first question of a conversation
-    assert a["narrative"] == template.VAGUE_ANSWER_FIRST and "last answer" not in a["narrative"]
-    assert "last answer" in template.VAGUE_ANSWER_FOLLOWUP
+    assert a["narrative"] == template.SCOPE_REPLY_FIRST and "last answer" not in a["narrative"]
+    assert "last answer" in template.SCOPE_REPLY_FOLLOWUP
 
 
 def test_d58_the_reply_has_no_numbers_and_plain_hyphens():
-    for text in (template.VAGUE_ANSWER_FIRST, template.VAGUE_ANSWER_FOLLOWUP):
+    for text in (template.SCOPE_REPLY_FIRST, template.SCOPE_REPLY_FOLLOWUP):
         assert not any(ch.isdigit() for ch in text)
         assert "\u2013" not in text and "\u2014" not in text

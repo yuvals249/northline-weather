@@ -66,24 +66,14 @@ def check_question(cfg: Config, question: str) -> str:
     return text
 
 
-# D58: a question with nothing to look up gets a fixed clarifying reply and never reaches the
-# model, which (forced to call a tool by the re-ask) would otherwise rerun the previous query.
-# Two cases only, so anything else still goes to the model:
-# - content-free: no letter or digit in any script ("?", "...", an emoji). str.isalnum() is
-#   Unicode-aware, so a question in Hebrew, Arabic, Chinese or any other script is never caught;
-# - exactly one of these filler words, ignoring case and the punctuation around it ("Hmm?",
-#   "more", "ok."); any number of m's counts as "hmm". Kept short on purpose: add a word only
-#   when a real question can never be just that word.
-FILLER_WORDS = ("hmm", "huh", "ok", "okay", "more", "what", "and", "so")
-
-
+# D58 (amended 2026-12-09): a cheap pre-filter, not the rule. Only content-free text (no letter or
+# digit in any script: "?", "...", an emoji) is caught here; str.isalnum() is Unicode-aware, so a
+# question in Hebrew, Arabic, Chinese or any other script is never caught. Every other question
+# goes to the model, and if it looks nothing up the loop gives the same fixed scope reply
+# (no_tool), whatever the language or wording. The filler-word list ("hmm", "ok", "more") was
+# dropped: it could never list "yes", "thanks" or every language.
 def is_vague(question: str) -> bool:
-    text = (question or "").strip()
-    if not any(ch.isalnum() for ch in text):
-        return True
-    word = re.sub(r"^\W+|\W+$", "", text).casefold()
-    word = re.sub(r"^hm+$", "hmm", word)
-    return word in FILLER_WORDS
+    return not any(ch.isalnum() for ch in (question or ""))
 
 
 class DailyLimiter:

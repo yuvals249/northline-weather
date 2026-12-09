@@ -97,18 +97,13 @@ def test_empty_reply_gives_the_template(make_ask_client):
     assert len(provider.requests) == 2
 
 
-def test_turn_without_a_tool_call_is_reasked_once_with_required(make_ask_client):
-    client, provider, _ = make_ask_client([ScriptedTurn(text="Chicago is worst."), RANK_MIDWEST, ScriptedTurn(text=GOOD_TEXT)])
+def test_turn_without_a_tool_call_is_not_reasked_and_gets_the_scope_reply(make_ask_client):
+    """D58 amended: no forced second request; the model's text is never the answer."""
+    client, provider, _ = make_ask_client([ScriptedTurn(text="Chicago is worst.")])
     a = ask(client).json()
-    assert [r["tool_choice"] for r in provider.requests] == ["auto", "required", "auto"]
-    assert a["narrative_source"] == "model" and a["results"]
-
-
-def test_still_no_tool_call_after_the_reask_gives_the_hub_data_answer(make_ask_client):
-    client, provider, _ = make_ask_client([ScriptedTurn(text="Chicago."), ScriptedTurn(text="Still Chicago.")])
-    a = ask(client).json()
-    assert a["narrative"] == template.NO_TOOL_ANSWER and a["results"] == []
-    assert len(provider.requests) == 2
+    assert [r["tool_choice"] for r in provider.requests] == ["auto"]
+    assert a["narrative"] == template.SCOPE_REPLY_FIRST and a["results"] == []
+    assert (a["narrative_reason"], a["narrative_basis"]) == ("no_tool", "nothing")
 
 
 def test_invalid_tool_input_returns_an_error_listing_valid_values(make_ask_client):

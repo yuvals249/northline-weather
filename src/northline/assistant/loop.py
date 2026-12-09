@@ -1,8 +1,8 @@
 """The provider-agnostic tool loop (contracts/tools.md, research.md R6, R13-R15).
 
-One question: the first request uses tool_choice "auto"; a turn with no tool call is re-asked
-once with "required" (decline is always a valid choice); at most `max_requests_per_question`
-requests; all tool results of a turn go back together. The narrative is the model's text only
+One question: every request uses tool_choice "auto"; a first turn with no tool call is not
+re-asked (D58 amended): the answer is the fixed scope reply and the conversation stays as it was;
+at most `max_requests_per_question` requests; all tool results of a turn go back together. The narrative is the model's text only
 if it passes the number guard; otherwise, and on any provider error, decline or empty text, the
 fixed template renders the tool results. No second model is ever called. A timeout is retried
 once per question with the same request, and the retry is recorded (D45); so are a lost
@@ -59,7 +59,7 @@ RESULT_KINDS = ("ranking", "explanation", "figures", "comparison", "damage", "ch
 #   provider_failed   the model gave no usable text: a provider error (no key included), a spent
 #                     budget, or empty text
 #   vague_question    a question with nothing to look up; the model was not asked (D58)
-#   no_tool           the model looked nothing up, even after the re-ask
+#   no_tool           the model looked nothing up (D58 amended: never re-asked)
 #   tool_rejected     every lookup the model asked for was rejected (D38)
 #   refused           a fixed refusal (D36, D41, D44)
 # narrative_basis: what the shown text was built from.
@@ -293,9 +293,22 @@ def _fixed_text(results: list[dict[str, Any]], model_views: list[dict[str, Any]]
     return built.text, _BASIS[built.basis]
 
 
-def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, current_snapshot_id: str | None) -> Outcome:
-    """D58: the fixed clarifying reply, without a model request. The conversation's history and
-    main query stay as they were (D34), so the next follow-up starts from the previous answer."""
+def _scope_outcome(
+    cfg: Config,
+    provider: LLMProvider,
+    conv: Conversation,
+    current_snapshot_id: str | None,
+    reason: Literal["vague_question", "no_tool"],
+    usage: Usage | None = None,
+    requests: int = 0,
+    model_text: str | None = None,
+    retries: list[str] | None = None,
+) -> Outcome:
+    """D58: the fixed scope reply, for a question with nothing to look up: content-free text
+    (`vague_question`, no model request) or a question the model looked nothing up for
+    (`no_tool`, D58 amended; its requests, usage and unused text go to the audit). The
+    conversation's history, main query and Ask next stay as they were (D34), so the next
+    follow-up starts from the previous answer."""
     snap = conv.snapshot
     newer = current_snapshot_id if current_snapshot_id and current_snapshot_id != snap.snapshot_id else None
     notices = (
@@ -308,9 +321,9 @@ def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, curre
     )
     answer = Answer(
         conversation_id=conv.id,
-        narrative="\n".join([template.VAGUE_ANSWER_FOLLOWUP if conv.history else template.VAGUE_ANSWER_FIRST, *notices]),
+        narrative="\n".join([template.SCOPE_REPLY_FOLLOWUP if conv.history else template.SCOPE_REPLY_FIRST, *notices]),
         narrative_source="template",
-        narrative_reason="vague_question",
+        narrative_reason=reason,
         narrative_basis="nothing",
         follow_ups=followups.for_vague(conv.last_follow_ups),
         results=[],
@@ -327,14 +340,14 @@ def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, curre
         data_as_of=snap.data_as_of,
         config_version=cfg.version,
     )
-    return Outcome(answer, [], None, Usage(), 0)
+    return Outcome(answer, [], None, usage or Usage(), requests, model_text, retries or [])
 
 
 def ask(
     cfg: Config, provider: LLMProvider, conv: Conversation, question: str, current_snapshot_id: str | None = None
 ) -> Outcome:
     if guard_mod.is_vague(question):
-        return _vague_outcome(cfg, provider, conv, current_snapshot_id)  # D58: the model is not called
+        return _scope_outcome(cfg, provider, conv, current_snapshot_id, "vague_question")  # D58: no model request
     instructions = build_instructions(cfg, conv.last_query)
     tools = tool_schemas(cfg)
     max_requests = cfg.settings.llm.max_requests_per_question
@@ -351,8 +364,6 @@ def ask(
     provider_error: str | None = None
     usage = Usage()
     requests = 0
-    tool_choice = "auto"
-    reasked = False
     retries: list[str] = []  # D45, D57: provider errors retried (at most one per question)
     budget = cfg.settings.llm.question_budget_seconds  # D57
     deadline = _clock() + budget
@@ -364,7 +375,7 @@ def ask(
             provider_error = f"timeout: question time budget of {budget:g} s spent (D57)"
             break
         try:
-            turn = provider.respond(instructions, history, tools, tool_choice, timeout=min(attempt_cap, remaining))
+            turn = provider.respond(instructions, history, tools, "auto", timeout=min(attempt_cap, remaining))
         except ProviderError as exc:
             if exc.retryable and not retries and deadline - _clock() >= MIN_RETRY_SECONDS:
                 # D45, extended by D57 to a lost connection, 429 and 5xx: one retry per question,
@@ -396,14 +407,16 @@ def ask(
                     places = res.places
             if refusal_reason:
                 break  # the refusal text is fixed; no further model request is needed
-            tool_choice = "auto"
-            continue
-        if not tool_log and not reasked:
-            reasked = True  # no tool call at all: ask once more, requiring one
-            tool_choice = "required"
             continue
         text = turn.text
         break
+
+    if not tool_log and not provider_error and refusal_reason is None:
+        # D58 amended: the model looked nothing up. It is not re-asked (forcing a tool call made it
+        # rerun the previous query for "yes" or "thanks"); its text is never shown. The fixed scope
+        # reply answers any such question, an injection or an off-topic request included, and the
+        # conversation stays as it was.
+        return _scope_outcome(cfg, provider, conv, current_snapshot_id, "no_tool", usage, requests, text, retries)
 
     evidence = False
     if refusal_reason and not calls:
@@ -432,9 +445,6 @@ def ask(
         narrative = template.refused_answer_text(refusal_reason, results, evidence, hub_names, shown)
         source, reason = "template", "refused"
         basis = "results" if results else "nothing"  # refused_answer_text adds the results when there are any
-    elif not tool_log and not provider_error:
-        # no tool ran even after the re-ask: the model's own text is never the answer
-        narrative, source, reason, basis = template.NO_TOOL_ANSWER, "template", "no_tool", "nothing"
     elif tool_log and not any(t["validation"] == "ok" for t in tool_log):
         # D38: every call was rejected, so no data stands behind any text; say what failed
         errors = [v for v in model_views if v.get("is_error")]
