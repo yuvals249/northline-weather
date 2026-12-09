@@ -24,12 +24,14 @@ EVIDENCE_INTRO = {
     "forecast": "What was recorded in past seasons (history, not a forecast):",
 }
 NO_TOOL_ANSWER = "I can only answer from the hub data. Try asking, for example, which Midwest hubs get hit worst in winter."
-# D58: the fixed reply to a question with nothing to look up (guard.is_vague); no numbers
+# D58: the fixed reply to a question with nothing to look up (guard.is_vague); no numbers. The
+# examples are the answer's `suggestions`, which the page shows as "Ask next" buttons, so the text
+# does not repeat them (said once, D54).
 VAGUE_ANSWER = (
     "I'm not sure what you would like to know. Ask about weather risk at a hub, a region or a hazard, "
-    'for example "Which Midwest hubs get hit worst in winter?", or follow up on the last answer, '
-    'for example "without heat?" or "only last winter?".'
+    "or follow up on the last answer."
 )
+VAGUE_SUGGESTIONS = ("Which Midwest hubs get hit worst in winter?", "Without heat?", "Only last winter?")
 NO_RESULT_ANSWER = (
     "I could not answer this question with the assistant right now. The structured endpoints work "
     "without it: GET /v1/rankings/winter (add ?region=midwest for the Midwest) and GET /v1/meta."

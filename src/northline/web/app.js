@@ -564,7 +564,11 @@
           why = " (the model's text named a number not found in the results)";
         }
       }
-      html += '<p class="meta source-note">This text was built from the results by fixed rules' + why + ".</p>";
+      // D58: the fixed reply to a question with nothing to look up has no results, and the model
+      // was not asked; it is the only answer with suggestions
+      html += a.suggestions && a.suggestions.length
+        ? '<p class="meta source-note">A fixed reply: this question had nothing to look up, so the model was not asked.</p>'
+        : '<p class="meta source-note">This text was built from the results by fixed rules' + why + ".</p>";
     }
     // D55: what the number guard did, from the guard fields the API already returns. The guard
     // checks that each number in the model's text is found in the results (D21, D25); it does
@@ -835,7 +839,9 @@
   // Follow-ups for a ranking answer, from its main ranking (D30): why rank 1 is first; without
   // heat on an all-hazards ranking that still has heat; last winter on a history winter ranking;
   // and the other region view. Chips only fill the box (D55).
+  // D58: the fixed reply to a vague question brings its own suggestions, shown the same way.
   function followUps(a) {
+    if (a.suggestions && a.suggestions.length) return a.suggestions.slice();
     var res = (a.results || []).filter(function (x) { return x.kind === "ranking"; })[0];
     if (!res) return [];
     var r = res.data, q = r.query, out = [];

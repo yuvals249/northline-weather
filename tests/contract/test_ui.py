@@ -1186,3 +1186,24 @@ def test_fix_round_2_one_new_conversation_control_on_phones(api_client):
     assert "New conversation" not in header
     assert '<button type="button" id="new" aria-label="New conversation" title="New conversation">New conversation</button>' in html
     assert 'var newButton = document.getElementById("new");' in html and "newButton.disabled = busy;" in html
+
+
+def test_d58_reply_has_its_own_badge_and_ask_next_buttons(make_ask_client):
+    """Browser review of 0def1f0: the D58 reply said "This text was built from the results by
+    fixed rules", but it has no results and the model was not asked; and its examples were only
+    inline text. Now it says what it is, and its suggestions are the same "Ask next" buttons as
+    the follow-ups under a ranking (they fill the box; nothing is sent)."""
+    client, provider, _ = make_ask_client([])
+    resp = client.post("/v1/ask", json={"question": "?"}, headers=T1)
+    vague = resp.json()  # the real D58 answer from the API; the model is not asked
+    assert vague["suggestions"] and not provider.requests
+    html = render(vague)
+    assert "built from the results" not in html
+    assert '<p class="meta source-note">A fixed reply: this question had nothing to look up, so the model was not asked.</p>' in html
+    assert '<span class="followups-label">Ask next</span>' in html
+    for q in vague["suggestions"]:
+        assert f'<button type="button" class="chip" data-fill="{q}">{q}</button>' in html
+    # any other template answer keeps its note, and has no suggestions
+    other = render({"conversation_id": "c", "narrative": "Fixed text.", "narrative_source": "template", "results": [],
+                    "notices": [], "changed": [], "guard": {"replaced": False}})
+    assert "This text was built from the results by fixed rules." in other and "Ask next" not in other

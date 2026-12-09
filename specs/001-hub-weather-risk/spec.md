@@ -1519,10 +1519,12 @@ is a configuration change only.
   could in principle have had a request cut, which the recorded totals cannot rule out).
 - <a id="d58"></a>**D58. A question with nothing to look up gets a fixed clarifying reply, without
   the model.** Decision: before the model is called, a question is answered with a fixed text
-  (`template.VAGUE_ANSWER`: what to ask, with an example question and two example follow-ups,
-  no numbers) when it is content-free, with no letter or digit in any script ("?", "...", an
-  emoji), or exactly one filler word, ignoring case and the punctuation around it: hmm (any
-  number of m's), huh, ok, okay, more, what, and, so (`guard.FILLER_WORDS`). Letters and digits
+  (`template.VAGUE_ANSWER`: what to ask, no numbers; its examples, a question and two follow-ups,
+  are the answer's `suggestions`, shown on the page as "Ask next" buttons under a badge saying it
+  is a fixed reply and the model was not asked) when it is content-free, with no letter or digit
+  in any script ("?", "...", an emoji), or exactly one filler word, ignoring case and the
+  punctuation around it: hmm (any number of m's), huh, ok, okay, more, what, and, so
+  (`guard.FILLER_WORDS`). Letters and digits
   are tested with Unicode (`str.isalnum`), so a question in Hebrew, Arabic, Chinese or any other
   script is never caught, and the filler words are English only. The answer has no results, no
   main query and no changed parameters; it is not added to the history the model sees, and the

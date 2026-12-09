@@ -18,7 +18,7 @@ Request:
 ```
 
 Response `200`: `Answer` (narrative, structured results with the main one first, the main
-query, changed fields, `rank_changes`, `notices`, `newer_snapshot_id`, refusal flag, guard
+query, changed fields, `rank_changes`, `notices`, `suggestions` (D58), `newer_snapshot_id`, refusal flag, guard
 result, snapshot and config version; D30, D32). A follow-up sends the returned
 `conversation_id`; it stays on the conversation's snapshot, and if a newer one has been
 published since, `newer_snapshot_id` names it and the narrative says so (FR-036).

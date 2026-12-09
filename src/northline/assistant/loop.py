@@ -92,6 +92,7 @@ class Answer(BaseModel):
     changed: list[str]  # parameters of the main query that differ from the previous answer's
     rank_changes: list[RankChange] = []  # a follow-up ranking: hubs whose position changed
     notices: list[str] = []  # the newer-snapshot sentence (FR-036)
+    suggestions: list[str] = []  # D58: example questions, only on the fixed reply to a vague question
     newer_snapshot_id: str | None = None  # FR-036: the conversation stays on its snapshot
     refused: bool
     refusal_reason: str | None
@@ -257,6 +258,7 @@ def _vague_outcome(cfg: Config, provider: LLMProvider, conv: Conversation, curre
         query=None,
         changed=[],
         notices=notices,
+        suggestions=list(template.VAGUE_SUGGESTIONS),
         newer_snapshot_id=newer,
         refused=False,
         refusal_reason=None,
