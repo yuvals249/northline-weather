@@ -415,8 +415,35 @@
     measures: "measures", hazards: "hazards",
   };
 
+  // D55: four facts from the answer's main ranking, before the text: rank 1 with its score (and
+  // any tie), how many hubs are ranked, the window and the data-as-of date. Nothing computed here.
+  function summaryStrip(r) {
+    var names = {};
+    r.rows.concat(r.not_ranked).forEach(function (h) { names[h.hub_id] = h.hub_name; });
+    var first = r.rows[0];
+    var top = first
+      ? esc(first.hub_name) + '<span class="tile-sub">' + Number(first.score).toFixed(4) +
+        (first.tied_with.length ? ", tied with " + esc(first.tied_with.map(function (id) { return names[id] || id; }).join(", ")) : "") + "</span>"
+      : "No hub ranked";
+    var p = r.parameters_used;
+    var windows = Object.keys(p.time_windows).map(function (k) {
+      return esc(p.time_windows[k].label) + '<span class="tile-sub">' + (k === "winter" ? "winters" : "calendar years") + "</span>";
+    }).join("");
+    var tiles = [
+      ["Rank 1", top],
+      ["Hubs ranked", r.rows.length + " of " + (r.rows.length + r.not_ranked.length)],
+      ["Window", windows],
+      ["Data as of", esc(r.data_as_of)],
+    ];
+    return '<dl class="summary">' + tiles.map(function (t) {
+      return '<div class="tile"><dt>' + t[0] + "</dt><dd>" + t[1] + "</dd></div>";
+    }).join("") + "</dl>";
+  }
+
   function renderAnswer(a) {
     var html = '<article class="answer">';
+    var main = (a.results || []).filter(function (x) { return x.kind === "ranking"; })[0];
+    if (main) html += summaryStrip(main.data);
     html += '<div class="narrative">' + a.narrative.split(/\n+/).map(function (p) {
       return "<p>" + esc(p) + "</p>";
     }).join("") + "</div>";
@@ -699,7 +726,7 @@
       '<div class="chips">' + chipsHtml(EXAMPLES) + "</div>";
   }
 
-  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
+  var api = { MESSAGES: MESSAGES, tokenProblem: tokenProblem, errorOutcome: errorOutcome, messagePlace: messagePlace, barView: barView, createSession: createSession, createAskLock: createAskLock, EXAMPLES: EXAMPLES, chipsHtml: chipsHtml, followUps: followUps, summaryStrip: summaryStrip, renderExamples: renderExamples, esc: esc, measureName: measureName, figureCell: figureCell, locationHtml: locationHtml, csvUrl: csvUrl, renderRanking: renderRanking, renderExplanation: renderExplanation, renderFigures: renderFigures, renderComparison: renderComparison, renderDamage: renderDamage, renderChanges: renderChanges, gapsHtml: gapsHtml, gapsNotes: gapsNotes, evidenceHtml: evidenceHtml, renderAnswer: renderAnswer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Northline = api;
 })(this);

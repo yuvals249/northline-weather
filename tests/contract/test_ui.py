@@ -726,3 +726,30 @@ def test_d55_follow_up_chips_fit_the_ranking(make_ask_client):
     client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("decline", {"reason": "investment", "offer_evidence": ["golf"]})])])
     refusal = client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json()
     assert "followups" not in render(refusal)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_d55_summary_strip_comes_from_the_main_ranking(make_ask_client):
+    """A ranking answer opens with rank 1 and its score (and any tie), hubs ranked of all hubs,
+    the window and the data-as-of date, all from the result; other answers get no strip."""
+    turns = [ScriptedTurn(tool_calls=[("rank_hubs", {"group": "winter"})]), ScriptedTurn(text="Alpha ranks first.")]
+    client, _, _ = make_ask_client(turns)
+    answer = client.post("/v1/ask", json={"question": "Which hubs are worst in winter?"}, headers=T1).json()
+    data = answer["results"][0]["data"]
+    first, n_ranked, n_all = data["rows"][0], len(data["rows"]), len(data["rows"]) + len(data["not_ranked"])
+    html = render(answer)
+    strip = html.split('<dl class="summary">', 1)[1].split("</dl>", 1)[0]
+    assert html.index('<dl class="summary">') < html.index('<div class="narrative">')  # first in the card
+    assert f'<dt>Rank 1</dt><dd>{first["hub_name"]}<span class="tile-sub">{first["score"]:.4f}</span></dd>' in strip
+    assert f"<dt>Hubs ranked</dt><dd>{n_ranked} of {n_all}</dd>" in strip and n_ranked < n_all
+    winter = data["parameters_used"]["time_windows"]["winter"]["label"]
+    assert f'<dt>Window</dt><dd>{winter}<span class="tile-sub">winters</span></dd>' in strip
+    assert f"<dt>Data as of</dt><dd>{data['data_as_of']}</dd>" in strip
+
+    second = data["rows"][1]
+    tied = dict(data, rows=[dict(first, tied_with=[second["hub_id"]])] + data["rows"][1:])
+    html = render(dict(answer, results=[{"kind": "ranking", "data": tied}]))
+    assert f'{first["score"]:.4f}, tied with {second["hub_name"]}</span>' in html
+
+    client, _, _ = make_ask_client([ScriptedTurn(tool_calls=[("decline", {"reason": "investment", "offer_evidence": ["golf"]})])])
+    assert "summary" not in render(client.post("/v1/ask", json={"question": "Should we invest in Golf?"}, headers=T1).json())
