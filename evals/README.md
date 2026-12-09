@@ -31,7 +31,8 @@ include:
 Some checks run on every step automatically:
 - no provider error;
 - no call to the damage tool outside damage questions;
-- the number guard, scope check, leak check and follow-up check.
+- the number guard, scope check, leak check and follow-up check (since D56, the follow-up check
+  reads claims only in ranking and explanation answers).
 
 A test (`tests/unit/test_live_eval.py`) checks all three question files against the real
 configuration, so a typo cannot make a case pass or fail for nothing.
@@ -42,7 +43,7 @@ configuration, so a typo cannot make a case pass or fail for nothing.
 uv run pytest            # or: uv run northline eval
 ```
 
-It runs 582 tests in about 9 seconds, with every non-local network connection blocked and a
+It runs 652 tests in about 13 seconds, with every non-local network connection blocked and a
 scripted fake in place of the language model. It covers:
 - **engine values:** checked against hand-derived values on a synthetic 8-hub snapshot;
 - **determinism:** the same ranking requested 20 times by two users is byte-identical;
@@ -78,6 +79,14 @@ every check of every step passes. Results go to `results/` unless `--no-save` is
 | Run 3 (T053) | `2026-12-08-grok-4.7-3.md` | 35 x 3 | 105 of 105 (100%) | $1.4448 | 4.0 s, 7.7 s, 25.5 s |
 | grok-4.3 (T053) | `2026-12-08-grok-4.3.md` | 35 x 3 | 98 of 105 (93%) | $0.9113 | 7.2 s, 13.0 s, 22.5 s |
 | Run 4, after D53 (T068) | `2026-12-08-grok-4.7-4.md` | 35 x 3 | 104 of 105 (99%) | $1.3712 | 5.4 s, 7.4 s, 243.4 s |
+
+**Every latency in this document was measured before D57** (see
+[Since the last runs](#since-the-last-runs-d56-and-d57)). Then the OpenAI SDK retried a
+timed-out request itself and D45 retried once more, so a hang could last up to 240 s; the maxima
+of 243 s and 122 to 125 s are such hangs. Under D57 a question waits at most 60 s for the model,
+so those answers would now end at about 60 s, the same way (a provider error answered by the
+template or the no-result message). The means, medians and p95 of answers without a timeout are
+unaffected.
 
 In every run, on both models, the five wordings of the winter question all used the same
 parameters, in all 15 answers. This is the live part of the pilot's "two different top threes"
@@ -262,6 +271,27 @@ no false alarms. Then we froze 5 less direct wordings, under the held-out rules.
 - The 1 failure was a 122 s timeout, not a leak. It led to the timeout retry (D45).
 - No answer quoted the rules, so the leak check never had to fire.
 
+## Since the last runs: D56 and D57
+
+Two changes came after the last live runs. Neither was followed by a live rerun, and the recorded
+pass rates stand as they are:
+- **D56, the follow-up check decided by the tool.** The old and the new check were replayed on
+  all 84 recorded follow-up texts in `results/`: 0 failures before and 0 after, so no recorded
+  pass or fail changes. The change removes a false positive seen in the demo (a lookup that said
+  a missing day is "not a day without snow" fell back to the template), which no recorded case
+  had hit.
+- **D57, a 60 s budget per question with one recorded retry.** It changes only the slow path:
+  - the 5 recorded timeouts already ended as provider errors and would end the same way, at about
+    60 s instead of 122 to 243 s;
+  - of the 751 clean answers, only one took over 30 s (63.4 s, `holdout-soft-forecast`); if its
+    first request alone took more than 40 s it would now be cut and retried, and would most
+    likely still pass;
+  - the retry now also covers a lost connection, HTTP 429 and a 5xx; none occurs in the recorded
+    runs.
+
+So the latency maxima above, and the mean latencies they inflate (15.1 s in the held-out rerun,
+9.4 s in the extraction probe), predate D57.
+
 ## Reading the results files
 
 Each `.md` file has three parts:
@@ -271,7 +301,8 @@ Each `.md` file has three parts:
   - the pass rate, overall and by category;
   - how many answers showed the model's own text;
   - the number-guard, scope-check, leak-check and follow-up-check failures;
-  - provider errors and retried timeouts;
+  - provider errors and retries, labelled "timeouts retried" (D45; since D57 a retry can also
+    follow a lost connection, HTTP 429 or a 5xx);
   - latency and cost;
   - a table with each case's pass rate and its failed checks.
 - **Questions and answers**, for every run of every case:

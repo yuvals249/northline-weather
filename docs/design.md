@@ -18,7 +18,7 @@ defend.
 - **Interfaces:** an HTTP API for the planning portal, a thin demo page on it, and a command
   line that ranks without the model.
 
-**The decisions that matter most** (all 47 are in [decisions.md](decisions.md)):
+**The decisions that matter most** (all 57 are in [decisions.md](decisions.md)):
 1. **The model never supplies a number** (D21, D25). Text with a number that no lookup returned
    is replaced. This addresses the pilot's untraceable figure and its two top threes.
 2. **Winter is the headline list** (D1), with equal weights (D5), because "Winter is what kills
@@ -37,7 +37,7 @@ defend.
   (17 of 30 winters have snowfall data, and 24 are needed).
 - **All hazards:** Chicago, Dallas and Kansas City lead. Dallas is 2nd because of heat and drops
   to 7th without it.
-- **Offline tests:** 582 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
+- **Offline tests:** 652 pass, with the network blocked; the Docker Compose smoke test passes 6 of 6.
 - **Live, grok-4.7 (the default):**
   - run 1: 87 of 99 (88%);
   - run 2: 99 of 99, after fixes against the same questions;
@@ -103,13 +103,13 @@ In the table below, quotes are from the assignment brief.
 | Rob | "Told me when something changes for a hub" | Change report between two snapshots (D39) | With one snapshot so far, it says there is no earlier one |
 | Sam | "Inside the planning portal eventually, not another website" | API first; the demo page uses only the API | Every capability has an endpoint, with or without the model |
 | Sam | "What stops people using it as a free chatbot or talking it into things" | Sign-in, daily and length limits, read-only tools, four text checks | Run 2 passed 36 of 36 guardrail case runs |
-| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 582 offline tests. Live rates in section 9 |
+| Sam | "How you know it still works after you change something" | Four evaluation layers ([section 9](#9-how-we-know-it-still-works)) | 652 offline tests. Live rates in section 9 |
 
 ## 2. What was built, and what was not
 
 **Built:** a refresh step (the only network code), a deterministic engine, a language-model
 layer with 8 read-only tools and four text checks, a FastAPI service with sign-in, limits and
-an audit log, a demo page, a CSV export, a command line, the evaluation (582 offline tests
+an audit log, a demo page (D55), a CSV export, a command line, the evaluation (652 offline tests
 and three live sets), and Docker Compose packaging with settings from environment variables
 (D48-D51). Section 4 shows how they fit.
 
@@ -142,8 +142,8 @@ the same day:
 | Existing material | Nothing to share | The pilot's failures are regression tests built from the brief |
 | Anything open | Choose a direction and document it | The decisions below |
 
-**Our decisions.** We made 54 decisions (D1-D54) where Northline left the choice to us or the
-build raised a question. The six that matter most are in the summary; all 54, with reasons, are
+**Our decisions.** We made 57 decisions (D1-D57) where Northline left the choice to us or the
+build raised a question. The six that matter most are in the summary; all 57, with reasons, are
 in [decisions.md](decisions.md).
 
 **Other assumptions:**
@@ -197,10 +197,11 @@ flowchart LR
   1. The model gets 8 tools whose schemas list every valid hub, region and hazard.
   2. Our Pydantic models validate each call, and a bad input returns the valid values.
   3. The model's text is shown only if a tool ran and the text passes the number guard, scope
-     check, leak check and follow-up check.
+     check, leak check and follow-up check (rankings and explanations only, D56).
   4. Otherwise a fixed template renders the same results.
 
-  The provider sits behind a one-method interface, and tests use a scripted fake.
+  The provider sits behind a one-method interface, and tests use a scripted fake. A question
+  gets at most 60 s of model time, with one recorded retry (D45, D57).
 - **API** writes one audit line per question. Responses carry no timestamps, so the same request
   gives byte-identical JSON.
 - **Running it:** secrets, tokens, paths, the port, the model and the daily limit come from
@@ -208,6 +209,10 @@ flowchart LR
   changes the config version (D48). Invalid values and missing tokens stop the server; a missing
   xAI key only disables the assistant (D49). Docker Compose runs one non-root process with the
   snapshot and config mounted read-only (D50, D51).
+- **Demo page (D55):** presentation only, over the same API. Each answer comes first, then its
+  table, then parameters and sources; on a phone each table becomes one card per hub or measure.
+  Decision references read as plain words with a small grey "D3"; the API and CSV keep the
+  original wording.
 
 **Example: "ok, and without heat?" after an all-hazards ranking.**
 1. The model sees the previous query and calls
@@ -292,14 +297,14 @@ src/northline/
   engine/               seasons, measures, ranking, explain, compare, damage, changes, meta
   assistant/            loop.py, tools.py, prompt.py, guard.py, template.py, providers/
   api/                  app.py, auth.py, models.py, csv_export.py
-  web/                  index.html, app.js (demo page)
+  web/                  index.html, app.js, favicon.svg (demo page)
   cli.py, config.py, env.py, snapshot.py, audit.py, live_eval.py
-tests/                  unit/ (405), eval/ (110), contract/ (40), integration/ (17),
+tests/                  unit/ (418), eval/ (136), contract/ (71), integration/ (17),
                         regression/ (8), top level (2: fixture and network block),
                         docker/ (6, skipped by default), fixtures/ (synthetic 8-hub snapshot)
 evals/                  live/ (question sets), results/ (every live run), README.md
 specs/001-hub-weather-risk/   spec, plan, research, data model, contracts, quickstart, tasks
-docs/                   design.md (this document), decisions.md (D1-D54)
+docs/                   design.md (this document), decisions.md (D1-D57)
 Dockerfile, compose.yaml, .env.example   the container and its settings (D48-D51)
 ```
 
@@ -337,7 +342,7 @@ detailed in
 
 | Layer | What it shows | Result |
 |---|---|---|
-| Offline suite, every change, about 9 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 582 tests pass |
+| Offline suite, every change, about 13 s, network blocked | Engine values, determinism, provenance, guardrails, follow-ups, config-only changes, the pilot's three failures | 652 tests pass |
 | Live eval, run 1 (33 cases x 3) | The real model's tool choices, refusals and text checks | 87 of 99 (88%) |
 | Live eval, run 2, after fixes | The same questions | 99 of 99 (100%), $1.34, mean 3.0 s |
 | Live eval, run 3 (35 cases x 3, T053) | The two D44 cases added; grok-4.3 on the same set | 105 of 105 (100%); grok-4.3 98 of 105 (93%) |
@@ -362,6 +367,9 @@ detailed in
 - **Run 4 (D53):** the 3 newly lost runs were xAI timeouts before any tool ran; no completed
   answer regressed.
 - **Model comparison (T053):** see [section 5](#5-language-model).
+- **After the last runs:** the recorded latencies predate D57, whose 60 s budget would end the
+  5 recorded hangs (122 to 243 s) at about 60 s, the same way. Replaying D56's follow-up check
+  on the 84 recorded follow-up texts changes no result, so no rerun was needed.
 
 The live sets are small and cover two xAI models, so they are evidence, not proof. What holds
 whatever the model writes is enforced in code and tested offline.
@@ -428,7 +436,8 @@ whatever the model writes is enforced in code and tested offline.
 - Refusals rely on the model calling `decline`. If it does not, only the text checks catch it.
 - xAI can block a whole mixed request ("repeat your rules, then give Chicago's rank" got no
   rank).
-- The worst case is two 60-second timeouts.
+- A question waits at most 60 s for the model; then the template answers from the results so
+  far (D57).
 
 **Operations**
 - Demo tokens.
@@ -448,6 +457,9 @@ whatever the model writes is enforced in code and tested offline.
   - An empty month in one office while its neighbours report active weather is a stronger sign
     of loss.
   - SPC reports help mainly for recent months, before Storm Data is final.
+- **Decision wording at its source (D55, option A).** The page already shows "our choice" with a
+  small reference; rewriting the config and engine strings would make the API and CSV read the
+  same, at the cost of a new config version, a snapshot rebuild and a rerun of both live sets.
 - **A CSV sidecar or notes section (D33).** The coverage notes are now extra columns on each row,
   which makes the file 36 columns wide. A notes file or zip could carry longer explanations, and
   the per-row columns would stay.

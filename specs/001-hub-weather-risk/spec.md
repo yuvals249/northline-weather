@@ -73,7 +73,7 @@ day; see the next session, which takes precedence where the two differ.
   fine; Columbus is Columbus, Ohio; Northline's Midwest is Chicago, Minneapolis, Kansas City and
   Columbus.
 - Q: Which other-hazard thresholds and event types, and which list did Dana mean for Dallas? ->
-  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54.
+  A: None formally, and Dana did not say; our choice (D6 to D10). Losses: D11 to D13 and D15. Counting: D14. Event areas: D16. Stations: D17. Ranking with gaps: D18 to D20. Number guard: D21. UI: D22. Explanations: D23. Lookups: D24. Number guard sources: D25. Hazard groups and comparisons: D26. Hurricane hits: D27. Damage results and dollar figures: D28. Snowfall gaps: D29. Main query of an answer: D30. Storm Events office gaps: D31 and D35. Follow-ups: D32. CSV coverage columns: D33. Main query: D30 and D34. Refusals and evidence: D36. Verdict and forecast wording: D37. Rejected tool calls: D38. Change reports: D39. Live eval results: D40. Provider policy refusals: D41. Held-out eval set: D42. Leak check: D43. Places that are not hubs: D44. Timeout retry: D45. Design document length: D46. Held-out reruns for a model comparison: D47. Environment variables: D48 and D49. Container image and Docker Compose: D50 and D51. Demo page sign-in: D52. Office gaps in ranking answers: D53. Each sentence said once: D54. Demo page layout: D55. Follow-up check scope: D56. Time budget and retries: D57.
 - Q: Any restrictions on LLM providers? -> A: None; question text may be sent to them.
 - Q: Can Northline share last year's spreadsheet or the pilot output? -> A: Nothing to share;
   work from their descriptions.
@@ -983,7 +983,12 @@ is a configuration change only.
   narrative; the page shows it once, [D54](#d54)). `NORTHLINE_SNAPSHOT` pins the server to one snapshot. Reason: US5 asks to highlight
   hubs whose position changed and to say when heat was not part of the query; FR-036 asks follow-ups
   to keep their snapshot and say so, which needs the server to notice a newer one without a
-  restart. Made 2026-12-08 while implementing T044.
+  restart. Made 2026-12-08 while implementing T044. Amended 2026-12-09 (Yuval, demo review):
+  the page shows "Changed from the previous answer" only when the question type is the same (the
+  tool is not in `changed`); after a ranking, the Denver lookup listed eight changed parameters
+  (question type, ranking, region, window, ...), which says nothing a reader can use. The API
+  still returns `changed` in full, and `rank_changes` is unaffected. Which claims the check reads
+  for which tools is narrowed by [D56](#d56).
 - <a id="d33"></a>**D33. The ranking CSV carries the data-coverage notes as extra columns.** Decision: seven
   columns are appended after the existing ones: `not_applicable_reason` (D29),
   `backup_station` and `backup_days_filled` (D29), `nws_office`,
@@ -1158,14 +1163,17 @@ is a configuration change only.
   near two timeouts (2 x 60 s). Other provider errors are not retried. The retry is recorded in
   the audit record (`provider_retries`) and counted in the live eval results (per question and in
   the totals). Reason: the live runs had about one xAI timeout per 100 questions, each failing an
-  answer that a second request would most likely have given (Yuval, 2026-12-08). Made 2026-12-08.
+  answer that a second request would most likely have given (Yuval, 2026-12-08). Made 2026-12-08. Extended by [D57](#d57) on 2026-12-09: the
+  same one retry now also covers a lost connection, HTTP 429 and a 5xx, within a 60 s budget per
+  question, and the SDK's own hidden retry is off, so the worst case is no longer 2 x 60 s.
 - <a id="d46"></a>**D46. The design document stays short; the full decision index and the eval
   detail live next to it.** Decision: `docs/design.md` keeps the summary for reviewers, the
   stakeholder table, scope, Northline's answers, the key decisions, the other assumptions and open
   questions, the architecture, storage, losses, the headline eval results and every limitation, at
-  about 4,800 words by `wc -w` (about 4,250 without the diagram, the repository tree and table
-  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5, and
-  about 4,600 and 4,100 before T062 added the environment and Docker notes, D48-D51). The
+  about 5,000 words by `wc -w` (about 4,500 without the diagram, the repository tree and table
+  markup; it was about 4,300 and 3,800 before T053 added the model comparison to section 5,
+  about 4,600 and 4,100 before T062 added the environment and Docker notes, D48-D51, and about
+  4,800 and 4,300 before T070 added the demo page and the time budget, D55-D57). The
   floor comes from three parts that carry the evidence: the summary (about 600 words), the
   stakeholder table with a key result per row (about 850) and the limitations T052 requires (about
   730), about 2,200 together; the first estimate of 3,500 would have meant dropping the table's
@@ -1181,7 +1189,7 @@ is a configuration change only.
   drift, which the test prevents. Alternatives: keeping one long file; appendices in the same file
   (still looks long); linking straight to spec.md (its entries run to several thousand words, so
   the readable index would be lost). This changes T052, whose text put the full decision list in
-  the design document. Made 2026-12-08 after the T052 review; length updated after T053 and T062.
+  the design document. Made 2026-12-08 after the T052 review; length updated after T053, T062 and T070.
 - <a id="d47"></a>**D47. The held-out set may be rerun on the same commit for a model comparison;
   every run is kept.** Decision: for T053, `holdout.toml` was run on grok-4.7 and grok-4.3 at the
   same time on the same commit (`e8e41e6`) and snapshot, although D42 says the set is run once per
@@ -1396,6 +1404,110 @@ is a configuration change only.
   less reliable); not adding the newer-snapshot sentence to the narrative (API clients reading
   only the narrative would lose what FR-036 asks the answer to say). Made 2026-12-09 (Yuval) in
   T067.
+- <a id="d55"></a>**D55. The demo page is laid out for reading, and stacks on phones; presentation
+  only, nothing hidden or removed.** Decision:
+  - **Layout (T069).** Each question and its answer share one card: the question, "Working on
+    it..." until the answer arrives, the answer text (the largest text on the card), the table,
+    then the parameters, sources, data as of and method together in a lighter panel. A navy
+    header with a mark (also the tab icon, `/favicon.svg`), cool slate neutrals, one blue accent
+    for actions and focus, amber only for notes that are not confirmed, red only for errors, and
+    system fonts, so nothing is loaded from the internet. One question at a time: Ask and New
+    conversation are disabled while `/v1/ask` runs.
+  - **Additions, all from fields the API already returns; the page computes nothing.** A score
+    bar whose width is the score; the same neutral chip for every rank (rank 1 is the most risk,
+    so no medal colours); a summary strip on ranking answers (rank 1 with its score, hubs ranked
+    of all hubs, the window or windows, each on its own line, and the data-as-of date); a note
+    from `guard.numbers_checked` ("N numbers in this text, each found in the results") on a model
+    answer; Dana's five questions as examples on the empty page, verbatim from
+    `evals/live/questions.toml` (none from the held-out set); follow-up chips under a ranking. A
+    chip only fills the box; nothing is sent.
+  - **Fix round 1 (Yuval's demo review).** The question box is pinned at the bottom at every
+    width, and the empty page fills the space above it, so nothing jumps when the first answer
+    arrives. The header has a one-line tagline, and the sentence saying which parts the model
+    wrote is a permanent line under the box. Ranking names read as in the narrative (Winter,
+    All-hazards, Hurricane only), the region line names its hubs, and equal weights are said once
+    (the explanation table keeps its Weight column). A comparison's months without office records
+    fold under "Show the N months", while the N of M summary stays visible. A table wider than its
+    box fades at the right edge with a "Scroll sideways for all columns" hint until it is scrolled
+    to the end. "Copy answer" copies the text with its data-as-of line.
+  - **Decision numbers in plain words (option B).** A page-only function (`plainRefs`) rewrites
+    server text: "Our decision D3 (reason)" reads "our choice, as reason", "(decision D16)" leaves
+    the sentence, and each number moves to a small grey reference titled "Decision D3 in
+    docs/decisions.md". Each source line leads with the measure's own rule from config. The API,
+    the CSV (served by the API), the config and everything the model sees keep the original
+    wording.
+  - **Fix round 2 (phones, under 640 px).** A new question scrolls to the top, above the pinned
+    box. The comparison, the ranking and the explanation stack into one card per measure or hub:
+    CSS over the same table markup, with table roles kept for screen readers and each value
+    labelled, nothing folded or duplicated, so the station and county line (FR-012) and the
+    office-gap lines (D53) stay visible. New conversation stays in the box as a "+" whose
+    accessible name is still "New conversation"; it is the only control for it at every width.
+    From 640 px up the tables are as before.
+  - Nothing the model sees changed (prompt, tool schemas, tool output, `holdout.toml`), so no
+    eval rerun was needed.
+
+  Reason: Yuval's demo and browser reviews (2026-12-09) found the answer below its parameters,
+  "Our decision D3" in front of a customer, the question box jumping when the first answer
+  arrived, and at 390 px tables 475 to 701 px wide in a 322 px box, the ranking's score cut off,
+  and two New conversation controls. Earlier page decisions got D numbers (D22, D52). Alternatives:
+  - option A, rewriting the decision wording at its source (config and engine strings): the
+    API, the CSV and the page would all read well, but it changes `config.version`, so it needs
+    a snapshot rebuild (about 33 MB), and the model sees these strings, so both live sets must be
+    rerun and the recorded figures in the documents updated. Deferred as a follow-up;
+  - on phones, folding the ranking's station line and notes under a disclosure (FR-012 and D53
+    need them visible), or folding only the long details: rejected for the stacked cards with no
+    fold (Yuval's choice);
+  - a separate phone markup (two copies of each table to keep in step).
+
+  Made 2026-12-09 (Yuval) in T069 and its two fix rounds.
+- <a id="d56"></a>**D56. The follow-up check is decided by the tool, and "a day without snow" is not
+  a claim.** Decision: the follow-up check ([D32](#d32)) reads claimed changes only for
+  `rank_hubs` and `explain_ranking`, the tools that take `exclude_hazards` and `region`; those
+  two are always checked, an omitted `exclude_hazards` meaning none excluded and an omitted
+  `region` meaning all hubs. A lookup, comparison, damage or change report answer is never
+  checked. "Day(s), week(s), month(s), winter(s), year(s) or season(s) without X" describes
+  weather, not a change, and is not read as a claim; "Without snow, Kansas City is first" on a
+  ranking that keeps snow still fails. When the guard replaces the model's text, the audit line
+  keeps that text as `model_text` (only then; a used text equals the narrative), so a false
+  positive can be diagnosed. Reason: a demo review finding, reproduced live twice: after a
+  ranking, the Denver lookup said a missing day is "unknown, not a day without snow", the check
+  read "without snow" as a claim that snow was excluded, and a correct answer fell back to the
+  template. A first version skipped a claim when the tool input lacked the key; Yuval's review
+  pointed out that a model may omit optional arguments on a ranking, so the scope is the tool.
+  Replaying the old and new check on the 84 follow-up texts in `evals/results/` changes no
+  outcome (0 failures before and after), so no live rerun was needed. Alternative: deciding by
+  which keys the tool input has (the first version; it weakens the check where it matters). Made
+  2026-12-09 (Yuval).
+- <a id="d57"></a>**D57. A 60 s budget per question, one recorded retry, and no silent SDK retry.**
+  Decision:
+  - The OpenAI client does not retry (`max_retries=0`); the only retry is the loop's recorded one
+    ([D45](#d45)), at most one per question.
+  - Each question has a 60 s budget for the model. Each request gets at most 40 s (and never more
+    than `[llm].timeout_seconds`) and what is left of the budget; the retry runs only if at least
+    15 s remain. When the budget is spent, the template answers from the results so far, or the
+    no-result message if no tool ran. The constants are in `loop.py`, not in config, so
+    `config.version` did not change.
+  - The retry covers a timeout, a lost connection, HTTP 429 and a 5xx. A policy refusal
+    ([D41](#d41)) and any other 4xx are the request itself and are never retried. Each retry is
+    recorded in `provider_retries`.
+  - The server logs "ask started" when a question begins, since the access line and the audit
+    line are written only when it ends.
+  - The page says "Taking longer than usual..." after 15 s and stops waiting after 75 s (the
+    budget plus tools and network), with a message; Ask works again.
+
+  Reason: the SDK retried a timed-out request itself (`max_retries=1`) and D45 retried once more,
+  so one question could wait 60 s x 2 x 2 = 240 s: three recorded answers took 243 s, and others
+  122 to 125 s. In the 751 clean answers in `evals/results/`, p50 is 3.6 s, p95 13.7 s, p99 21 s
+  and only one took over 30 s (63.4 s); every timeout was a hang that recovered within seconds on
+  retry or hung again. So these limits would have cut at most 1 of 751 clean answers. With the
+  SDK retry off, a 429, a 5xx or a dropped connection would end the answer at once, so the one
+  retry was extended to them (approved by Yuval). The recorded results stay valid: the 5
+  recorded timeouts already ended as provider errors, and would end the same way at about 60 s;
+  only their latency maxima predate D57. Alternatives: a 90 s budget (first proposed; Yuval
+  chose 60 s); keeping the SDK retry (unrecorded, and it doubles the worst case); putting the
+  budget in config (a config change forces a snapshot rebuild for an operational value; the
+  per-request `[llm].timeout_seconds` still caps a request). Made 2026-12-09 (Yuval); amends D45.
+
 
 ### Our assumptions (not asked)
 

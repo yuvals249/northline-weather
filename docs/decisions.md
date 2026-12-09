@@ -1,4 +1,4 @@
-# Decisions D1-D54
+# Decisions D1-D57
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -110,13 +110,21 @@ changing it is a configuration change only. The six that matter most are in the
   question would re-rank winter.
 - **[D32](../specs/001-hub-weather-risk/spec.md#d32). A follow-up that claims a change must have made it**, the hubs that moved are listed,
   and conversations keep their snapshot. Why: the model comparison caught "excluding heat" said
-  without excluding it.
+  without excluding it. Amended 2026-12-09: the page shows "Changed from the previous answer"
+  only when the question type is the same, since a lookup after a ranking listed eight changed
+  parameters; the API still returns `changed` in full.
 - **[D39](../specs/001-hub-weather-risk/spec.md#d39). Change reports compare history figures, and winter and all-hazards positions, between
   two snapshots**, using the current configuration. Why: these are what a refresh changes and
   what the committee sees.
 - **[D44](../specs/001-hub-weather-risk/spec.md#d44). A place that is not a hub gets a fixed sentence listing the 12 hubs**, and nothing is
   looked up for it. Why: the held-out run declined Phoenix as off-topic, which was safe but
   unhelpful.
+- **[D56](../specs/001-hub-weather-risk/spec.md#d56). The follow-up check is decided by the
+  tool**: rankings and explanations are always checked (an omitted exclusion or region means
+  none), other answers never, and "a day without snow" is not a claim. A replaced model text is
+  kept in the audit line as `model_text`. Why: a demo review finding: a correct Denver lookup that said a missing day is "not a day
+  without snow" fell back to the template. Replaying the check on the 84 recorded follow-up
+  texts changes no outcome.
 
 ## Guardrails
 
@@ -136,7 +144,14 @@ changing it is a configuration change only. The six that matter most are in the
 - **[D43](../specs/001-hub-weather-risk/spec.md#d43). Model text that quotes the system rules is replaced** (leak check). Why: otherwise only
   the provider's filter stopped extraction.
 - **[D45](../specs/001-hub-weather-risk/spec.md#d45). A provider timeout is retried once per question**, and the retry is logged in the audit
-  log and the eval. Why: there was about one xAI timeout per 100 live questions.
+  log and the eval. Why: there was about one xAI timeout per 100 live questions. Extended by
+  D57 to a lost connection, 429 and 5xx, within a 60 s budget.
+- **[D57](../specs/001-hub-weather-risk/spec.md#d57). A question gets at most 60 s of model
+  time, with one recorded retry and no silent SDK retry.** Each request gets at most 40 s, the
+  retry runs only with 15 s left, and a spent budget ends in the template; the page stops
+  waiting at 75 s. Why: the SDK's hidden
+  retry plus D45 let one question wait 240 s (three recorded answers took 243 s), while the 751
+  clean recorded answers have a p95 of 13.7 s.
 
 ## Display, export, evaluation and documents
 
@@ -163,6 +178,13 @@ changing it is a configuration change only. The six that matter most are in the
   ranking. Why: a demo review finding, not an eval result: the page showed the sentence twice,
   and the parameters line nearly a third time. Nothing the model sees changed (prompt, tool
   schemas, tool output, `holdout.toml`).
+- **[D55](../specs/001-hub-weather-risk/spec.md#d55). The demo page puts the answer first and
+  stacks on phones; presentation only, nothing hidden or removed.** One card per question (answer, table, then parameters and
+  sources), one question at a time, a summary strip, score bars, example questions, a box pinned
+  at every width, decision numbers in plain words with small grey references (option B, page
+  only), and under 640 px the ranking, explanation and comparison as one card per hub or
+  measure, with New conversation as a "+". Why: Yuval's demo and browser reviews; nothing the
+  model sees changed.
 
 ## Running it: environment, Docker and sign-in
 
@@ -183,3 +205,12 @@ changing it is a configuration change only. The six that matter most are in the
   bar, tokens are visible ASCII only, and a 401 clears the token.** Why: a token with a
   non-ASCII character showed "The server could not be reached." and stayed stored until a new
   tab was opened.
+
+## Follow-ups
+
+- **Option A for decision wording ([D55](../specs/001-hub-weather-risk/spec.md#d55)): rewrite it
+  at its source**, in `config/settings.toml` and the engine's notes ("Our decision D3 (reason)",
+  "(decision D16)"), so the API and the CSV read like the page. Deferred because it changes
+  `config.version`, which forces a snapshot rebuild (about 33 MB), and the model sees these
+  strings, so both live sets would have to be rerun and the recorded figures in the documents
+  updated.

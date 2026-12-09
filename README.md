@@ -17,7 +17,7 @@ answer that is the same every time, with every number traced to public NOAA data
 
 The design document, [docs/design.md](docs/design.md), explains what was built and why, the
 key assumptions and decisions, the architecture and the known limitations. Every decision
-(D1-D54) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
+(D1-D57) is listed in [docs/decisions.md](docs/decisions.md), and the evaluation in detail is
 in [evals/README.md](evals/README.md).
 
 ## Quick start with Docker (no xAI key needed)
@@ -75,6 +75,12 @@ uv run --env-file .env northline serve        # API and demo page on http://127.
   the sign-in bar at the top. The page checks it with the server before showing "Signed in.",
   and again when the page reloads; it is kept for the browser session. A wrong token gets
   "Invalid sign-in token. Please enter it again.", and "Change token" switches to another (D52).
+- **Using the page (D55):** each question gets one card: the answer, then its table, then the
+  parameters, sources and method. Example questions on the empty page and follow-up chips under
+  a ranking fill the box without sending. One question runs at a time; after 15 s the card says
+  "Taking longer than usual...", and the page stops waiting after 75 s, since the server gives
+  the model at most 60 s per question (D57). On a phone (under 640 px) the tables become one card
+  per hub or measure, and New conversation is the "+" next to Ask.
 - **API documentation:** the OpenAPI pages are at http://127.0.0.1:8000/docs.
 - **Without a key:** `serve` starts with a warning that the assistant is disabled. The question
   box then replies that the assistant is unavailable and points to the structured endpoints,
@@ -112,7 +118,7 @@ All endpoints take `Authorization: Bearer <token>`. The full contract is in
 uv run pytest            # or: uv run northline eval
 ```
 
-The offline suite has 582 tests and runs in about 9 seconds. A fixture blocks every network
+The offline suite has 652 tests and runs in about 13 seconds. A fixture blocks every network
 connection except to localhost, and a scripted fake replaces the language model. The suite
 covers:
 - the engine;
@@ -191,7 +197,7 @@ every audit line.
 | `NORTHLINE_CACHE_DIR` | download cache for `refresh` | `var/cache` |
 | `NORTHLINE_LLM_MODEL` | xAI model | `[llm].model` (`grok-4.7`) |
 | `NORTHLINE_LLM_BASE_URL` | provider API address | `[llm].base_url` (`https://api.x.ai/v1`) |
-| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds to wait for one model request | `[llm].timeout_seconds` (`60`) |
+| `NORTHLINE_LLM_TIMEOUT_SECONDS` | seconds to wait for one model request; a request is also capped at 40 s and a question's model time at 60 s (D57) | `[llm].timeout_seconds` (`60`) |
 | `NORTHLINE_MAX_QUESTIONS_PER_USER_PER_DAY` | questions per user per day | `[limits].max_questions_per_user_per_day` (`100`) |
 
 An invalid value, or a placeholder left from `.env.example`, stops the command with an error that
@@ -201,10 +207,10 @@ startup, without secrets.
 ## Documents
 
 - [docs/design.md](docs/design.md): the design document.
-- [docs/decisions.md](docs/decisions.md): every decision (D1-D54), one line each.
+- [docs/decisions.md](docs/decisions.md): every decision (D1-D57), one line each, and the follow-ups.
 - [evals/README.md](evals/README.md): the evaluation in detail.
 - [specs/001-hub-weather-risk/spec.md](specs/001-hub-weather-risk/spec.md): the requirements,
-  Northline's answers and the full text of decisions D1-D54.
+  Northline's answers and the full text of decisions D1-D57.
 - [specs/001-hub-weather-risk/plan.md](specs/001-hub-weather-risk/plan.md): the implementation
   plan.
 - [specs/001-hub-weather-risk/research.md](specs/001-hub-weather-risk/research.md): the research
