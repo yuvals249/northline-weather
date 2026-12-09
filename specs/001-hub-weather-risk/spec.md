@@ -1770,6 +1770,19 @@ is a configuration change only.
   all-hazards rankings with the note, "what is the risk right now in Dallas?" Dallas's history
   figures, "will Chicago get more snow next winter?" the forecast refusal with Chicago's snow
   history; 1.5 to 11.4 s. Made 2026-12-09 (Yuval).
+
+  Amended 2026-12-09 (Yuval): the scope check's denial rule is general, not one phrase. A
+  forecast or verdict noun ("forecast", "prediction", "outlook", "investment") or "predict" is
+  not counted when a negation (not, no, never, nor, cannot, without, or a word ending in n't)
+  stands at most four words before it in the same sentence, and the words between are ones a
+  denial uses ("a", "the", "intended", "meant", "to", "be", "as", "reliably", ...): "isn't a
+  forecast", "is no forecast", "not intended as a forecast", "we don't make forecasts", "not
+  financial or investment advice" pass. A negated prediction or verdict is still one, so
+  "projected", "predicted", "forecasted", "next winter", "will get" and the verbs "invest" and
+  "divest" ignore negation ("not projected to fall", "we would not invest in Seattle" are
+  caught), and "no doubt the forecast is right" is caught because "doubt" is not a denial word.
+  Reason: only the exact phrases "not a forecast" and "not an investment verdict" were exempt,
+  so any other wording of the same denial replaced fluent text with the template.
 - <a id="d64"></a>**D64. Every answer with results goes through one pipeline.** Decision: an
   answer that carries results, a refusal with evidence included, has a main query, results the
   page renders as cards, the badge from its reason and basis ([D59](#d59)), and follow-ups from
@@ -1789,6 +1802,27 @@ is a configuration change only.
   previous query was a single hub's figures under a refusal, so the model had nothing clear to
   build on; no retry was involved). Alternatives: keep the lookups and shorten the text (still
   12 cards and no main ranking). Made 2026-12-09 (Yuval).
+- <a id="d65"></a>**D65. A known change in how a figure was reported is said wherever the figure
+  is shown.** Decision: `config/settings.toml` lists known reporting changes
+  (`[[reporting_changes]]`: hub, measure, start year, one sentence and its source, from a check of
+  the data). Every figure of that hub and measure whose window reaches the start year carries it
+  (`Figure.reporting_change`), so it reaches every API result, every card (ranking, comparison,
+  lookup, explanation: "Reporting change: ..."), the ranking CSV (`reporting_change_since`,
+  `reporting_change`) and every answer as a notice, whichever path wrote the text (the model's,
+  the template's, a refusal's evidence). It changes no count, status or score. The table is not
+  part of `config.version` (`config.NOTE_TABLES`, like the runtime tables in [D60](#d60)):
+  adding a note needs no snapshot rebuild. One entry today: Miami floods from 2015 (flood event
+  days 1.79 a year in 1996-2014 and 14.45 in 2015-2025 while days with 2 in or more of rain stayed
+  at 6.47 and 6.64; Coastal Flood zone records from 2015 and many more county Flood records from
+  2018; docs/design.md section 10). Chicago's flood records also rose while its heavy-rain days
+  fell, but gradually (county Flood records 7 in 1996-2005, 47 in 2006-2017, 64 in 2018-2025) with
+  no single start year, so it has no entry; the design document keeps the observation. Reason:
+  only the design document said so, so "Miami vs Houston for hurricanes and flooding", one of the
+  brief's five questions, compared figures the check shows are not comparable over time without
+  telling the analyst. Alternatives: correct or cut Miami's counts (a correction we cannot
+  source, and D31 never alters records); a Miami-only sentence in the template (a patch, absent
+  from the API and the CSV); put the note in the versioned config (every note would force a 33 MB
+  snapshot rebuild or a restamp). Made 2026-12-09 (Yuval).
 
 
 ### Our assumptions (not asked)

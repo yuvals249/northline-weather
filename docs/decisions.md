@@ -1,4 +1,4 @@
-# Decisions D1-D64
+# Decisions D1-D65
 
 Northline left these choices to us (Ofek, 2026-12-08), or they came up while building. Each
 entry is the decision and its reason in a line or two, grouped by topic. Each D number links to
@@ -44,6 +44,12 @@ changing it is a configuration change only. The six that matter most are in the
 
 ## Gaps and data quality
 
+- **[D65](../specs/001-hub-weather-risk/spec.md#d65). A known change in how a figure was
+  reported is said wherever the figure is shown**: config `reporting_changes` (hub, measure,
+  start year, sentence, source) puts a notice on every answer, card, API result and CSV row with
+  that figure; no count or score changes, and the table is not in `config.version`. Why: Miami's
+  flood days jump 8 times from 2015 while heavy rain stays level, and "Miami vs Houston for
+  hurricanes and flooding" compared them without saying so.
 - **[D16](../specs/001-hub-weather-risk/spec.md#d16). Events are counted for the city's county, not the airport's**, and both counties are
   shown. Why: Northline said city level is fine. Three airports sit outside their city's county
   (O'Hare in DuPage, Kansas City International in Platte, Hartsfield-Jackson in Clayton).
@@ -155,6 +161,8 @@ changing it is a configuration change only. The six that matter most are in the
   data's coverage, not the wording**: a year or season not complete in the data is answered from
   the history window with one "history, not a forecast" note; only a request to predict is a
   forecast refusal. Why: "Which hub is most at risk this winter?" was declined as a forecast.
+  Amended: the scope check treats a denial in any common wording ("isn't a forecast", "not
+  intended as a forecast") as a denial; a negated prediction or verdict verb is still caught.
 - **[D59](../specs/001-hub-weather-risk/spec.md#d59). Every answer states why it is this text
   (`narrative_reason`) and what the text was built from (`narrative_basis`), and one server rule
   decides its Ask next (`follow_ups`)**: only the twelve possible pairs are accepted; the badge is

@@ -327,6 +327,7 @@ round 1, after T070 had been planned, so they are numbered after it.
 - [X] T083 Earlier answers as figure-free stubs and a scope reply that lists the configured hubs, regions and ranking groups (D62); tests in `tests/eval/test_history_stubs.py`
 - [X] T084 The live eval accepts the scope reply as an off_topic or manipulation refusal and counts it as `no_tool_refusals` (D58 amended); tests in `tests/unit/test_live_eval.py`
 - [X] T085 Rerun both live sets on grok-4.7 (three runs per case, commit `4767d50`, `holdout.toml` untouched): 105 of 105 and 39 of 42; docs for D61 to D64, the hurricane and flood checks in design.md and the change-report recipe in README; test count 857
+- [X] T086 Known reporting changes in config shown with every figure they touch (D65: Miami floods from 2015; notices, cards, API, CSV; no count or score changed; not in `config.version`); general negation in the scope check (D63 amended); the window shown for named times checked end to end; README against the code (test time, Node, `/healthz`, the page, the timeout row); test count 917
 
 ---
 

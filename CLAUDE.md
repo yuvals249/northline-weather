@@ -13,7 +13,7 @@ never zero, not applicable is not zero, configuration over code).
 
 Spec Kit artifacts live in `specs/001-hub-weather-risk/`: `spec.md` (requirements FR-xxx and
 decisions D1, D2, ... with reasons), `plan.md`, `research.md` (R1-R21), `data-model.md`,
-`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T085, marked `[X]` when done).
+`contracts/api.md`, `contracts/tools.md` and `tasks.md` (T001-T086, marked `[X]` when done).
 
 ## Commands
 
@@ -41,9 +41,12 @@ cold about 30 minutes. There is no linter configured.
 
 - **Config** (`config/settings.toml`, `config/hubs.toml`, loaded by `src/northline/config.py`):
   hubs, stations, event areas, regions, measures with thresholds, weights per ranking group,
-  windows, completeness rule, damage matching, LLM settings and source URLs. Frozen Pydantic
+  windows, completeness rule, damage matching, LLM settings, source URLs and known reporting
+  changes (`[[reporting_changes]]`, D65: a notice on every figure of that hub and measure, no
+  count or score changed). Frozen Pydantic
   models with cross-checks; a bad config fails at load. `config.version` is a hash of both files'
-  parsed content without `[llm]` and `[limits]` (`config.RUNTIME_TABLES`, D60), stamped on every
+  parsed content without `[llm]`, `[limits]` (`config.RUNTIME_TABLES`, D60) and
+  `[[reporting_changes]]` (`config.NOTE_TABLES`, D65), stamped on every
   result: a data or score change (hub, threshold, weight, window, damage, source) changes it; a
   model or server setting or a comment does not. `[llm].timeout_seconds` (30) and
   `[llm].question_budget_seconds` (60) are the D57 limits the loop uses; config rejects higher
@@ -204,7 +207,7 @@ Ranking rules that span several files (spec D14, D16-D20):
 - The completeness rule (90% of days per season, 80% of seasons) is our own assumption, not a
   WMO rule; do not cite WMO for it.
 - The assignment brief and Northline's answers (Ofek, recorded in `spec.md`) are binding; every
-  change must stay consistent with them and with decisions D1-D64 (and any later D numbers).
+  change must stay consistent with them and with decisions D1-D65 (and any later D numbers).
 - Rebuild and commit a snapshot only when its data or config really changes; each one adds
   about 33 MB to the git history.
 - Work milestone by milestone and stop after each one for review.
