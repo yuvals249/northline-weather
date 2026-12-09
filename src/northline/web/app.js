@@ -137,14 +137,14 @@
       html += "</ul></div>";
     }
 
-    html += '<div class="details">' + params + '<div class="sources"><h3>Sources</h3><ul>';
+    html += '<div class="secondary"><div class="details">' + params + '<div class="sources"><h3>Sources</h3><ul>';
     p.measures.forEach(function (m) {
       html += "<li>" + esc(measureName(m.id)) + ": " + esc(m.source) + "</li>";
     });
     html += "</ul></div></div>";
     html += '<div class="provenance"><p class="asof">Data as of ' + esc(r.data_as_of) + ", snapshot " + esc(r.snapshot_id) +
       ", config " + esc(r.config_version) + "</p>";
-    html += '<p class="method">' + esc(r.method) + "</p></div>";
+    html += '<p class="method">' + esc(r.method) + "</p></div></div>";
     html += "</section>";
     return html;
   }
@@ -195,13 +195,13 @@
     });
     html += tableWrap("Explanation table", table + "</tbody></table>");
     if (e.tie_break) html += '<p class="tie">' + esc(e.tie_break) + "</p>";
-    html += '<div class="details"><div class="sources"><h3>Sources</h3><ul>';
+    html += '<div class="secondary"><div class="details"><div class="sources"><h3>Sources</h3><ul>';
     e.measures.forEach(function (m) {
       html += "<li>" + esc(measureName(m.measure_id)) + ": " + esc(m.source) + "</li>";
     });
     html += '</ul></div></div><div class="provenance"><p class="asof">Data as of ' + esc(e.data_as_of) + ", snapshot " + esc(e.snapshot_id) +
       ", config " + esc(e.config_version) + "</p>";
-    html += '<p class="method">' + esc(e.method) + "</p></div></section>";
+    html += '<p class="method">' + esc(e.method) + "</p></div></div></section>";
     return html;
   }
 
@@ -282,13 +282,13 @@
       });
       table += "<td>" + esc(m.highest.map(function (h) { return names[h]; }).join(", ") || "-") + "</td></tr>";
     });
-    html += tableWrap("Comparison table", table + "</tbody></table>") + '<div class="details"><div class="sources"><h3>Sources</h3><ul>';
+    html += tableWrap("Comparison table", table + "</tbody></table>") + '<div class="secondary"><div class="details"><div class="sources"><h3>Sources</h3><ul>';
     c.measures.forEach(function (m) {
       html += "<li>" + esc(measureName(m.measure_id)) + ": " + esc(m.source) + "</li>";
     });
     html += '</ul></div></div><div class="provenance"><p class="asof">Data as of ' + esc(c.data_as_of) + ", snapshot " + esc(c.snapshot_id) +
       ", config " + esc(c.config_version) + "</p>";
-    html += '<p class="method">' + esc(c.method) + "</p></div></section>";
+    html += '<p class="method">' + esc(c.method) + "</p></div></div></section>";
     return html;
   }
 
