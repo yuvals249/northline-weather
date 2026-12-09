@@ -206,6 +206,20 @@
   .rank-table th { white-space: normal; }
   .rank-table th:nth-child(n+4):not(:last-child) { min-width: 3.5rem; }
   .rank-table .cov { display: block; margin-top: 2px; }
+  /* fix round 2: under 640 px the explanation stacks too, one card per measure: the measure on top,
+     then the weight and each hub's figure, scaled value and contribution (and the difference) as
+     labelled rows. Wider screens keep the table. */
+  @media (max-width: 640px) {
+    .explain-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .explain-table, .explain-table tbody { display: block; width: auto; }
+    section.explanation .explain-table tbody tr { display: block; padding: 12px; border-bottom: 1px solid var(--border); }
+    section.explanation .explain-table tbody tr:last-child { border-bottom: 0; }
+    section.explanation .explain-table tbody td { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+      padding: 6px 0 0; margin-top: 6px; border: 0; border-top: 1px solid var(--border); background: none; white-space: normal; text-align: right; }
+    section.explanation .explain-table tbody td.measure { display: block; margin: 0; padding: 0; border: 0; font-size: 15px; font-weight: 600; text-align: left; }
+    section.explanation .explain-table tbody td[data-label]::before { content: attr(data-label); margin-right: auto; color: var(--muted); font-size: 12px; text-align: left; }
+    section.explanation .explain-table tbody td .val { white-space: nowrap; }
+  }
   /* fix round 2: under 640 px the ranking stacks, one card per hub: rank and hub (with its station
      line) on top, then the score and each measure as a labelled row, then the notes; nothing
      scrolls sideways and the score is never cut off. Wider screens keep the table. */

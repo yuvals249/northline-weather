@@ -121,12 +121,14 @@ def test_rendered_explanation_side_by_side(make_ask_client, d19_config_dir):
     assert re.findall(r'<tr data-measure="([a-z_]+)"', html) == data["query"]["measures"]
     # D19: alpha's ice is "not applicable" in figure and scaled cells, contribution 0
     ice = re.search(r'<tr data-measure="ice_storms"[^>]*>(.*?)</tr>', html).group(1)
-    assert ice.count('<span class="status">not applicable</span>') == 2 and "<td>0.0000</td>" in ice
+    assert ice.count('<span class="status">not applicable</span>') == 2 and 'data-label="Alpha contribution">0.0000</td>' in ice
     # D18: echo is not ranked: its reason, no scaled value or contribution
     echo = re.search(r'<li data-hub="echo">(.*?)</li>', html).group(1)
     assert "not ranked - insufficient snowfall data" in echo and "rank " not in echo.split("not ranked")[0]
     snow = re.search(r'<tr data-measure="snow_days"[^>]*>(.*?)</tr>', html).group(1)
-    assert '<span class="status">insufficient data</span>' in snow and snow.count("<td>-</td>") == 3
+    assert '<span class="status">insufficient data</span>' in snow
+    assert [c for c in ("Echo scaled", "Echo contribution", "Difference") if f'data-label="{c}">-</td>' in snow] == ["Echo scaled", "Echo contribution", "Difference"]
+    assert snow.count(">-</td>") == 3
     # D16 location for both hubs, sources and data as of
     for h in (data["hub_a"], data["hub_b"]):
         assert h["location"]["station_id"] in html and h["location"]["event_county"] in html
@@ -1130,3 +1132,26 @@ def test_fix_round_2_ranking_stacks_into_cards_on_phones(api_client):
     assert "section.ranking .rank-table tbody td[data-label]::before { content: attr(data-label);" in phone
     assert "section.ranking .rank-table tbody td.notes:empty { display: none; }" in phone
     assert "details" not in phone  # nothing folded (option 3)
+
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_2_explanation_stacks_into_cards_on_phones(make_ask_client, api_client):
+    """At 390 px the explanation table was 475 px wide in a 322 px box. Under 640 px the same table
+    stacks into one card per measure: the measure on top, then the weight and each hub's figure,
+    scaled value and contribution (and the difference) as rows labelled with the hub's name."""
+    client, _, _ = make_ask_client([
+        ScriptedTurn(tool_calls=[("explain_ranking", {"hub_id": "alpha", "other_hub_id": "bravo", "group": "winter"})]),
+        ScriptedTurn(text="Alpha is above Bravo."),
+    ])
+    answer = client.post("/v1/ask", json={"question": "Why is Alpha above Bravo?"}, headers=T1).json()
+    html = render(answer)
+    assert '<table class="explain-table" role="table">' in html
+    row = re.search(r'<tr data-measure="cold_days" role="row">(.*?)</tr>', html).group(1)
+    assert row.startswith('<td role="cell" class="measure" title=')
+    labels = re.findall(r'<td role="cell" data-label="([^"]+)">', row)
+    assert labels == ["Weight", "Alpha", "Alpha scaled", "Alpha contribution", "Bravo", "Bravo scaled", "Bravo contribution", "Difference"]
+    style = api_client.get("/").text.split("<style>", 1)[1].split("</style>", 1)[0]
+    phone = style.split("/* fix round 2: under 640 px the explanation stacks", 1)[1].split("\n  }\n", 1)[0]
+    assert "section.explanation .explain-table tbody tr { display: block;" in phone
+    assert "section.explanation .explain-table tbody td[data-label]::before { content: attr(data-label);" in phone

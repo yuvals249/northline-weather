@@ -261,21 +261,30 @@
       return '<li data-hub="' + esc(h.hub_id) + '"><strong>' + esc(h.hub_name) + "</strong>: " + positionText(h) +
         locationHtml(h.location) + "</li>";
     }).join("") + "</ul>";
-    var table = '<table class="explain-table"><thead><tr><th>Measure</th><th>Weight</th>';
+    // Fix round 2: under 640 px the same table stacks into one card per measure (CSS); data-label
+    // names each value there (with the hub's name when it belongs to one hub), and the explicit
+    // roles keep the table semantics for screen readers.
+    var table = '<table class="explain-table" role="table"><thead role="rowgroup"><tr role="row">' +
+      '<th role="columnheader">Measure</th><th role="columnheader">Weight</th>';
     hubs.forEach(function (h) {
-      table += "<th>" + esc(h.hub_name) + "</th><th>Scaled</th><th>Contribution</th>";
+      table += '<th role="columnheader">' + esc(h.hub_name) + '</th><th role="columnheader">Scaled</th><th role="columnheader">Contribution</th>';
     });
-    if (e.hub_b) table += "<th>Difference</th>";
-    table += "</tr></thead><tbody>";
+    if (e.hub_b) table += '<th role="columnheader">Difference</th>';
+    table += '</tr></thead><tbody role="rowgroup">';
     e.measures.forEach(function (m) {
       var sides = [m.hub_a].concat(m.hub_b ? [m.hub_b] : []);
-      table += '<tr data-measure="' + esc(m.measure_id) + '"><td title="' + esc(m.label) + '">' + esc(measureName(m.measure_id)) +
-        "</td><td>" + Number(m.weight).toFixed(4) + "</td>";
-      sides.forEach(function (s) {
-        table += "<td>" + figureCell(s.figure) + "</td><td>" + scaledText(s) + "</td><td>" +
+      table += '<tr data-measure="' + esc(m.measure_id) + '" role="row"><td role="cell" class="measure" title="' + esc(m.label) + '">' +
+        esc(measureName(m.measure_id)) + '</td><td role="cell" data-label="Weight">' + Number(m.weight).toFixed(4) + "</td>";
+      sides.forEach(function (s, i) {
+        var hub = esc(hubs[i].hub_name);
+        table += '<td role="cell" data-label="' + hub + '">' + figureCell(s.figure) + '</td><td role="cell" data-label="' + hub + ' scaled">' +
+          scaledText(s) + '</td><td role="cell" data-label="' + hub + ' contribution">' +
           (s.contribution === null || s.contribution === undefined ? "-" : Number(s.contribution).toFixed(4)) + "</td>";
       });
-      if (e.hub_b) table += "<td>" + (m.difference === null ? "-" : (m.difference > 0 ? "+" : "") + Number(m.difference).toFixed(4)) + "</td>";
+      if (e.hub_b) {
+        table += '<td role="cell" data-label="Difference">' +
+          (m.difference === null ? "-" : (m.difference > 0 ? "+" : "") + Number(m.difference).toFixed(4)) + "</td>";
+      }
       table += "</tr>";
     });
     html += tableWrap("Explanation table", table + "</tbody></table>");
