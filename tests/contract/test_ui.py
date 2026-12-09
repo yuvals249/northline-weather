@@ -834,3 +834,33 @@ def test_d32_amended_changed_line_only_for_the_same_question_type():
     assert "Changed from the previous answer" not in across
     same = render({**base, "changed": ["exclude_hazards"]})
     assert '<p class="meta changed">Changed from the previous answer: excluded hazards</p>' in same
+
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_parameters_use_names_and_say_equal_weights_once(api_client):
+    """Items 11 and 12: 'Ranking: winter' and region hub ids became names; seven '(0.1429)' became
+    one 'equal weights, 1/7 each (0.1429)'; unequal weights keep a value per measure."""
+    data = api_client.get("/v1/rankings/all", headers=T1).json()
+    names = {h["hub_id"]: h["hub_name"] for h in data["rows"] + data["not_ranked"]}
+    html = render_ranking(data)
+    assert "<li>Ranking: All-hazards</li>" in html
+    assert "<li>Region: All hubs: " + ", ".join(names[h] for h in data["parameters_used"]["region"]["hubs"]) + "</li>" in html
+    n = len(data["parameters_used"]["measures"])
+    w = data["parameters_used"]["measures"][0]["weight"]
+    assert f" - equal weights, 1/{n} each ({w:.4f})</li>" in html and html.count(f"({w:.4f})") == 1
+    one = render_ranking(api_client.get("/v1/rankings/hurricane", headers=T1).json())
+    assert "<li>Ranking: Hurricane only</li>" in one and "<li>Measures and weights: Hurricanes (1.0000)</li>" in one
+    data["parameters_used"]["measures"][0]["weight"] = 0.5
+    assert "Measures and weights: " in render_ranking(data)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_fix_round_explanation_heading_names_the_ranking(make_ask_client):
+    """'Explaining the all ranking' read as a typo; the page uses the narrative's names."""
+    client, _, _ = make_ask_client([
+        ScriptedTurn(tool_calls=[("explain_ranking", {"hub_id": "alpha", "group": "all"})]), ScriptedTurn(text="Alpha leads."),
+    ])
+    answer = client.post("/v1/ask", json={"question": "Why is Alpha first?"}, headers=T1).json()
+    html = render(answer)
+    assert "<h3>Explaining the all-hazards ranking for all hubs</h3>" in html, re.findall(r"<h3>Explaining[^<]*", html)

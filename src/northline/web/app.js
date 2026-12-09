@@ -47,6 +47,32 @@
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
 
+  // The ranking in words, as the narrative and template name it (template.ranking_name):
+  // "winter", "all-hazards", or "hurricane only" for one hazard (D26).
+  function rankingName(group) {
+    if (group === "winter") return "winter";
+    if (group === "all") return "all-hazards";
+    return String(group).replace(/_/g, " ") + " only";
+  }
+
+  function capitalize(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  // Fix round, item 12: equal weights are said once ("equal weights, 1/7 each (0.1429)"); unequal
+  // weights keep their value after each measure. The explanation table keeps its Weight column.
+  function weightsText(measures) {
+    var w = measures.map(function (m) { return Number(m.weight); });
+    var equal = w.every(function (x) { return Math.abs(x - w[0]) < 1e-9; });
+    if (equal && measures.length > 1) {
+      return "Measures: " + esc(measures.map(function (m) { return measureName(m.id); }).join(", ")) +
+        " - equal weights, 1/" + measures.length + " each (" + w[0].toFixed(4) + ")";
+    }
+    return "Measures and weights: " + measures.map(function (m) {
+      return esc(measureName(m.id)) + " (" + Number(m.weight).toFixed(4) + ")";
+    }).join(", ");
+  }
+
   function locationHtml(loc) {
     var html =
       '<div class="where">Station ' + esc(loc.station_id) + " " + esc(loc.station_name) +
@@ -83,14 +109,16 @@
       var w = p.time_windows[k];
       return esc(w.label) + " (" + (k === "winter" ? "winters" : "calendar years") + ")";
     });
+    // Fix round, item 11: names, not ids; the hub names come from this result's own rows
+    var hubNames = {};
+    r.rows.concat(r.not_ranked).forEach(function (h) { hubNames[h.hub_id] = h.hub_name; });
     var params = '<div class="params"><h3>Parameters used</h3><ul>';
-    params += "<li>Ranking: " + esc(p.ranking) + "</li>";
-    params += "<li>Region: " + esc(p.region.name) + " (" + esc(p.region.hubs.join(", ")) + ")" +
-      (p.region.source ? ", source: " + esc(p.region.source) : "") + "</li>";
+    params += "<li>Ranking: " + esc(capitalize(rankingName(p.ranking))) + "</li>";
+    params += "<li>Region: " + esc(capitalize(p.region.name)) + ": " +
+      esc(p.region.hubs.map(function (id) { return hubNames[id] || id; }).join(", ")) +
+      (p.region.source ? " (source: " + esc(p.region.source) + ")" : "") + "</li>";
     params += "<li>Window: " + windows.join("; ") + "</li>";
-    params += "<li>Measures and weights: " + p.measures.map(function (m) {
-      return esc(m.label) + " (" + Number(m.weight).toFixed(4) + ")";
-    }).join(", ") + "</li>";
+    params += "<li>" + weightsText(p.measures) + "</li>";
     // D54: one line; only a hazard that is not part of this ranking gets the mark, so the
     // parameters show the query without repeating the narrative's "changes nothing" sentence
     if (p.excluded_hazards.length) {
@@ -177,7 +205,7 @@
       return esc(p.time_windows[k].label) + " (" + (k === "winter" ? "winters" : "calendar years") + ")";
     });
     var html = '<section class="explanation">';
-    html += "<h3>Explaining the " + esc(p.ranking) + " ranking for " + esc(p.region.name) + "</h3>";
+    html += "<h3>Explaining the " + esc(rankingName(p.ranking)) + " ranking for " + esc(p.region.name) + "</h3>";
     html += '<p class="params">Window: ' + windows.join("; ") +
       (p.excluded_hazards.length ? "; excluded hazards: " + esc(p.excluded_hazards.join(", ")) : "") + "</p>";
     html += '<p class="statement">' + esc(e.statement) + "</p>";
